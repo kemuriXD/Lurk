@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlin.concurrent.Volatile
 
 /**
  * One open WebSocket. [incoming] carries text frames only; it completes on a normal close and

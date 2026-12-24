@@ -117,9 +117,9 @@ class TopLiveViewModel(
                 shown.values
                     .flatMap { it.pages }
                     .groupBy { it.id }
-                    .toSortedMap()
-                    .values
-                    .flatMap { batch -> batch.flatMap { it.items }.sortedByViewers() }
+                    .entries
+                    .sortedBy { it.key }
+                    .flatMap { (_, batch) -> batch.flatMap { it.items }.sortedByViewers() }
             val moreErrors: Map<Platform, LurkError> =
                 shown.mapNotNull { (platform, s) -> s.moreError?.let { platform to it } }.toMap()
             return TopLiveUiState(

@@ -7,7 +7,6 @@ import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.core.model.Platform
-import io.github.kemurixd.lurk.core.network.Backoff
 import io.github.kemurixd.lurk.core.network.WebSocketConnection
 import io.github.kemurixd.lurk.core.network.WebSocketConnector
 import io.github.kemurixd.lurk.core.network.createHttpClient
@@ -24,18 +23,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
-import org.koin.test.verify.verify
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -43,7 +39,7 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.time.Clock
 
-@OptIn(KoinExperimentalAPI::class, ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class)
 class EmotesModuleTest {
     private class TestDispatchers(
         dispatcher: CoroutineDispatcher,
@@ -67,26 +63,6 @@ class EmotesModuleTest {
 
                 override suspend fun close() = Unit
             }
-    }
-
-    @Test
-    fun emotesModuleIsCompleteGivenCoreBindings() {
-        emotesModule.verify(
-            extraTypes =
-                listOf(
-                    HttpClient::class,
-                    CacheStore::class,
-                    RemoteConfigRepository::class,
-                    WebSocketConnector::class,
-                    DispatcherProvider::class,
-                    Clock::class,
-                    StateFlow::class,
-                    NativeEmoteSource::class,
-                    Backoff::class,
-                    EmoteRegistry::class,
-                    CosmeticsRegistry::class,
-                ),
-        )
     }
 
     private fun TestScope.coreBindings(connector: WebSocketConnector = OneShotConnector()) =

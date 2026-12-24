@@ -26,6 +26,13 @@ class ScrubbingLogWriter(
         val name = throwable::class.simpleName ?: "Throwable"
         val message = Scrubber.scrub("$name: ${throwable.message.orEmpty()}")
         val cause = throwable.cause?.takeIf { it !== throwable }?.let(::scrubbed)
-        return RuntimeException(message, cause).also { it.stackTrace = throwable.stackTrace }
+        return withStackTraceOf(throwable, message, cause)
     }
 }
+
+/** A new exception with [message] and [cause] that still shows where [original] was thrown. */
+internal expect fun withStackTraceOf(
+    original: Throwable,
+    message: String,
+    cause: Throwable?,
+): Throwable

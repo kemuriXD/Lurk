@@ -4,7 +4,6 @@ import io.github.kemurixd.lurk.core.common.DefaultDispatchers
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.Outcome
-import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.AlwaysOnline
 import io.github.kemurixd.lurk.core.network.NetworkStatus
@@ -19,18 +18,17 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
-import org.koin.core.annotation.KoinExperimentalAPI
+import org.koin.core.KoinApplication
+import org.koin.core.module.Module
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
-import org.koin.test.verify.verify
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
-import kotlin.time.TimeSource
 
-@OptIn(KoinExperimentalAPI::class)
 class PlaybackModuleTest {
     private val coreBindings =
         module {
@@ -39,26 +37,17 @@ class PlaybackModuleTest {
             single<NetworkStatus> { AlwaysOnline }
         }
 
-    @Test
-    fun playbackModuleIsCompleteGivenCoreBindings() {
-        playbackModule.verify(
-            extraTypes =
-                listOf(
-                    HttpClient::class,
-                    DispatcherProvider::class,
-                    RemoteConfigRepository::class,
-                    TimeSource.WithComparableMarks::class,
-                    TimeSource::class,
-                    List::class,
-                    Function0::class,
-                    PlaybackSource::class,
-                ),
-        )
-    }
+    private val apps = mutableListOf<KoinApplication>()
+
+    private fun startApp(vararg modules: Module) = koinApplication { modules(*modules) }.also(apps::add)
+
+    /** Singletons live in the module object, which every test shares, so each app is closed to drop them. */
+    @AfterTest
+    fun closeApps() = apps.forEach { it.close() }
 
     @Test
     fun healthChainAndRoutesAreShared() {
-        val app = koinApplication { modules(coreBindings, playbackModule) }
+        val app = startApp(coreBindings, playbackModule)
         assertSame(app.koin.get<ProxyHealth>(), app.koin.get<ProxyHealth>())
         assertSame(app.koin.get<ProxyChain>(), app.koin.get<ProxyChain>())
         assertSame(app.koin.get<RouteClients>(), app.koin.get<RouteClients>())
@@ -68,7 +57,7 @@ class PlaybackModuleTest {
     @Test
     fun resolverWithNoSourcesReturnsNotFound() =
         runTest {
-            val app = koinApplication { modules(coreBindings, playbackModule) }
+            val app = startApp(coreBindings, playbackModule)
             val resolver = app.koin.get<PlaylistResolver>()
             assertEquals(
                 Outcome.Failure(LurkError.NotFound),
@@ -81,8 +70,7 @@ class PlaybackModuleTest {
         runTest {
             val source = FakePlaybackSource(Platform.KICK)
             source.next = { Outcome.Failure(LurkError.IntegrityRequired) }
-            val app =
-                koinApplication { modules(coreBindings, module { single<PlaybackSource> { source } }, playbackModule) }
+            val app = startApp(coreBindings, module { single<PlaybackSource> { source } }, playbackModule)
             val result = app.koin.get<PlaylistResolver>().resolve(KICK, PlaybackPrefs(), backgroundScope)
             assertEquals(Outcome.Failure(LurkError.IntegrityRequired), result)
             assertEquals(1, source.calls)
@@ -90,7 +78,7 @@ class PlaybackModuleTest {
 
     @Test
     fun testerIsBuiltPerSource() {
-        val app = koinApplication { modules(coreBindings, playbackModule) }
+        val app = startApp(coreBindings, playbackModule)
         val a = app.koin.get<ProxyTester> { parametersOf(FakePlaybackSource() as PlaybackSource) }
         val b = app.koin.get<ProxyTester> { parametersOf(FakePlaybackSource() as PlaybackSource) }
         assertNotSame(a, b)

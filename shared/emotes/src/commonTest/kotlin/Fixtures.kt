@@ -1,10 +1,6 @@
 package io.github.kemurixd.lurk.emotes
 
-import kotlinx.io.buffered
-import kotlinx.io.files.Path
-import kotlinx.io.files.SystemFileSystem
-import kotlinx.io.readString
+import io.github.kemurixd.lurk.core.testing.readModuleFile
 
-/** Reads a file under `src/commonTest/fixtures`. Gradle runs JVM and host tests from the module directory. */
-fun fixture(path: String): String =
-    SystemFileSystem.source(Path("src/commonTest/fixtures/$path")).buffered().use { it.readString() }
+/** Reads a file under `src/commonTest/fixtures`. */
+fun fixture(path: String): String = readModuleFile("src/commonTest/fixtures/$path")

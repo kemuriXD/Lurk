@@ -5,9 +5,11 @@ import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.getByType
+import org.gradle.kotlin.dsl.withType
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
 
-/** Kotlin Multiplatform library with Android and JVM targets, for every module under `shared/`. */
+/** Kotlin Multiplatform library with Android, JVM, iOS and tvOS targets, for every module under `shared/`. */
 class LurkKmpLibraryPlugin : Plugin<Project> {
     override fun apply(target: Project) =
         with(target) {
@@ -24,6 +26,7 @@ class LurkKmpLibraryPlugin : Plugin<Project> {
                     withHostTest {}
                 }
                 jvm()
+                appleTargets()
                 jvmToolchain(LurkSdk.JDK)
 
                 sourceSets.getByName("commonTest").dependencies {
@@ -32,7 +35,23 @@ class LurkKmpLibraryPlugin : Plugin<Project> {
                     implementation(libs.findLibrary("turbine").get())
                 }
             }
+
+            // Simulator tests do not start in the module folder, and simctl only hands on variables with this prefix.
+            tasks.withType<KotlinNativeSimulatorTest>().configureEach {
+                environment("SIMCTL_CHILD_LURK_MODULE_DIR", projectDir.absolutePath, tracked = false)
+            }
         }
+
+    private fun KotlinMultiplatformExtension.appleTargets() {
+        listOf(iosArm64(), iosSimulatorArm64(), tvosArm64(), tvosSimulatorArm64()).forEach { target ->
+            target.binaries.configureEach {
+                // The storage driver calls the system SQLite, and every binary that contains it has to link that.
+                linkerOpts("-lsqlite3")
+                freeCompilerArgs +=
+                    listOf("ios", "tvos").map { "-Xoverride-konan-properties=minVersion.$it=${LurkSdk.APPLE_MIN}" }
+            }
+        }
+    }
 
     /** `:shared:core:model` becomes `io.github.kemurixd.lurk.core.model`. */
     private fun namespaceFor(path: String): String {

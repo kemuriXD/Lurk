@@ -21,13 +21,19 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             implementation(libs.okhttp)
         }
+        appleMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+        }
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)
+            implementation(libs.ktor.server.cio)
+            implementation(libs.ktor.server.websockets)
         }
         jvmTest.dependencies {
             implementation(libs.okhttp.mockwebserver3)
-            implementation(libs.ktor.server.cio)
-            implementation(libs.ktor.server.websockets)
+        }
+        appleTest.dependencies {
+            implementation(libs.ktor.network)
         }
     }
 }

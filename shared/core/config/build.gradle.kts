@@ -57,6 +57,9 @@ kotlin {
         jvmTest.dependencies {
             implementation(libs.sqldelight.sqlite.driver)
         }
+        appleTest.dependencies {
+            implementation(libs.sqldelight.native.driver)
+        }
         getByName("androidHostTest").dependencies {
             implementation(libs.sqldelight.sqlite.driver)
         }

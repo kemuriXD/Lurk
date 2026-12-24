@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import java.net.ServerSocket
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,6 +27,9 @@ import kotlin.test.assertTrue
 
 private const val TIMEOUT_MS = 10_000L
 private const val TOTAL_TIMEOUT_MS = 60_000L
+
+// tcpmux: nothing listens there.
+private const val CLOSED_PORT = 1
 private const val RACE_ITERATIONS = 200
 
 class KtorWebSocketConnectorTest {
@@ -94,10 +96,9 @@ class KtorWebSocketConnectorTest {
     @Test
     fun connectToClosedPortFails() =
         runBlocking {
-            val port = ServerSocket(0).use { it.localPort }
             val failure =
                 assertFailsWith<LurkException> {
-                    KtorWebSocketConnector(client).connect("ws://127.0.0.1:$port/ws", emptyMap())
+                    KtorWebSocketConnector(client).connect("ws://127.0.0.1:$CLOSED_PORT/ws", emptyMap())
                 }
             assertTrue(failure.error == LurkError.Offline || failure.error == LurkError.Timeout)
         }

@@ -33,7 +33,7 @@ private fun build(
 ): EmoteSnapshot {
     val merged = HashMap<String, Emote>()
     for (key in PRIORITY) {
-        sources[key]?.forEach { merged.putIfAbsent(it.name, it) }
+        sources[key]?.forEach { if (it.name !in merged) merged[it.name] = it }
     }
     val picker =
         sources.values

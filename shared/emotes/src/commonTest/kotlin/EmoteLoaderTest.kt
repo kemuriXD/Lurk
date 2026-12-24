@@ -16,6 +16,7 @@ import io.github.kemurixd.lurk.core.network.Backoff
 import io.github.kemurixd.lurk.core.network.createHttpClient
 import io.github.kemurixd.lurk.core.storage.CacheStore
 import io.github.kemurixd.lurk.core.storage.db.LurkDatabase
+import io.github.kemurixd.lurk.core.testing.readModuleFile
 import io.github.kemurixd.lurk.emotes.provider.BttvParser
 import io.github.kemurixd.lurk.emotes.provider.FfzParser
 import io.ktor.client.engine.mock.MockEngine
@@ -34,10 +35,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.io.buffered
-import kotlinx.io.files.Path
-import kotlinx.io.files.SystemFileSystem
-import kotlinx.io.readString
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlin.random.Random
@@ -78,7 +75,7 @@ class EmoteLoaderTest {
     private val config =
         MutableStateFlow(
             lenient.decodeFromString<RemoteConfig>(
-                SystemFileSystem.source(Path("../../config/remote.json")).buffered().use { it.readString() },
+                readModuleFile("../../config/remote.json"),
             ),
         )
     private val listSerializer = ListSerializer(Emote.serializer())
