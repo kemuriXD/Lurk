@@ -21,6 +21,10 @@ Android comes first. An iOS version is planned after the Android app reaches 1.0
 
 Builds will be published on [GitHub Releases](https://github.com/kemuriXD/Lurk/releases) once the first version is ready. There is no Play Store or App Store listing, and none is planned.
 
+## Community
+
+Join the [Lurk Discord](https://discord.gg/xGkSXG92sQ) for project updates, questions and feedback.
+
 ## Building
 
 Build instructions will be added once the project has code to build.
