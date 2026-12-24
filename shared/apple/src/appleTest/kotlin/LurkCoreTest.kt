@@ -157,6 +157,10 @@ class LurkCoreTest {
             core.close()
         }
 
+    /** Broken on purpose, to see the checks turn red. Never merge this. */
+    @Test
+    fun brokenOnPurpose() = assertEquals(1, 2)
+
     @Test
     fun topLiveIsTheSameUntilClosed() =
         runTest {
