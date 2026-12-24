@@ -13,12 +13,15 @@ kotlin {
             api(project(":shared:core:config"))
         }
         commonTest.dependencies {
-            implementation(libs.kotlinx.io.core)
+            implementation(project(":shared:core:testing"))
             implementation(libs.ktor.client.mock)
             implementation(libs.koin.test)
         }
         jvmTest.dependencies {
             implementation(libs.sqldelight.sqlite.driver)
+        }
+        appleTest.dependencies {
+            implementation(libs.sqldelight.native.driver)
         }
         getByName("androidHostTest").dependencies {
             implementation(libs.sqldelight.sqlite.driver)

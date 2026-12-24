@@ -4,6 +4,8 @@ import co.touchlab.kermit.Logger
 import io.github.kemurixd.lurk.auth.authModule
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.config.configModule
+import io.github.kemurixd.lurk.core.network.AlwaysOnline
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.network.networkModule
 import io.github.kemurixd.lurk.core.storage.CacheStore
 import io.github.kemurixd.lurk.core.storage.SecureStore
@@ -79,6 +81,7 @@ internal class SmokeGraph : AutoCloseable {
                     single<SecureStore> { MemorySecureStore() }
                     single { CacheStore(LurkDatabase(createJvmDriver()), get()) }
                     single<Clock> { Clock.System }
+                    single<NetworkStatus> { AlwaysOnline }
                 },
             )
         }

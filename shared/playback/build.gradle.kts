@@ -12,7 +12,7 @@ kotlin {
             implementation(project(":shared:core:config"))
         }
         commonTest.dependencies {
-            implementation(libs.kotlinx.io.core)
+            implementation(project(":shared:core:testing"))
             implementation(libs.ktor.client.mock)
             implementation(libs.koin.test)
         }

@@ -12,7 +12,7 @@ kotlin {
             api(project(":shared:core:storage"))
         }
         commonTest.dependencies {
-            implementation(libs.kotlinx.io.core)
+            implementation(project(":shared:core:testing"))
             implementation(libs.ktor.client.mock)
         }
     }

@@ -25,7 +25,7 @@ internal object MasterPlaylist {
             val a = parseAttributes(line.removePrefix(MEDIA))
             val group = a["GROUP-ID"]
             val name = a["NAME"]
-            if (a["TYPE"] == "VIDEO" && group != null && name != null) groupNames.putIfAbsent(group, name)
+            if (a["TYPE"] == "VIDEO" && group != null && name != null) groupNames[group] = groupNames[group] ?: name
         }
         val out = ArrayList<Variant>()
         var pending: Map<String, String>? = null

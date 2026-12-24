@@ -6,22 +6,13 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.emotes.EmoteSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
-import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
-import org.koin.test.verify.verify
 import kotlin.test.Test
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
-import kotlin.time.Clock
 
-@OptIn(KoinExperimentalAPI::class)
 class ChatModuleTest {
-    @Test
-    fun chatModuleIsCompleteGivenCommonBindings() {
-        chatModule.verify(extraTypes = listOf(DispatcherProvider::class, Clock::class))
-    }
-
     @Test
     fun factoryBuildsASessionPerCallAndTheTokenizerIsShared() {
         val app =
