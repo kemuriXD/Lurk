@@ -27,6 +27,24 @@ data class TopLiveUiState(
     val loadMoreErrors: Map<Platform, LurkError> = emptyMap(),
     val retrying: Set<Platform> = emptySet(),
     val refreshing: Boolean = false,
+) {
+    /**
+     * The same as [slices], [loadMoreErrors] and [retrying], as one entry for each shown platform. Swift has to use
+     * this: Swift export cannot hand over an enum inside a map or a set, and reading one that isn't empty ends the app.
+     */
+    val platforms: List<TopLivePlatform>
+        get() =
+            slices.map { (platform, slice) ->
+                TopLivePlatform(platform, slice, loadMoreErrors[platform], platform in retrying)
+            }
+}
+
+/** One shown platform in [TopLiveUiState]: its first page, why its next page failed, and whether it is asked again. */
+data class TopLivePlatform(
+    val platform: Platform,
+    val slice: PlatformSlice<*>,
+    val loadMoreError: LurkError?,
+    val retrying: Boolean,
 )
 
 sealed interface TopLiveIntent {
