@@ -14,11 +14,14 @@ import io.github.kemurixd.lurk.feature.common.PlatformSlice
  * [retrying] is being asked again after a failure: its failure stays in [slices] or [loadMoreErrors] until the
  * answer lands. [canLoadMore] is true while some shown platform can fetch its next page now: one whose next page
  * failed waits for its Retry or has reached its end, and doesn't hold the others back.
+ *
+ * The slices carry no value of their own. Their type is open because Swift export drops type arguments, and the code it
+ * generates to build this state only compiles when any slice is accepted.
  */
 data class TopLiveUiState(
     val filter: PlatformFilter,
     val streams: List<Stream>,
-    val slices: Map<Platform, PlatformSlice<Unit>>,
+    val slices: Map<Platform, PlatformSlice<*>>,
     val canLoadMore: Boolean,
     val loadingMore: Boolean,
     val loadMoreErrors: Map<Platform, LurkError> = emptyMap(),

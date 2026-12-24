@@ -9,6 +9,10 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import co.touchlab.sqliter.DatabaseConfiguration
 import io.github.kemurixd.lurk.core.storage.db.LurkDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.SYSTEM
@@ -34,11 +38,17 @@ fun createAppleDriver(name: String): SqlDriver {
     )
 }
 
-/** The settings store. It must outlive a cleared file system, so it is kept in the user defaults on both systems. */
-fun createAppleDataStore(): DataStore<Preferences> =
+/**
+ * The settings store, which works in [scope]. It must outlive a cleared file system, so it is kept in the user defaults
+ * on both systems.
+ */
+fun createAppleDataStore(
+    scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+): DataStore<Preferences> =
     PreferenceDataStoreFactory.create(
         storage = UserDefaultsStorage(NSUserDefaults.standardUserDefaults, SETTINGS_KEY),
         corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+        scope = scope,
     )
 
 /**

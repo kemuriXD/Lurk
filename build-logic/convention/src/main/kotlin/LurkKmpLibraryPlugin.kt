@@ -47,8 +47,13 @@ class LurkKmpLibraryPlugin : Plugin<Project> {
             target.binaries.configureEach {
                 // The storage driver calls the system SQLite, and every binary that contains it has to link that.
                 linkerOpts("-lsqlite3")
-                freeCompilerArgs +=
-                    listOf("ios", "tvos").map { "-Xoverride-konan-properties=minVersion.$it=${LurkSdk.APPLE_MIN}" }
+                // Reading the binary's own freeCompilerArgs would create the link task right away, before Swift export
+                // has pointed its binary at the right compilation, and leave the bridge code out of the library.
+                linkTaskProvider.configure {
+                    toolOptions.freeCompilerArgs.addAll(
+                        listOf("ios", "tvos").map { "-Xoverride-konan-properties=minVersion.$it=${LurkSdk.APPLE_MIN}" },
+                    )
+                }
             }
         }
     }
