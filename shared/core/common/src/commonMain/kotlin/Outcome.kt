@@ -3,15 +3,20 @@ package io.github.kemurixd.lurk.core.common
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 
-/** Result of an operation that can fail with a known [LurkError]. */
-sealed interface Outcome<out T> {
+/**
+ * Result of an operation that can fail with a known [LurkError].
+ *
+ * A class because Swift export loses the link between a generic interface and what implements it: returning one to
+ * Swift ends the app.
+ */
+sealed class Outcome<out T> {
     data class Success<T>(
         val value: T,
-    ) : Outcome<T>
+    ) : Outcome<T>()
 
     data class Failure(
         val error: LurkError,
-    ) : Outcome<Nothing>
+    ) : Outcome<Nothing>()
 }
 
 fun <T, R> Outcome<T>.map(transform: (T) -> R): Outcome<R> =

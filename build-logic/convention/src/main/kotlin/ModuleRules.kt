@@ -1,6 +1,10 @@
 /** The module dependency rules from the architecture spec, expressed over Gradle project paths. */
 object ModuleRules {
+    private const val SHARED = ":shared"
     private const val CORE = ":shared:core"
+
+    /** Joins the shared modules for Swift, as `:androidApp:app` does for Android. */
+    private const val APPLE = ":shared:apple"
     private const val TWITCH = ":shared:platform:twitch"
     private const val KICK = ":shared:platform:kick"
     private const val FEATURE = ":shared:feature"
@@ -12,8 +16,10 @@ object ModuleRules {
         from: String,
         to: String,
     ): String? =
-        (coreRule(from, to) ?: platformRule(from, to) ?: featureRule(from, to) ?: uiRule(from, to))
-            ?.let { "$from -> $to: $it" }
+        (
+            coreRule(from, to) ?: platformRule(from, to) ?: featureRule(from, to) ?: appleRule(from, to)
+                ?: uiRule(from, to)
+        )?.let { "$from -> $to: $it" }
 
     private fun coreRule(
         from: String,
@@ -32,6 +38,27 @@ object ModuleRules {
         to: String,
     ) = "feature modules must not depend on a concrete platform module".takeIf {
         from.within(FEATURE) && (to.within(TWITCH) || to.within(KICK))
+    }
+
+    private fun appleRule(
+        from: String,
+        to: String,
+    ) = when {
+        !from.within(SHARED) || from.within(APPLE) -> {
+            null
+        }
+
+        to.within(APPLE) -> {
+            "shared modules must not depend on the Apple module"
+        }
+
+        (to.within(TWITCH) && !from.within(TWITCH)) || (to.within(KICK) && !from.within(KICK)) -> {
+            "only the Apple module may join the platform modules"
+        }
+
+        else -> {
+            null
+        }
     }
 
     private fun uiRule(
