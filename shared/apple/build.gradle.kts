@@ -47,3 +47,12 @@ kotlin {
         }
     }
 }
+
+// Without this, every Kotlin object that Swift is given stays in memory.
+tasks.named { it.endsWith("GenerateSPMPackage") }.configureEach {
+    doLast {
+        outputs.files.files
+            .filter { it.isDirectory }
+            .forEach(KotlinBaseHeader::correctIn)
+    }
+}

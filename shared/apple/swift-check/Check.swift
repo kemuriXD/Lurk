@@ -25,6 +25,25 @@ func masterUrl(_ core: apple.LurkCore, _ channel: Lurk.core.model.ChannelRef) as
     }
 }
 
+/// Remembers an object from Kotlin without keeping it.
+final class Handed {
+    weak var object: AnyObject?
+    init(_ object: AnyObject) { self.object = object }
+}
+
+/// How many of 200 objects from Kotlin are still in memory once Swift has let go of them. Kotlin only cleans up when
+/// new things pile up, so this makes long texts until all are gone or it gives up.
+func kept(_ make: (_ n: Int32) -> AnyObject) -> Int {
+    let channel = Lurk.core.model.ChannelRef(platform: .TWITCH, login: String(repeating: "a", count: 16000))
+    let handed = (0 ..< 200).map { n in autoreleasepool { Handed(make(n)) } }
+    for _ in 0 ..< 50 where handed.contains(where: { $0.object != nil }) {
+        for _ in 0 ..< 100 { autoreleasepool { _ = channel.description } }
+    }
+    return handed.count { $0.object != nil }
+}
+
+typealias Outcome = Lurk.core.common.Outcome
+
 let core = apple.LurkCore(secureStore: nil)
 let state = core.topLive().state.value
 let platforms = state.platforms.map(describe)
@@ -35,3 +54,17 @@ guard platforms.count == 2, platforms.allSatisfy({ $0.contains("loading") }), st
     exit(1)
 }
 print("Read from Swift: \(platforms)")
+
+// A copy is made in Kotlin and handed over like any other result.
+let held = Outcome.Success(value: "still here").copy(value: "still here")
+let keptResults = kept { n in Outcome.Success(value: "\(n)").copy(value: "\(n)") }
+let keptErrors = kept { n in Outcome.Failure(error: Lurk.core.common.LurkError.Http(code: n)).error }
+guard keptResults == 0, keptErrors == 0 else {
+    print("Still in memory after Swift let go: \(keptResults) of 200 results, \(keptErrors) of 200 errors")
+    exit(1)
+}
+guard held.value as? String == "still here" else {
+    print("A result that Swift still holds is gone")
+    exit(1)
+}
+print("Results and errors leave memory once Swift lets go")
