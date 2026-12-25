@@ -5,5 +5,5 @@ internal object LurkSdk {
     const val JDK = 17
 
     /** Oldest iOS and tvOS the Apple builds run on. */
-    const val APPLE_MIN = "26.0"
+    const val APPLE_MIN = "18.0"
 }

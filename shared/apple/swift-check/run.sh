@@ -1,13 +1,13 @@
 #!/bin/bash
 # Builds the exported core as Xcode would, links Check.swift against it and runs that in a simulator.
-# Usage: run.sh ios|tvos
+# Usage: run.sh ios|tvos [system version], without a version on the newest one
 set -euo pipefail
 
-min=26.0 # LurkSdk.APPLE_MIN
+min=18.0 # LurkSdk.APPLE_MIN
 case "${1:-}" in
     ios) sdk=iphonesimulator setting=IPHONEOS_DEPLOYMENT_TARGET runtime=iOS ;;
     tvos) sdk=appletvsimulator setting=TVOS_DEPLOYMENT_TARGET runtime=tvOS ;;
-    *) echo "Usage: $0 ios|tvos" >&2; exit 2 ;;
+    *) echo "Usage: $0 ios|tvos [system version]" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/../../.."
@@ -29,9 +29,9 @@ xcrun --sdk "$sdk" swiftc -swift-version 5 -target "arm64-apple-$1$min-simulator
     -I "$out" "${maps[@]}" -L "$out" -lLurkShared -lsqlite3 -Xlinker -dead_strip \
     -o "$out/check" shared/apple/swift-check/Check.swift
 
-# The first device of the newest system, as the Kotlin tests pick it.
-device=$(xcrun simctl list devices available | awk -v runtime="$runtime" '
-    /^-- / { wanted = ($2 == runtime); next }
+# The first device of the wanted or else the newest system, which is the one the Kotlin tests pick.
+device=$(xcrun simctl list devices available | awk -v runtime="$runtime" -v version="${2:-}" '
+    /^-- / { wanted = ($2 == runtime && (version == "" || $3 == version)); next }
     wanted && match($0, /[0-9A-F-]{36}/) { id = substr($0, RSTART, RLENGTH); wanted = 0 }
     END { print id }')
 xcrun simctl spawn --standalone "$device" "$out/check"
