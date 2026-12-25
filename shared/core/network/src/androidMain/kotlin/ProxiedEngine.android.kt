@@ -56,11 +56,25 @@ private class ProxyLoginAuthenticator(
         response: Response,
     ): Request? {
         val request = response.request
-        if (credential != null && request.header("Proxy-Authorization") == null) {
-            return request.newBuilder().header("Proxy-Authorization", credential).build()
+        val opensTunnel = request.method == "CONNECT"
+        return when {
+            // This went through the tunnel, so the 407 is the site's own and the login is none of its business.
+            request.isHttps && !opensTunnel -> {
+                null
+            }
+
+            credential != null && request.header("Proxy-Authorization") == null -> {
+                request.newBuilder().header("Proxy-Authorization", credential).build()
+            }
+
+            opensTunnel && !response.isPreemptive() -> {
+                throw ProxyLoginRefusedException()
+            }
+
+            else -> {
+                null
+            }
         }
-        if (request.method == "CONNECT" && !response.isPreemptive()) throw ProxyLoginRefusedException()
-        return null
     }
 
     /** OkHttp asks for a login with a made-up 407 before it has contacted the proxy. */
