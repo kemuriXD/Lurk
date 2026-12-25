@@ -28,7 +28,6 @@ import platform.CoreFoundation.CFStringCreateWithCString
 import platform.CoreFoundation.kCFStringEncodingUTF8
 import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
 import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
-import platform.Network._nw_content_context_default_message
 import platform.Network._nw_parameters_configure_protocol_default_configuration
 import platform.Network.nw_connection_cancel
 import platform.Network.nw_connection_receive
@@ -36,6 +35,7 @@ import platform.Network.nw_connection_send
 import platform.Network.nw_connection_set_queue
 import platform.Network.nw_connection_start
 import platform.Network.nw_connection_t
+import platform.Network.nw_content_context_create
 import platform.Network.nw_interface_type_loopback
 import platform.Network.nw_listener_cancel
 import platform.Network.nw_listener_create_with_port
@@ -133,7 +133,8 @@ internal class TlsSite private constructor(
                 val head = rest.substringBefore(HEAD_END)
                 rest = rest.substringAfter(HEAD_END)
                 heads.update { it + head }
-                nw_connection_send(connection, answer.toDispatchData(), _nw_content_context_default_message, true) {}
+                // The system's default context would end the process: Kotlin takes it for a block it cannot convert.
+                nw_connection_send(connection, answer.toDispatchData(), nw_content_context_create("answer"), true) {}
             }
             if (isComplete || error != null) nw_connection_cancel(connection) else serve(connection, rest)
         }
