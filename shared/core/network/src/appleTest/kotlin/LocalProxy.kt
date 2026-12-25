@@ -15,12 +15,18 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.io.IOException
+import kotlin.io.encoding.Base64
+
+private const val TIMEOUT_MS = 20_000L
 
 /** One request head as the proxy received it. */
 internal data class SeenRequest(
@@ -30,10 +36,13 @@ internal data class SeenRequest(
 
 /**
  * A one-request-per-connection HTTP proxy on localhost. It answers plain requests itself with "ok" and accepts CONNECT
- * without dialling anywhere. With [accepts] set, any other `Proxy-Authorization` value gets a 407.
+ * without dialling anywhere. With [accepts] set, any other `Proxy-Authorization` value gets a 407, except in requests
+ * for [openHost], which need no login. With [silent] set it reads requests and never answers.
  */
 internal class LocalProxy private constructor(
     private val accepts: String?,
+    private val openHost: String?,
+    private val silent: Boolean,
     private val selector: SelectorManager,
     private val server: ServerSocket,
 ) {
@@ -73,8 +82,10 @@ internal class LocalProxy private constructor(
         val output = socket.openWriteChannel(autoFlush = true)
         val request = readHead(input) ?: return
         requests.send(request)
+        if (silent) awaitCancellation()
+        val needsLogin = openHost == null || openHost !in request.line
         when {
-            accepts != null && request.authorization != accepts -> {
+            needsLogin && accepts != null && request.authorization != accepts -> {
                 output.writeStringUtf8(CHALLENGE)
             }
 
@@ -116,10 +127,34 @@ internal class LocalProxy private constructor(
             "HTTP/1.1 407 Proxy Authentication Required\r\n" +
                 "Proxy-Authenticate: Basic realm=\"p\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 
-        suspend fun start(accepts: String? = null): LocalProxy {
+        suspend fun start(
+            accepts: String? = null,
+            openHost: String? = null,
+            silent: Boolean = false,
+        ): LocalProxy {
             val selector = SelectorManager(Dispatchers.Default)
             val server = aSocket(selector).tcp().bind("127.0.0.1", 0)
-            return LocalProxy(accepts, selector, server).also { it.start() }
+            return LocalProxy(accepts, openHost, silent, selector, server).also { it.start() }
         }
+    }
+}
+
+internal fun basic(
+    user: String,
+    pass: String,
+) = "Basic " + Base64.encode("$user:$pass".encodeToByteArray())
+
+/** Runs [block] against a fresh local proxy that is always shut down afterwards. */
+internal fun withProxy(
+    accepts: String? = null,
+    openHost: String? = null,
+    silent: Boolean = false,
+    block: suspend (LocalProxy) -> Unit,
+) = runBlocking {
+    val proxy = LocalProxy.start(accepts, openHost, silent)
+    try {
+        withTimeout(TIMEOUT_MS) { block(proxy) }
+    } finally {
+        proxy.close()
     }
 }

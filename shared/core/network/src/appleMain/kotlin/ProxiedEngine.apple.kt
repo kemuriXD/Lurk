@@ -20,7 +20,7 @@ import kotlin.io.encoding.Base64
 actual fun proxiedEngine(proxy: EngineProxy.Http): HttpClientEngine {
     val login = if (proxy.username == null && proxy.password == null) null else ProxyLogin(proxy)
     return appleEngine(
-        onChallenge = login?.let(::answerWith),
+        onChallenge = answerWith(login),
         configureRequest = { if (login != null) addLoginToPlainHttp(login) },
         configureSession = {
             connectionProxyDictionary = proxySettings(proxy)
@@ -44,11 +44,18 @@ internal fun NSMutableURLRequest.addLoginToPlainHttp(login: ProxyLogin) {
     setValue("Basic $encoded", forHTTPHeaderField = "Proxy-Authorization")
 }
 
-/** Gives [login] to a proxy that asks for it, once; a second request means it was refused. */
+/**
+ * Gives [login] to a proxy that asks for it, once. A second request means it was refused. The system would then fail
+ * the request like a lost connection, so this throws instead: Ktor cancels that one request and reports the exception.
+ */
 @OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
-private fun answerWith(login: ProxyLogin): ChallengeHandler =
+private fun answerWith(login: ProxyLogin?): ChallengeHandler =
     { _, _, challenge, answer ->
-        if (challenge.protectionSpace.isProxy() && challenge.previousFailureCount.toInt() == 0) {
+        if (!challenge.protectionSpace.isProxy()) {
+            answer(NSURLSessionAuthChallengePerformDefaultHandling, challenge.proposedCredential)
+        } else if (login == null || challenge.previousFailureCount.toInt() > 0) {
+            throw ProxyLoginRefusedException()
+        } else {
             val credential =
                 NSURLCredential.credentialWithUser(
                     login.user,
@@ -56,8 +63,6 @@ private fun answerWith(login: ProxyLogin): ChallengeHandler =
                     NSURLCredentialPersistence.NSURLCredentialPersistenceNone,
                 )
             answer(NSURLSessionAuthChallengeUseCredential, credential)
-        } else {
-            answer(NSURLSessionAuthChallengePerformDefaultHandling, challenge.proposedCredential)
         }
     }
 

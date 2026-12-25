@@ -73,6 +73,18 @@ class PlaybackSessionTest {
         }
 
     @Test
+    fun refusedProxyLoginGoesDirectVisibly() =
+        runTest {
+            val rig = Rig(this)
+            rig.script { route, _ -> if (route != Route.Direct) Reply.Status(407) else null }
+            val session = rig.resolve(prefs(ProxyMode.ALWAYS, A)).session
+            assertEquals(Route.Direct, session.route.value)
+            assertEquals(ProxyStatus.Unavailable, session.proxyStatus.value)
+            assertEquals(Outcome.Success(live), session.fetch(MEDIA))
+            session.close()
+        }
+
+    @Test
     fun allProxiesFailGoesDirectVisibly() =
         runTest {
             // Both fail at resolve.
