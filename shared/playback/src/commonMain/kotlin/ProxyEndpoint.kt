@@ -102,8 +102,11 @@ sealed interface ProxyEndpoint {
                 }
             val host = if (colon < 0) hostPort else hostPort.substring(0, colon)
             val port = if (colon < 0) null else hostPort.substring(colon + 1).toIntOrNull()
+            // Only a bracketed IPv6 address has colons. Anything else, such as host:port:user:password, would put
+            // credentials in the label.
+            val strayColon = !host.startsWith("[") && ':' in host
             return when {
-                host.isEmpty() || host.any { it.isWhitespace() } -> invalid(ProxyParseError.BAD_HOST)
+                host.isEmpty() || strayColon || host.any { it.isWhitespace() } -> invalid(ProxyParseError.BAD_HOST)
                 port == null || port !in 1..MAX_PORT -> invalid(ProxyParseError.BAD_PORT)
                 else -> ProxyParseResult.Valid(Http(host, port, credentialsOf(userInfo)))
             }

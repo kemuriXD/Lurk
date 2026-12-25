@@ -121,6 +121,23 @@ class ProxyEndpointTest {
     }
 
     @Test
+    fun hostWithAColonIsRejected() {
+        listOf(
+            "203.0.113.5:8080:user1:1234",
+            "http://203.0.113.5:8080:user1:1234",
+            "proxy.example:8080:user1:1234",
+            "203.0.113.5:8080:user1:hunter2",
+        ).forEach { assertEquals(ProxyParseError.BAD_HOST, invalid(it), it) }
+    }
+
+    @Test
+    fun bracketedIpv6HostKeepsItsColons() {
+        val expected = ProxyEndpoint.Http("[2001:db8::1]", 8080)
+        assertEquals(expected, valid("[2001:db8::1]:8080"))
+        assertEquals(expected, valid("http://[2001:db8::1]:8080"))
+    }
+
+    @Test
     fun labelIsHostAndPort() {
         assertEquals("proxy.example:8080", ProxyEndpoint.Http("proxy.example", 8080).label)
     }
