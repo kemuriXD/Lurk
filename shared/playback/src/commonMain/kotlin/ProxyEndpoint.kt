@@ -50,26 +50,28 @@ sealed interface ProxyEndpoint {
     companion object {
         private const val SCHEME_SEPARATOR = "://"
         private const val MAX_PORT = 65535
+        private val SCHEME_NAME = Regex("[A-Za-z][A-Za-z0-9+.-]*")
 
-        /** Parses one line of user input. Never throws. */
+        /** Parses one line of user input. An address without a scheme is an HTTP proxy. Never throws. */
         fun parse(input: String): ProxyParseResult {
             val text = input.trim()
-            val schemeEnd = text.indexOf(SCHEME_SEPARATOR)
+            val scheme = text.substringBefore(SCHEME_SEPARATOR, "")
             return when {
                 text.isEmpty() -> {
                     invalid(ProxyParseError.EMPTY)
                 }
 
-                schemeEnd <= 0 -> {
+                SCHEME_NAME.matches(scheme) -> {
+                    parseWithScheme(scheme.lowercase(), text.substringAfter(SCHEME_SEPARATOR), text)
+                }
+
+                // http or https for a template would be a guess.
+                UrlTemplate.hasPlaceholder(text) -> {
                     invalid(ProxyParseError.UNKNOWN_SCHEME)
                 }
 
                 else -> {
-                    parseWithScheme(
-                        text.substring(0, schemeEnd).lowercase(),
-                        text.substring(schemeEnd + SCHEME_SEPARATOR.length),
-                        text,
-                    )
+                    parseAddress(text)
                 }
             }
         }
@@ -83,18 +85,15 @@ sealed interface ProxyEndpoint {
             return when {
                 isWeb && UrlTemplate.hasPlaceholder(text) -> ProxyParseResult.Valid(UrlTemplate(text))
                 scheme == "https" -> invalid(ProxyParseError.TLS_PROXY_UNSUPPORTED)
-                scheme == "http" -> parseHostPort(rest) { h, p, c -> Http(h, p, c) }
+                scheme == "http" -> parseAddress(rest.takeWhile(::isAuthorityChar))
                 else -> invalid(ProxyParseError.UNKNOWN_SCHEME)
             }
         }
 
-        private fun parseHostPort(
-            rest: String,
-            build: (String, Int, ProxyCredentials?) -> ProxyEndpoint,
-        ): ProxyParseResult {
-            val authority = rest.takeWhile { it != '/' && it != '?' && it != '#' }
-            val userInfo = authority.substringBeforeLast('@', "")
-            val hostPort = authority.substringAfterLast('@')
+        /** `[user[:password]@]host:port`. The last `@` ends the user info, so a password may hold any separator. */
+        private fun parseAddress(address: String): ProxyParseResult {
+            val userInfo = address.substringBeforeLast('@', "")
+            val hostPort = address.substringAfterLast('@').takeWhile(::isAuthorityChar)
             val colon =
                 if (hostPort.startsWith("[")) {
                     hostPort.indexOf(':', hostPort.indexOf(']').coerceAtLeast(0))
@@ -106,9 +105,11 @@ sealed interface ProxyEndpoint {
             return when {
                 host.isEmpty() || host.any { it.isWhitespace() } -> invalid(ProxyParseError.BAD_HOST)
                 port == null || port !in 1..MAX_PORT -> invalid(ProxyParseError.BAD_PORT)
-                else -> ProxyParseResult.Valid(build(host, port, credentialsOf(userInfo)))
+                else -> ProxyParseResult.Valid(Http(host, port, credentialsOf(userInfo)))
             }
         }
+
+        private fun isAuthorityChar(c: Char) = c != '/' && c != '?' && c != '#'
 
         private fun credentialsOf(userInfo: String): ProxyCredentials? =
             userInfo.takeIf { it.isNotEmpty() }?.let {

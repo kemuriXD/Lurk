@@ -77,6 +77,50 @@ class ProxyEndpointTest {
     }
 
     @Test
+    fun addressWithoutASchemeIsAnHttpProxy() {
+        assertEquals(ProxyEndpoint.Http("203.0.113.5", 8080), valid("203.0.113.5:8080"))
+        assertEquals(ProxyEndpoint.Http("proxy.example", 8080), valid("  proxy.example:8080 "))
+        assertEquals(
+            ProxyEndpoint.Http("203.0.113.5", 8080, ProxyCredentials("user1", "hunter2")),
+            valid("user1:hunter2@203.0.113.5:8080"),
+        )
+    }
+
+    @Test
+    fun passwordWithoutASchemeKeepsItsSeparators() {
+        listOf("p/x", "p?x", "p#x", "p:x", "p@x", "p://x", "p/?#:@x").forEach { password ->
+            assertEquals(
+                ProxyEndpoint.Http("proxy.example", 8080, ProxyCredentials("user1", password)),
+                valid("user1:$password@proxy.example:8080"),
+                password,
+            )
+        }
+    }
+
+    @Test
+    fun passwordWithoutASchemeIsPercentDecoded() {
+        assertEquals(
+            ProxyEndpoint.Http("proxy.example", 8080, ProxyCredentials("user1", "p@ss")),
+            valid("user1:p%40ss@proxy.example:8080"),
+        )
+    }
+
+    @Test
+    fun templateWithoutASchemeIsNotGuessed() {
+        assertEquals(ProxyParseError.UNKNOWN_SCHEME, invalid("lol.example/playlist/{channel}.m3u8"))
+        assertEquals(ProxyParseError.UNKNOWN_SCHEME, invalid("lol.example:8443/p/\$channel"))
+    }
+
+    @Test
+    fun rejectsBadAddressWithoutAScheme() {
+        assertEquals(ProxyParseError.BAD_PORT, invalid("proxy.example"))
+        assertEquals(ProxyParseError.BAD_PORT, invalid("user1:hunter2@proxy.example"))
+        assertEquals(ProxyParseError.BAD_PORT, invalid("proxy.example:70000"))
+        assertEquals(ProxyParseError.BAD_HOST, invalid(":8080"))
+        assertEquals(ProxyParseError.BAD_HOST, invalid("://proxy.example:8080"))
+    }
+
+    @Test
     fun labelIsHostAndPort() {
         assertEquals("proxy.example:8080", ProxyEndpoint.Http("proxy.example", 8080).label)
     }
