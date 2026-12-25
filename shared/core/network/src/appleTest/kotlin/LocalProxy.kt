@@ -8,6 +8,8 @@ import io.ktor.network.sockets.aSocket
 import io.ktor.network.sockets.openReadChannel
 import io.ktor.network.sockets.openWriteChannel
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.copyTo
 import io.ktor.utils.io.readByte
 import io.ktor.utils.io.readLine
 import io.ktor.utils.io.writeStringUtf8
@@ -18,6 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,12 +40,14 @@ internal data class SeenRequest(
 /**
  * A one-request-per-connection HTTP proxy on localhost. It answers plain requests itself with "ok" and accepts CONNECT
  * without dialling anywhere. With [accepts] set, any other `Proxy-Authorization` value gets a 407, except in requests
- * for [openHost], which need no login. With [silent] set it reads requests and never answers.
+ * for [openHost], which need no login. With [silent] set it reads requests and never answers. With
+ * [tunnelPort] set, tunnels lead to that port on localhost, whatever host was asked for.
  */
 internal class LocalProxy private constructor(
     private val accepts: String?,
     private val openHost: String?,
     private val silent: Boolean,
+    private val tunnelPort: Int?,
     private val selector: SelectorManager,
     private val server: ServerSocket,
 ) {
@@ -91,7 +96,11 @@ internal class LocalProxy private constructor(
 
             request.line.startsWith("CONNECT ") -> {
                 output.writeStringUtf8("HTTP/1.1 200 Connection established\r\n\r\n")
-                firstTunnelByte.complete(input.readByte())
+                if (tunnelPort == null) {
+                    firstTunnelByte.complete(input.readByte())
+                } else {
+                    tunnel(input, output, tunnelPort)
+                }
             }
 
             else -> {
@@ -99,6 +108,22 @@ internal class LocalProxy private constructor(
             }
         }
         output.flushAndClose()
+    }
+
+    private suspend fun tunnel(
+        input: ByteReadChannel,
+        output: ByteWriteChannel,
+        port: Int,
+    ) = aSocket(selector).tcp().connect("127.0.0.1", port).use { target ->
+        coroutineScope {
+            val upstream =
+                launch {
+                    // Closing the target once the client is done ends the other direction as well.
+                    target.use { input.copyTo(it.openWriteChannel(autoFlush = true)) }
+                }
+            target.openReadChannel().copyTo(output)
+            upstream.cancel()
+        }
     }
 
     private suspend fun readHead(input: ByteReadChannel): SeenRequest? {
@@ -131,10 +156,11 @@ internal class LocalProxy private constructor(
             accepts: String? = null,
             openHost: String? = null,
             silent: Boolean = false,
+            tunnelPort: Int? = null,
         ): LocalProxy {
             val selector = SelectorManager(Dispatchers.Default)
             val server = aSocket(selector).tcp().bind("127.0.0.1", 0)
-            return LocalProxy(accepts, openHost, silent, selector, server).also { it.start() }
+            return LocalProxy(accepts, openHost, silent, tunnelPort, selector, server).also { it.start() }
         }
     }
 }
@@ -149,9 +175,10 @@ internal fun withProxy(
     accepts: String? = null,
     openHost: String? = null,
     silent: Boolean = false,
+    tunnelPort: Int? = null,
     block: suspend (LocalProxy) -> Unit,
 ) = runBlocking {
-    val proxy = LocalProxy.start(accepts, openHost, silent)
+    val proxy = LocalProxy.start(accepts, openHost, silent, tunnelPort)
     try {
         withTimeout(TIMEOUT_MS) { block(proxy) }
     } finally {

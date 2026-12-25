@@ -49,7 +49,7 @@ internal fun NSMutableURLRequest.addLoginToPlainHttp(login: ProxyLogin) {
  * the request like a lost connection, so this throws instead: Ktor cancels that one request and reports the exception.
  */
 @OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
-private fun answerWith(login: ProxyLogin?): ChallengeHandler =
+internal fun answerWith(login: ProxyLogin?): ChallengeHandler =
     { _, _, challenge, answer ->
         if (!challenge.protectionSpace.isProxy()) {
             answer(NSURLSessionAuthChallengePerformDefaultHandling, challenge.proposedCredential)
@@ -67,7 +67,7 @@ private fun answerWith(login: ProxyLogin?): ChallengeHandler =
     }
 
 /** Ktor's own proxy setting leaves HTTPS out. The named constants for these keys only exist on macOS. */
-private fun proxySettings(proxy: EngineProxy.Http): Map<Any?, Any?> =
+internal fun proxySettings(proxy: EngineProxy.Http): Map<Any?, Any?> =
     listOf("HTTP", "HTTPS")
         .flatMap { listOf("${it}Enable" to 1, "${it}Proxy" to proxy.host, "${it}Port" to proxy.port) }
         .toMap()
