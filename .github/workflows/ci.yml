@@ -31,6 +31,13 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric fetches its Android images itself while the tests run, outside Gradle's cache, and without a retry.
+      # The screen tests fail whenever one of those downloads does.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
       - name: Build-logic tests
         run: ./gradlew -p build-logic :convention:test --stacktrace
       - name: Lint, test and assemble
