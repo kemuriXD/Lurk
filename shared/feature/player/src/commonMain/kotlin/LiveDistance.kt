@@ -69,7 +69,8 @@ internal class LiveDistance(
         if (!hadTarget && tuning.targetOffset != null && isBehind(playback)) engine.seekToLive()
     }
 
-    fun isBehind(playback: Playback): Boolean = playback.isBehindLive(engine.stats.value?.latency)
+    fun isBehind(playback: Playback): Boolean =
+        playback.isBehindLive(engine.stats.value?.latency, engine::nearestToLive)
 
     /** Nothing plays any more. */
     fun reset() {
