@@ -156,7 +156,11 @@ private fun percentDecode(text: String): String {
     while (i < text.length) {
         val hex =
             if (text[i] == '%' && i + ESCAPE_LENGTH <= text.length) {
-                text.substring(i + 1, i + ESCAPE_LENGTH).toIntOrNull(HEX_RADIX)
+                text
+                    .substring(i + 1, i + ESCAPE_LENGTH)
+                    // Without this, toInt would take a sign as well.
+                    .takeIf { digits -> digits.all { it in '0'..'9' || it.lowercaseChar() in 'a'..'f' } }
+                    ?.toInt(HEX_RADIX)
             } else {
                 null
             }

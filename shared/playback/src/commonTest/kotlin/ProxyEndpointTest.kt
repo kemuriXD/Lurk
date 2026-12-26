@@ -106,6 +106,17 @@ class ProxyEndpointTest {
     }
 
     @Test
+    fun passwordKeepsAPercentSignThatStartsNoEscape() {
+        listOf("%+1", "%-5", "%", "%4", "%zz", "100%+1x").forEach { password ->
+            assertEquals(
+                ProxyEndpoint.Http("proxy.example", 8080, ProxyCredentials("user1", password)),
+                valid("user1:$password@proxy.example:8080"),
+                password,
+            )
+        }
+    }
+
+    @Test
     fun templateWithoutASchemeIsNotGuessed() {
         assertEquals(ProxyParseError.UNKNOWN_SCHEME, invalid("lol.example/playlist/{channel}.m3u8"))
         assertEquals(ProxyParseError.UNKNOWN_SCHEME, invalid("lol.example:8443/p/\$channel"))
