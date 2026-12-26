@@ -15,6 +15,7 @@ import io.github.kemurixd.lurk.designsystem.component.ErrorHandlers
 import io.github.kemurixd.lurk.designsystem.component.ErrorHost
 import io.github.kemurixd.lurk.designsystem.theme.LurkTheme
 import io.github.kemurixd.lurk.feature.browse.CategoriesUiState
+import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.TopLiveIntent
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
@@ -64,6 +65,7 @@ class BrowseLayoutTest {
                                     ),
                                 canLoadMore = false,
                                 loadingMore = false,
+                                page = LivePage.Channels(null),
                             ),
                         onTopLiveIntent = { intents += it },
                         categories =

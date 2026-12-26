@@ -14,11 +14,12 @@ data class AppSettings(
     val followingSort: FollowingSortSetting = FollowingSortSetting.VIEWERS,
     val followingOfflineCollapsed: Boolean = false,
     val qualityWifi: QualitySetting = QualitySetting.AUTO,
-    val qualityMobile: QualitySetting = QualitySetting.AUTO,
+    val qualityMobile: QualitySetting = QualitySetting.P720,
     val lowLatency: Boolean = true,
     val catchUpCap: Float = 1.05f,
     val defaultSpeed: Float = 1f,
     val bufferProfile: BufferProfileSetting = BufferProfileSetting.BALANCED,
+    val browseFilter: PlatformFilterSetting = PlatformFilterSetting.ALL,
 )
 
 /** The stored platform chip. Mirrors the feature layer's `PlatformFilter`, which core can't see. */
