@@ -326,6 +326,7 @@ class NowPlaying(
                 stream = stream,
                 phase = if (reconnecting) Phase.Reconnecting else Phase.Resolving,
                 paused = !play,
+                started = false,
                 adState = AdState.None,
                 proxyStatus = ProxyStatus.NotUsed,
                 variants = emptyList(),
@@ -557,7 +558,7 @@ class NowPlaying(
                 // crossed a pause on its way.
                 if (playback.enginePaused) setPlay(playback, true)
                 playback.enginePaused = false
-                setPhase(Phase.Playing)
+                mutableState.update { it.copy(phase = Phase.Playing, started = true) }
                 distance.onStats(playback)
             }
 
