@@ -10,6 +10,7 @@ import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.storage.PlatformFilterSetting
 import io.github.kemurixd.lurk.core.storage.SettingsStore
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
+import io.github.kemurixd.lurk.feature.common.PlatformSlice
 import io.github.kemurixd.lurk.feature.common.endingWith
 import io.github.kemurixd.lurk.feature.common.key
 import io.github.kemurixd.lurk.feature.common.sortedByViewers
@@ -194,6 +195,11 @@ class TopLiveViewModel(
                 .flatMap { (_, batch) -> batch.flatMap { it.items }.sortedKeepingPlaces(placedAs) }
         val moreErrors: Map<Platform, LurkError> =
             shown.mapNotNull { (platform, s) -> s.moreError?.let { platform to it } }.toMap()
+        // Only a service with someone live may be offered in place of the chosen one.
+        val withChannels =
+            states
+                .filterValues { s -> s.slice is PlatformSlice.Loaded && s.pages.any { it.items.isNotEmpty() } }
+                .keys
         return TopLiveUiState(
             filter = selected,
             streams = streams,
@@ -207,9 +213,9 @@ class TopLiveViewModel(
                 livePage(
                     selected,
                     online,
-                    states.keys,
                     shown.mapValues { it.value.slice },
                     streams.isNotEmpty(),
+                    withChannels,
                 ),
         )
     }

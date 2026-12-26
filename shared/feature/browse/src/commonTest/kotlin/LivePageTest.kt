@@ -39,18 +39,20 @@ class LivePageTest {
         Dispatchers.resetMain()
     }
 
+    private fun viewModel(): TopLiveViewModel =
+        harness.create(TopLiveViewModel::class) {
+            TopLiveViewModel(
+                listOf(twitch, kick),
+                TestDispatchers(harness.dispatcher),
+                network,
+                inMemorySettingsStore(),
+                RefreshStyle.NEW_ORDER,
+                harness.dispatcher.scheduler.timeSource,
+            )
+        }
+
     private fun TestScope.page(filter: PlatformFilter = PlatformFilter.ALL): LivePage {
-        val vm =
-            harness.create(TopLiveViewModel::class) {
-                TopLiveViewModel(
-                    listOf(twitch, kick),
-                    TestDispatchers(harness.dispatcher),
-                    network,
-                    inMemorySettingsStore(),
-                    RefreshStyle.NEW_ORDER,
-                    harness.dispatcher.scheduler.timeSource,
-                )
-            }
+        val vm = viewModel()
         watch(vm.state)
         vm.onIntent(TopLiveIntent.SelectFilter(filter))
         runCurrent()
@@ -98,6 +100,40 @@ class LivePageTest {
             twitchHasAStream()
 
             assertEquals(LivePage.Quiet(Platform.KICK, Platform.TWITCH), page(PlatformFilter.KICK))
+        }
+
+    @Test
+    fun anOtherServiceWithNobodyLiveIsNotOffered() =
+        runTest {
+            assertEquals(LivePage.Quiet(Platform.KICK, null), page(PlatformFilter.KICK))
+        }
+
+    @Test
+    fun anOtherServiceThatFailedIsNotOffered() =
+        runTest {
+            twitch.topLive = { Outcome.Failure(LurkError.Timeout) }
+
+            assertEquals(LivePage.Quiet(Platform.KICK, null), page(PlatformFilter.KICK))
+        }
+
+    @Test
+    fun theOtherServiceIsOfferedOnceItsChannelsArrive() =
+        runTest {
+            val answer = CompletableDeferred<Unit>()
+            twitch.topLive = {
+                answer.await()
+                pageOf(testStream(Platform.TWITCH))
+            }
+            val vm = viewModel()
+            watch(vm.state)
+            vm.onIntent(TopLiveIntent.SelectFilter(PlatformFilter.KICK))
+            runCurrent()
+            assertEquals(LivePage.Quiet(Platform.KICK, null), vm.state.value.page)
+
+            answer.complete(Unit)
+            runCurrent()
+
+            assertEquals(LivePage.Quiet(Platform.KICK, Platform.TWITCH), vm.state.value.page)
         }
 
     @Test

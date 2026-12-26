@@ -97,7 +97,7 @@ internal data class SpotlightBoard(
         return SpotlightUiState(
             picked = streams.firstOrNull { it.key == picked } ?: streams.firstOrNull(),
             rows = shown,
-            page = livePage(PlatformFilter.ALL, online, platforms, slices, hasRows = streams.isNotEmpty()),
+            page = livePage(PlatformFilter.ALL, online, slices, hasRows = streams.isNotEmpty()),
         )
     }
 }

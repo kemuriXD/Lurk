@@ -16,7 +16,7 @@ sealed class LivePage {
         val notResponding: Platform?,
     ) : LivePage()
 
-    /** Nothing is live. [on] is the one service shown, or null for all, and [instead] the one to offer in its place. */
+    /** Nothing is live. [on] is the one service shown, or null for all, and [instead] another with someone live. */
     data class Quiet(
         val on: Platform?,
         val instead: Platform?,
@@ -29,15 +29,16 @@ sealed class LivePage {
 }
 
 /**
- * The page for a list filtered by [filter]. [slices] are the shown platforms' halves of it, [available] every platform
- * the app has, and [hasRows] whether any channel is there to draw. Channels already there are never taken away.
+ * The page for a list filtered by [filter]. [slices] are the shown platforms' halves of it, [hasRows] whether any
+ * channel is there to draw, and [withChannels] the platforms, shown or not, that are loaded and have someone live.
+ * Channels already there are never taken away.
  */
 internal fun livePage(
     filter: PlatformFilter,
     online: Boolean,
-    available: Set<Platform>,
     slices: Map<Platform, PlatformSlice<*>>,
     hasRows: Boolean,
+    withChannels: Set<Platform> = emptySet(),
 ): LivePage {
     val failed = slices.filterValues { it is PlatformSlice.Failed }.keys
     return when {
@@ -50,13 +51,13 @@ internal fun livePage(
 
         failed.isNotEmpty() -> LivePage.NotResponding(failed.singleOrNull())
 
-        else -> quiet(filter, available)
+        else -> quiet(filter, withChannels)
     }
 }
 
 private fun quiet(
     filter: PlatformFilter,
-    available: Set<Platform>,
+    withChannels: Set<Platform>,
 ): LivePage {
     val on =
         when (filter) {
@@ -64,5 +65,5 @@ private fun quiet(
             PlatformFilter.TWITCH -> Platform.TWITCH
             PlatformFilter.KICK -> Platform.KICK
         }
-    return LivePage.Quiet(on, on?.let { shown -> available.firstOrNull { it != shown } })
+    return LivePage.Quiet(on, on?.let { shown -> withChannels.firstOrNull { it != shown } })
 }
