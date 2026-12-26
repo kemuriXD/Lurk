@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import androidx.core.app.NotificationManagerCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -197,14 +198,22 @@ class PlaybackService :
         ): MediaSession.ConnectionResult {
             val builder = MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
             return when {
-                session.isMediaNotificationController(controller) -> {
+                // Media3 knows its notification controller by package name and a connection hint, which the
+                // connecting app supplies: only this app's own uid makes it the notification.
+                isOwn(controller) && session.isMediaNotificationController(controller) -> {
                     builder
                         .setAvailablePlayerCommands(NOTIFICATION_PLAYER_COMMANDS)
                         .setAvailableSessionCommands(SessionCommands.Builder().add(PlayerCommands.STOP).build())
                         .setMediaButtonPreferences(listOf(stopButton()))
                 }
 
-                // The engine also gets the custom commands.
+                // Other apps (System UI, Bluetooth, the lock screen) get transport only: no loading their own media
+                // through the current session, which would hand them its route and the grant's headers.
+                !isOwn(controller) -> {
+                    builder.setAvailablePlayerCommands(FOREIGN_PLAYER_COMMANDS)
+                }
+
+                // This app's own controller (the engine) also gets the custom commands.
                 else -> {
                     builder.setAvailableSessionCommands(
                         MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
@@ -215,6 +224,30 @@ class PlaybackService :
                 }
             }.build()
         }
+
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> =
+            if (isOwn(controller)) {
+                super.onAddMediaItems(mediaSession, controller, mediaItems)
+            } else {
+                Futures.immediateFailedFuture(UnsupportedOperationException())
+            }
+
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+            if (isOwn(controller)) {
+                super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            } else {
+                Futures.immediateFailedFuture(UnsupportedOperationException())
+            }
 
         private fun isOwn(controller: MediaSession.ControllerInfo) = controller.uid == Process.myUid()
 
@@ -286,6 +319,19 @@ class PlaybackService :
                     Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS,
                     Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS,
                     Player.COMMAND_RELEASE,
+                ).build()
+
+        /** Transport and reads only: play and pause, stop, back to live, and what is playing. */
+        val FOREIGN_PLAYER_COMMANDS: Player.Commands =
+            Player.Commands
+                .Builder()
+                .addAll(
+                    Player.COMMAND_PLAY_PAUSE,
+                    Player.COMMAND_STOP,
+                    Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+                    Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
+                    Player.COMMAND_GET_TIMELINE,
+                    Player.COMMAND_GET_METADATA,
                 ).build()
 
         val MEDIA_AUDIO: AudioAttributes =

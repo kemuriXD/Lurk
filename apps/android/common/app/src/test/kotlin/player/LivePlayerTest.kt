@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.android.common.app.player
 import android.app.Application
 import android.os.Looper
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
@@ -13,7 +14,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.IOException
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @UnstableApi
@@ -35,6 +39,32 @@ class LivePlayerTest {
         assertTrue(commands.contains(Player.COMMAND_SEEK_TO_DEFAULT_POSITION))
         assertTrue(commands.contains(Player.COMMAND_PLAY_PAUSE))
         assertTrue(commands.contains(Player.COMMAND_STOP))
+    }
+
+    @Test
+    fun anErrorKeepsOnlyItsCode() {
+        val inner = EverythingPlayer()
+        val live = LivePlayer(inner)
+        val told = mutableListOf<PlaybackException>()
+        live.addListener(
+            object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    told += error
+                }
+            },
+        )
+        live.playerError
+
+        inner.fail()
+        repeat(2) {
+            inner.dropStop()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        val error = told.single()
+        assertEquals(PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, error.errorCode)
+        assertNull(error.cause)
+        assertNull(playlistMarkerIn(error.toString()), "$error")
     }
 
     @Test
@@ -72,10 +102,19 @@ class LivePlayerTest {
             invalidateState()
         }
 
+        private var error: PlaybackException? = null
+
+        fun fail() {
+            val code = PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+            error = PlaybackException("https://edge.example.net/a.m3u8?token=t", IOException("edge.example.net"), code)
+            invalidateState()
+        }
+
         override fun getState(): State =
             State
                 .Builder()
                 .setAvailableCommands(commands)
+                .setPlayerError(error)
                 .setPlaylist(listOf(MediaItemData.Builder("live").setMediaItem(MediaItem.EMPTY).build()))
                 .build()
 

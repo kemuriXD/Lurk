@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.os.Looper
 import android.os.Process
 import android.view.KeyEvent
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
@@ -43,7 +44,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import java.util.concurrent.ExecutionException
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -196,6 +199,76 @@ class PlaybackServiceTest {
             @Suppress("DEPRECATION")
             assertFalse(metadata.get(key)?.toString() == "null", "$key is the text null")
         }
+    }
+
+    @Test
+    fun anotherAppPosingAsTheNotificationGetsTransportOnly() {
+        // Media3 recognises its notification controller by package name and a connection hint, both of which the
+        // connecting app supplies. Only this app's own uid makes it the notification.
+        val service = controller.get()
+        val impostor = mediaNotificationController(service, uid = Process.myUid() + FOREIGN_OFFSET)
+        val session = assertNotNull(service.onGetSession(impostor))
+        assertTrue(session.isMediaNotificationController(impostor))
+
+        val result = service.sessionCallback.onConnect(session, impostor)
+
+        val foreign = controllerInfo(Process.myUid() + FOREIGN_OFFSET, "com.example.other")
+        val asForeign = service.sessionCallback.onConnect(session, foreign)
+        assertEquals(asForeign.availablePlayerCommands, result.availablePlayerCommands)
+        assertFalse(PlayerCommands.STOP in result.availableSessionCommands.commands)
+        assertNull(result.mediaButtonPreferences)
+    }
+
+    @Test
+    fun foreignControllerGetsTransportOnly() {
+        val service = controller.get()
+        val foreign = controllerInfo(Process.myUid() + FOREIGN_OFFSET, "com.example.other")
+        val session = assertNotNull(service.onGetSession(foreign))
+
+        val result = service.sessionCallback.onConnect(session, foreign)
+
+        assertTrue(result.isAccepted)
+        val commands = result.availablePlayerCommands
+        for (allowed in TRANSPORT) assertTrue(commands.contains(allowed), "missing $allowed")
+        for (denied in MEDIA_COMMANDS) assertFalse(commands.contains(denied), "foreign app has $denied")
+        assertFalse(PlayerCommands.CONFIGURE in result.availableSessionCommands.commands)
+    }
+
+    @Test
+    fun ownControllerKeepsMediaAndCustomCommands() {
+        val service = controller.get()
+        val own = controllerInfo(Process.myUid(), "io.github.kemurixd.lurk")
+        val session = assertNotNull(service.onGetSession(own))
+
+        val result = service.sessionCallback.onConnect(session, own)
+
+        assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_SET_MEDIA_ITEM))
+        assertTrue(result.availablePlayerCommands.contains(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS))
+        assertTrue(PlayerCommands.CONFIGURE in result.availableSessionCommands.commands)
+    }
+
+    @Test
+    fun foreignAddAndSetMediaItemsAreRejected() {
+        val service = controller.get()
+        val foreign = controllerInfo(Process.myUid() + FOREIGN_OFFSET, "com.example.other")
+        val session = assertNotNull(service.onGetSession(foreign))
+        val items = listOf(MediaItem.fromUri("https://evil.example.net/playlist.m3u8"))
+
+        val added = service.sessionCallback.onAddMediaItems(session, foreign, items)
+        val set = service.sessionCallback.onSetMediaItems(session, foreign, items, 0, 0)
+
+        assertFailsWith<ExecutionException> { added.get() }
+        assertFailsWith<ExecutionException> { set.get() }
+    }
+
+    @Test
+    fun ownAddMediaItemsAreAccepted() {
+        val service = controller.get()
+        val own = controllerInfo(Process.myUid(), "io.github.kemurixd.lurk")
+        val session = assertNotNull(service.onGetSession(own))
+        val items = listOf(MediaItem.fromUri("https://usher.example.net/master.m3u8"))
+
+        assertEquals(items, service.sessionCallback.onAddMediaItems(session, own, items).get())
     }
 
     @Test
@@ -499,6 +572,25 @@ class PlaybackServiceTest {
                 Player.COMMAND_SEEK_BACK,
                 Player.COMMAND_SEEK_FORWARD,
                 Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+            )
+
+        val TRANSPORT =
+            listOf(
+                Player.COMMAND_PLAY_PAUSE,
+                Player.COMMAND_STOP,
+                Player.COMMAND_SEEK_TO_DEFAULT_POSITION,
+                Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
+                Player.COMMAND_GET_TIMELINE,
+                Player.COMMAND_GET_METADATA,
+            )
+
+        val MEDIA_COMMANDS =
+            listOf(
+                Player.COMMAND_SET_MEDIA_ITEM,
+                Player.COMMAND_CHANGE_MEDIA_ITEMS,
+                Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS,
+                Player.COMMAND_SET_PLAYLIST_METADATA,
+                Player.COMMAND_PREPARE,
             )
     }
 }
