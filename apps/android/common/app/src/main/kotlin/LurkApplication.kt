@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.android.common.app
 import android.app.Application
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.platformLogWriter
+import io.github.kemurixd.lurk.android.common.app.player.clearLeftoverMediaNotification
 import io.github.kemurixd.lurk.core.common.ScrubbingLogWriter
 import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import io.github.kemurixd.lurk.feature.browse.RefreshStyle
@@ -18,6 +19,7 @@ abstract class LurkApplication(
     override fun onCreate() {
         super.onCreate()
         Logger.setLogWriters(ScrubbingLogWriter(platformLogWriter()))
+        clearLeftoverMediaNotification(this)
         val koin = startKoin { modules(appModules(this@LurkApplication, refresh)) }.koin
         koin.get<CoroutineScope>(named("appScope")).launch {
             val config = koin.get<RemoteConfigRepository>()
