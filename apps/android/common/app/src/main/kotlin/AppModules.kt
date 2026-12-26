@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.android.common.app
 import android.content.Context
 import co.touchlab.kermit.Logger
 import io.github.kemurixd.lurk.android.common.app.network.AndroidNetworkStatus
+import io.github.kemurixd.lurk.android.common.app.player.CodecProbe
 import io.github.kemurixd.lurk.auth.authModule
 import io.github.kemurixd.lurk.core.common.commonModule
 import io.github.kemurixd.lurk.core.config.configModule
@@ -66,7 +67,7 @@ private fun androidModule(
         single<NetworkStatus> { AndroidNetworkStatus(context) }
         single<List<StreamingPlatform>> { getAll() }
         single { refresh }
-        single { CodecSupport.H264_ONLY }
+        single<CodecSupport> { CodecProbe.detect() }
         viewModel {
             WatchViewModel(
                 nowPlaying = get(),
