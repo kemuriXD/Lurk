@@ -90,7 +90,7 @@ class AppSettingsTest {
             val settings = SettingsStore(dataStore).settings.first()
 
             assertEquals(QualitySetting.AUTO, settings.qualityWifi)
-            assertEquals(QualitySetting.P720, settings.qualityMobile)
+            assertEquals(QualitySetting.P480, settings.qualityMobile)
             assertEquals(true, settings.lowLatency)
             assertEquals(1.05f, settings.catchUpCap)
             assertEquals(1f, settings.defaultSpeed)
@@ -105,6 +105,19 @@ class AppSettingsTest {
             store.update { it.copy(qualityMobile = QualitySetting.AUTO) }
 
             assertEquals(QualitySetting.AUTO, store.settings.first().qualityMobile)
+        }
+
+    @Test
+    fun aSavedQualityOnMobileDataStaysAsItWas() =
+        runBlocking {
+            storeRaw("""{"qualityMobile":"P720"}""")
+            val store = SettingsStore(dataStore)
+            assertEquals(QualitySetting.P720, store.settings.first().qualityMobile)
+
+            // Still there after something else is saved.
+            store.update { it.copy(onboardingComplete = true) }
+
+            assertEquals(QualitySetting.P720, store.settings.first().qualityMobile)
         }
 
     @Test
