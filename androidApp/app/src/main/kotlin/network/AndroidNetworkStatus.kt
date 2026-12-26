@@ -20,8 +20,10 @@ class AndroidNetworkStatus(
 ) : NetworkStatus {
     private val manager = context.getSystemService(ConnectivityManager::class.java)
     private val online = MutableStateFlow(currentlyOnline())
+    private val metered = MutableStateFlow(currentlyMetered())
 
     override val isOnline: StateFlow<Boolean> = online.asStateFlow()
+    override val isMetered: StateFlow<Boolean> = metered.asStateFlow()
 
     init {
         manager.registerDefaultNetworkCallback(
@@ -31,6 +33,7 @@ class AndroidNetworkStatus(
                     capabilities: NetworkCapabilities,
                 ) {
                     online.value = hasInternet(capabilities)
+                    metered.value = isMetered(capabilities)
                 }
 
                 // On a handover the old network may be reported lost after the new one is the default, so a loss of
@@ -38,12 +41,19 @@ class AndroidNetworkStatus(
                 // lost one it hasn't been updated yet, and nothing is left.
                 override fun onLost(network: Network) {
                     online.value = manager.activeNetwork != network && currentlyOnline()
+                    metered.value = manager.activeNetwork != network && currentlyMetered()
                 }
             },
         )
     }
 
     private fun currentlyOnline(): Boolean = hasInternet(manager.activeNetwork?.let(manager::getNetworkCapabilities))
+
+    private fun currentlyMetered(): Boolean = isMetered(manager.activeNetwork?.let(manager::getNetworkCapabilities))
+
+    // No network at all is not "metered": there is nothing to spend.
+    private fun isMetered(capabilities: NetworkCapabilities?): Boolean =
+        capabilities != null && !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
 
     private fun hasInternet(capabilities: NetworkCapabilities?): Boolean =
         capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true

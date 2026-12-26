@@ -73,6 +73,7 @@ class RouteClientsTest {
             val offline =
                 object : NetworkStatus {
                     override val isOnline = MutableStateFlow(false)
+                    override val isMetered = MutableStateFlow(false)
                 }
             val clients = DefaultRouteClients(direct, engineFactory { sent++ }, network = offline)
             val client = clients.clientFor(Route.ViaProxy(ProxyEndpoint.Http("127.0.0.1", 4)))
