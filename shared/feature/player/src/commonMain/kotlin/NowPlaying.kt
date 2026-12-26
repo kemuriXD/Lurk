@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.native.HiddenFromObjC
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -71,7 +73,12 @@ import kotlin.time.TimeSource
  * Every command runs on [DispatcherProvider.main], in the order issued, and [state] shows it once that dispatcher has
  * run it. All mutable state is confined to that dispatcher. Each session is opened under a job that the next open, a
  * stop, the stream's end or a failure cancels, and is closed there, so none is left open.
+ *
+ * Hidden from Swift: the code generated for it can't take a [LiveCheck], and it only needs what [WatchViewModel] makes
+ * of this.
  */
+@OptIn(ExperimentalObjCRefinement::class)
+@HiddenFromObjC
 @Suppress("LongParameterList", "TooManyFunctions")
 class NowPlaying(
     private val resolver: PlaylistResolver,

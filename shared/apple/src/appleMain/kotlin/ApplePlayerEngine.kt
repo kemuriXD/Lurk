@@ -1,0 +1,307 @@
+package io.github.kemurixd.lurk.apple
+
+import io.github.kemurixd.lurk.core.common.DispatcherProvider
+import io.github.kemurixd.lurk.core.common.getOrNull
+import io.github.kemurixd.lurk.feature.player.EngineError
+import io.github.kemurixd.lurk.feature.player.EngineState
+import io.github.kemurixd.lurk.feature.player.PlaybackStats
+import io.github.kemurixd.lurk.feature.player.PlayerEngine
+import io.github.kemurixd.lurk.feature.player.StartOptions
+import io.github.kemurixd.lurk.playback.LiveTuning
+import io.github.kemurixd.lurk.playback.PlaybackSession
+import io.github.kemurixd.lurk.playback.ResolvedStream
+import io.github.kemurixd.lurk.playback.Variant
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.DurationUnit
+import kotlin.time.Instant
+
+/** AVPlayer never plays nearer to the playlist's end than this many pieces. */
+private const val PIECES_KEPT = 3
+
+/** From a piece's recording to its place in the playlist: with 2 s pieces, streams were measured up to 11 s behind. */
+private val ON_ITS_WAY = 4.seconds
+
+/** The pieces of both services, until the stream's own playlist has been read. */
+private val USUAL_PIECE = 2.seconds
+
+/**
+ * The [PlayerEngine] over an [ApplePlayer]. The app attaches its player once and reports what it does; the shared
+ * controller gives the orders. Everything but [playlist] is used on the main thread only.
+ *
+ * - Every [prepare] is a load with an id of its own. A report with an older id changes nothing.
+ * - A stream prepared before a player is attached waits for one, with every order given meanwhile. A player attached in
+ *   the place of another takes its stream over.
+ * - Whether a stream should play is decided here, by the last order or by the system's own controls. So a paused stream
+ *   that is still loading is [EngineState.Paused], whatever the player calls it.
+ * - Choosing a quality, a speed or audio only does nothing yet: AVPlayer picks the quality by itself and plays at
+ *   normal speed, with the picture.
+ *
+ * No text of this class, its states or its errors holds an address.
+ */
+@Suppress("TooManyFunctions")
+class ApplePlayerEngine internal constructor(
+    private val dispatchers: DispatcherProvider,
+) : PlayerEngine {
+    /** [firstId] is the first load of the same [session]: a renewed grant loads again within one session. */
+    private class Load(
+        val id: Int,
+        val firstId: Int,
+        val session: PlaybackSession,
+        val address: String,
+        var play: Boolean,
+        var target: Duration?,
+        var piece: Duration?,
+    ) {
+        /** Null while AVPlayer's own distance is far enough, which is the one that was measured to play smoothly. */
+        val behindLive: Double?
+            get() = target?.takeIf { it > (piece ?: USUAL_PIECE) * PIECES_KEPT }?.toDouble(DurationUnit.SECONDS)
+    }
+
+    private var player: ApplePlayer? = null
+    private var current: Load? = null
+    private var lastId = 0
+    private var closed = false
+
+    private val mutableState = MutableStateFlow<EngineState>(EngineState.Idle)
+    override val state: StateFlow<EngineState> = mutableState.asStateFlow()
+
+    private val mutableStalls =
+        MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override val stalls: Flow<Unit> = mutableStalls.asSharedFlow()
+
+    private val mutablePlayhead = MutableStateFlow<Instant?>(null)
+    override val playhead: Flow<Instant> = mutablePlayhead.filterNotNull()
+
+    /** Only the delay and the piece length. The delay is null whenever it isn't known to be right. */
+    private val mutableStats = MutableStateFlow<PlaybackStats?>(null)
+    override val stats: StateFlow<PlaybackStats?> = mutableStats.asStateFlow()
+
+    /** Nothing outside the app can ask for a stop here. */
+    override val stopRequests: Flow<Unit> = emptyFlow()
+
+    /** Hands over the player, which gets the stream that waits for it. The engine keeps it until the core closes. */
+    fun attach(player: ApplePlayer) {
+        if (closed || player === this.player) return
+        val load = current
+        if (load != null) this.player?.unload()
+        this.player = player
+        if (load != null) start(load.session, load.address, load.play, load.target)
+    }
+
+    /**
+     * The text of the playlist at [address] for the player's resource loader, or null when it can't be had: then the
+     * request has failed. [address] and [id] are as the player got them. From any thread.
+     */
+    suspend fun playlist(
+        id: Int,
+        address: String,
+    ): String? {
+        val real = realAddress(address)
+        val load = withContext(dispatchers.main) { loadFor(id) }
+        if (real == null || load == null) return null
+        return load.session.fetch(real).getOrNull()?.let { text ->
+            typicalPiece(text)?.let { withContext(dispatchers.main) { onPiece(id, it) } }
+            applePlaylist(text, real)
+        }
+    }
+
+    /** What the player is doing now with the stream of load [id]. */
+    fun onState(
+        id: Int,
+        state: ApplePlayerState,
+    ) {
+        val load = current?.takeIf { it.id == id && !isOver } ?: return
+        when (state) {
+            ApplePlayerState.BUFFERING -> {
+                mutableState.value = if (load.play) EngineState.Buffering else EngineState.Paused
+            }
+
+            ApplePlayerState.PLAYING -> {
+                load.play = true
+                mutableState.value = EngineState.Playing
+            }
+
+            ApplePlayerState.PAUSED -> {
+                hold(load)
+            }
+
+            ApplePlayerState.ENDED -> {
+                mutableState.value = EngineState.Ended
+            }
+
+            ApplePlayerState.NETWORK_FAILED -> {
+                mutableState.value = EngineState.Failed(EngineError.Network)
+            }
+
+            ApplePlayerState.STREAM_FAILED -> {
+                mutableState.value = EngineState.Failed(EngineError.Source)
+            }
+        }
+    }
+
+    /** The picture of load [id] stopped to wait for more, after it had played. */
+    fun onStall(id: Int) {
+        if (current?.id == id) mutableStalls.tryEmit(Unit)
+    }
+
+    /** The program date on screen for load [id]. */
+    fun onPlayhead(
+        id: Int,
+        epochMillis: Long,
+    ) {
+        if (current?.id == id) mutablePlayhead.value = Instant.fromEpochMilliseconds(epochMillis)
+    }
+
+    /** How far the picture of load [id] is behind the clock. Not for a jump that is still under way. */
+    fun onDelay(
+        id: Int,
+        seconds: Double,
+    ) {
+        val load = current?.takeIf { it.id == id } ?: return
+        // A paused stream falls behind without the player saying so, and an old number would pass for near live.
+        if (load.play && seconds.isFinite()) setDelay(seconds.seconds)
+    }
+
+    override suspend fun prepare(
+        stream: ResolvedStream,
+        start: StartOptions,
+    ) {
+        currentCoroutineContext().ensureActive()
+        if (!closed) start(stream.session, playerAddress(stream.masterUrl), start.play, start.tuning.targetOffset)
+    }
+
+    override fun play() {
+        val load = current?.takeUnless { isOver } ?: return
+        load.play = true
+        if (mutableState.value == EngineState.Paused) mutableState.value = EngineState.Buffering
+        player?.play()
+    }
+
+    override fun pause() {
+        val load = current?.takeUnless { isOver } ?: return
+        hold(load)
+        player?.pause()
+    }
+
+    override fun seekToLive() {
+        if (current == null) return
+        setDelay(null)
+        player?.seekToLive()
+    }
+
+    override fun setVariant(variant: Variant?) = Unit
+
+    override fun setSpeed(speed: Float) = Unit
+
+    override fun setAudioOnly(on: Boolean) = Unit
+
+    override fun setLiveTuning(tuning: LiveTuning) = retune { it.target = tuning.targetOffset }
+
+    override fun nearestToLive(
+        target: Duration,
+        segment: Duration,
+    ): Duration = maxOf(target, segment * PIECES_KEPT) + ON_ITS_WAY
+
+    override fun stop() {
+        if (current == null) return
+        current = null
+        mutableState.value = EngineState.Idle
+        mutablePlayhead.value = null
+        mutableStats.value = null
+        player?.unload()
+    }
+
+    /** Stops, lets go of the player and takes nothing more. */
+    internal fun close() {
+        closed = true
+        stop()
+        player = null
+    }
+
+    private val isOver: Boolean
+        get() = mutableState.value.let { it == EngineState.Ended || it is EngineState.Failed }
+
+    private fun start(
+        session: PlaybackSession,
+        address: String,
+        play: Boolean,
+        target: Duration?,
+    ) {
+        val before = current?.takeIf { it.session === session }
+        val id = ++lastId
+        val load = Load(id, before?.firstId ?: id, session, address, play, target, before?.piece)
+        // All of it first: a player may report from inside the call.
+        current = load
+        mutableState.value = if (play) EngineState.Buffering else EngineState.Paused
+        mutablePlayhead.value = null
+        mutableStats.value = null
+        player?.load(id, address, play, load.behindLive)
+    }
+
+    private fun hold(load: Load) {
+        load.play = false
+        mutableState.value = EngineState.Paused
+        setDelay(null)
+    }
+
+    /**
+     * The current load, also when it is asked for by an earlier id of its session: the player keeps the old picture
+     * until the new load is ready, and that needs its playlists until then.
+     */
+    private fun loadFor(id: Int): Load? = current?.takeIf { id in it.firstId..it.id }
+
+    private fun onPiece(
+        id: Int,
+        piece: Duration,
+    ) {
+        val load = loadFor(id) ?: return
+        if (load.piece != piece) retune { it.piece = piece }
+        mutableStats.update { (it ?: NO_STATS).copy(segment = piece) }
+    }
+
+    private fun retune(change: (Load) -> Unit) {
+        val load = current ?: return
+        val before = load.behindLive
+        change(load)
+        if (load.behindLive != before) player?.setBehindLive(load.behindLive)
+    }
+
+    private fun setDelay(delay: Duration?) =
+        mutableStats.update { stats ->
+            if (stats == null &&
+                delay == null
+            ) {
+                null
+            } else {
+                (stats ?: NO_STATS).copy(latency = delay)
+            }
+        }
+
+    private companion object {
+        val NO_STATS =
+            PlaybackStats(
+                width = null,
+                height = null,
+                frameRate = null,
+                codec = null,
+                bitrate = null,
+                bufferAhead = Duration.ZERO,
+                latency = null,
+                droppedFrames = 0,
+            )
+    }
+}
