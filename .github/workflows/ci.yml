@@ -99,3 +99,57 @@ jobs:
           path: "**/build/reports/tests/"
           retention-days: 7
           if-no-files-found: ignore
+
+  # The two Apple apps with their tests, beside the jobs above so that those don't wait.
+  apple-apps:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - scheme: Lurk
+            device: platform=iOS Simulator,name=iPhone 17
+          - scheme: LurkTV
+            device: platform=tvOS Simulator,name=Apple TV 4K (4th generation)
+    env:
+      # The one the apps are developed with. Another one formats and draws a little differently.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      # The same two JDKs as above
+      - uses: actions/setup-java@v4
+        with:
+          distribution: jetbrains
+          java-version: 25
+        # Looks up releases on GitHub; anonymous requests hit the rate limit on shared runners
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check the format
+        if: matrix.scheme == 'Lurk'
+        run: xcrun swift-format lint --strict --recursive apps/apple/{common,ios,tvos,tests}
+      # The build makes the shared core first.
+      - name: Build and test
+        run: >
+          xcodebuild test -project apps/apple/Lurk.xcodeproj -scheme ${{ matrix.scheme }}
+          -destination '${{ matrix.device }}' -derivedDataPath apps/apple/build/${{ matrix.scheme }}
+          -resultBundlePath apps/apple/build/${{ matrix.scheme }}.xcresult
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: lurk-apple-app-results-${{ matrix.scheme }}
+          path: apps/apple/build/${{ matrix.scheme }}.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+  swiftlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint the Swift code
+        run: docker run --rm -v "$PWD:/lurk" -w /lurk ghcr.io/realm/swiftlint:0.65.1 swiftlint lint --strict
