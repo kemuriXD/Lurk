@@ -36,6 +36,8 @@ class LurkKmpLibraryPlugin : Plugin<Project> {
                 }
             }
 
+            declareFilesReadByTests()
+
             // Simulator tests do not start in the module folder, and simctl only hands on variables with this prefix.
             tasks.withType<KotlinNativeSimulatorTest>().configureEach {
                 environment("SIMCTL_CHILD_LURK_MODULE_DIR", projectDir.absolutePath, tracked = false)
