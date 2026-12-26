@@ -8,6 +8,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.createHttpClient
 import io.github.kemurixd.lurk.core.storage.SecureStore
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
+import io.github.kemurixd.lurk.playback.ResolvedStream
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -37,12 +38,20 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 private const val BLOCK_PAGE =
     """<!DOCTYPE html><html><head><title>Just a moment...</title></head>""" +
         """<body><script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script></body></html>"""
+
+private const val MASTER_URL = "https://playback.example/master.m3u8"
+
+private const val MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nhttps://playback.example/video.m3u8\n"
+
+private const val LIVE_CHANNEL =
+    """{"id":1000001,"slug":"somechannel","playback_url":"$MASTER_URL","livestream":{"is_live":true}}"""
 
 private const val ONE_SECOND_MS = 1_000L
 
@@ -127,18 +136,27 @@ class LurkCoreTest {
     @Test
     fun closeEndsAnOpenStream() =
         runTest {
-            val core = core { respond("", HttpStatusCode.NotFound) }
-            val task = core.scope.launch { awaitCancellation() }
-            runCurrent()
+            val core =
+                core { request ->
+                    if (request.url.toString() == MASTER_URL) {
+                        respond(MASTER)
+                    } else {
+                        respond(LIVE_CHANNEL, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    }
+                }
+            val scope = core.scope.coroutineContext.job
+            val before = scope.children.toSet()
+
+            assertIs<Outcome.Success<ResolvedStream>>(core.resolve(ChannelRef(Platform.KICK, "somechannel")))
+            val session = (scope.children.toSet() - before).single()
+            assertTrue(session.isActive)
 
             core.close()
             core.close()
             runCurrent()
 
-            assertTrue(task.isCancelled)
-            assertFalse(
-                core.scope.coroutineContext.job.isActive,
-            )
+            assertTrue(session.isCompleted, "the session should have ended")
+            assertFalse(scope.isActive)
         }
 
     @Test
