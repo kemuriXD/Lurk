@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.feature.player
 import io.github.kemurixd.lurk.feature.player.PlayerRig.Companion.OTHER
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration
@@ -41,6 +42,23 @@ class NowPlayingBehindLiveTest {
             rig.wait(Duration.ZERO)
 
             assertFalse(rig.behind())
+        }
+
+    /** One that can only come within 10 s is not behind until it is a segment further than that. */
+    @Test
+    fun aPlayerThatStaysFurtherBackIsNotBehind() =
+        runTest {
+            val rig = PlayerRig(this)
+            rig.engine.nearest = { target, segment -> target + segment * 2.5 }
+            rig.watch()
+
+            rig.engine.stats.value = stats(latency = 12.seconds)
+            rig.wait(Duration.ZERO)
+            assertFalse(rig.behind())
+            assertEquals(0, rig.engine.seekToLiveCalls)
+            rig.engine.stats.value = stats(latency = 13.seconds)
+            rig.wait(Duration.ZERO)
+            assertTrue(rig.behind())
         }
 
     @Test

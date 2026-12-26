@@ -105,15 +105,19 @@ internal class Playback(
     }
 
     /**
-     * Whether [latency] is more than one segment behind the live target. Without a target (low latency off, or Kick)
-     * the policy's target stands in, and without a known segment length a typical one.
+     * Whether [latency] is more than one segment behind where the player settles for the live target, which [nearest]
+     * tells (see [PlayerEngine.nearestToLive]). Without a target (low latency off, or Kick) the policy's target stands
+     * in, and without a known segment length a typical one.
      */
-    fun isBehindLive(latency: Duration?): Boolean {
+    fun isBehindLive(
+        latency: Duration?,
+        nearest: (target: Duration, segment: Duration) -> Duration,
+    ): Boolean {
         val segment = segment ?: TYPICAL_SEGMENT
         val target =
             applied?.targetOffset
                 ?: LowLatencyPolicy.tuning(lowLatencyOn = true, capable = true, segment = segment).targetOffset
-        return resolved != null && latency != null && target != null && latency > target + segment
+        return resolved != null && latency != null && target != null && latency > nearest(target, segment) + segment
     }
 
     private companion object {

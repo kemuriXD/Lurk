@@ -50,6 +50,16 @@ interface PlayerEngine {
 
     fun setLiveTuning(tuning: LiveTuning)
 
+    /**
+     * The delay this player settles at when it is asked for [target] and the stream comes in pieces of [segment], in
+     * the terms of [PlaybackStats.latency]. One that can't come as near as it is asked to says so here. Otherwise every
+     * stream would count as behind live.
+     */
+    fun nearestToLive(
+        target: Duration,
+        segment: Duration,
+    ): Duration = target
+
     /** Stops and unloads. [state] goes back to [EngineState.Idle]. */
     fun stop()
 

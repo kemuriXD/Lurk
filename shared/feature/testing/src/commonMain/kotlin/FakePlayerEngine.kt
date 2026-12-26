@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
@@ -69,6 +70,14 @@ class FakePlayerEngine : PlayerEngine {
     override val playhead: SharedFlow<Instant> = mutablePlayhead.asSharedFlow()
 
     override val stats = MutableStateFlow<PlaybackStats?>(null)
+
+    /** Where this player ends up when asked for a target; by default exactly there. */
+    var nearest: (target: Duration, segment: Duration) -> Duration = { target, _ -> target }
+
+    override fun nearestToLive(
+        target: Duration,
+        segment: Duration,
+    ): Duration = nearest(target, segment)
 
     private val mutableStopRequests = MutableSharedFlow<Unit>(extraBufferCapacity = BUFFER)
     override val stopRequests: SharedFlow<Unit> = mutableStopRequests.asSharedFlow()
