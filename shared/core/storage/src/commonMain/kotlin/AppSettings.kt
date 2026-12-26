@@ -19,6 +19,7 @@ data class AppSettings(
     val catchUpCap: Float = 1.05f,
     val defaultSpeed: Float = 1f,
     val bufferProfile: BufferProfileSetting = BufferProfileSetting.BALANCED,
+    val browseFilter: PlatformFilterSetting = PlatformFilterSetting.ALL,
 )
 
 /** The stored platform chip. Mirrors the feature layer's `PlatformFilter`, which core can't see. */

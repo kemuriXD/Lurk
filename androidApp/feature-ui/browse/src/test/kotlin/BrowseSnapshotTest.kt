@@ -11,6 +11,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.CategoriesUiState
 import io.github.kemurixd.lurk.feature.browse.CategoryStreamsUiState
+import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
 import io.github.kemurixd.lurk.feature.common.PlatformSlice
@@ -192,6 +193,7 @@ class BrowseSnapshotTest {
         slices = slices,
         canLoadMore = false,
         loadingMore = false,
+        page = LivePage.Channels(null),
     )
 
     private fun categoriesState(

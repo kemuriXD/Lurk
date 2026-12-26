@@ -31,6 +31,7 @@ import io.github.kemurixd.lurk.feature.accounts.LoginViewModel
 import io.github.kemurixd.lurk.feature.accounts.accountsModule
 import io.github.kemurixd.lurk.feature.browse.CategoriesViewModel
 import io.github.kemurixd.lurk.feature.browse.CategoryStreamsViewModel
+import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
 import io.github.kemurixd.lurk.feature.browse.browseModule
 import io.github.kemurixd.lurk.feature.channel.ChannelViewModel
@@ -175,7 +176,7 @@ class AppModulesTest {
     @Test
     fun appModulesCoverEveryModule() {
         val modules: List<Module> = appModules(context)
-        assertEquals(21, modules.size)
+        assertEquals(22, modules.size)
         assertTrue(accountsModule in modules)
         assertTrue(loginModule in modules)
         assertTrue(featureCommonModule in modules)
@@ -232,9 +233,17 @@ class AppModulesTest {
     @Test
     fun browseViewModelsResolveOverTheRealPlatforms() {
         val app = platformGraph()
-        app.modules(browseModule)
+        app.modules(browseModule, refreshStyleModule, module { single { inMemorySettingsStore() } })
         app.koin.get<TopLiveViewModel>()
         app.koin.get<CategoriesViewModel>()
+    }
+
+    @Test
+    fun aRefreshOnThePhoneTakesTheNewOrder() {
+        val koin = koinApplication { modules(refreshStyleModule) }.koin
+
+        assertEquals(RefreshStyle.NEW_ORDER, koin.get<RefreshStyle>())
+        assertTrue(refreshStyleModule in appModules(context))
     }
 
     @Test

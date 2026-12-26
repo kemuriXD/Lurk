@@ -32,9 +32,12 @@ import io.github.kemurixd.lurk.core.model.Category
 import io.github.kemurixd.lurk.core.model.Page
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.SearchResults
+import io.github.kemurixd.lurk.core.network.AlwaysOnline
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.designsystem.RELEASES_URL
 import io.github.kemurixd.lurk.designsystem.theme.LurkTheme
 import io.github.kemurixd.lurk.feature.accounts.accountsModule
+import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.browseModule
 import io.github.kemurixd.lurk.feature.channel.channelModule
 import io.github.kemurixd.lurk.feature.common.AccountsState
@@ -126,6 +129,8 @@ class LurkAppTest {
                     single<CookieJar> { EmptyCookieJar }
                     single<CoroutineScope>(named("appScope")) { scope }
                     single { inMemorySettingsStore() }
+                    single<NetworkStatus> { AlwaysOnline }
+                    single { RefreshStyle.NEW_ORDER }
                     single<DispatcherProvider> { TestDispatchers(Dispatchers.Unconfined) }
                     single { sessions }
                     single { AccountsState(get()) }

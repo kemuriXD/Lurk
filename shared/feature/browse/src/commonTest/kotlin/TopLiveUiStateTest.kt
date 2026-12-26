@@ -49,5 +49,6 @@ class TopLiveUiStateTest {
         loadingMore = false,
         loadMoreErrors = loadMoreErrors,
         retrying = retrying,
+        page = LivePage.Loading,
     )
 }

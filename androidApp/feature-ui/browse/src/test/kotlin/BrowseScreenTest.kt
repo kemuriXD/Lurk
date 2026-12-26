@@ -26,6 +26,7 @@ import io.github.kemurixd.lurk.designsystem.component.PlatformTags
 import io.github.kemurixd.lurk.designsystem.theme.LurkTheme
 import io.github.kemurixd.lurk.feature.browse.CategoriesIntent
 import io.github.kemurixd.lurk.feature.browse.CategoriesUiState
+import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.TopLiveIntent
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
@@ -385,6 +386,7 @@ class BrowseScreenTest {
         loadingMore = false,
         loadMoreErrors = loadMoreErrors,
         refreshing = refreshing,
+        page = LivePage.Channels(null),
     )
 
     private fun categoriesState(
