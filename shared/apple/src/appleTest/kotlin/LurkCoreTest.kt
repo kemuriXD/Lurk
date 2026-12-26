@@ -18,6 +18,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +53,11 @@ private const val MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nhttps:
 
 private const val LIVE_CHANNEL =
     """{"id":1000001,"slug":"somechannel","playback_url":"$MASTER_URL","livestream":{"is_live":true}}"""
+
+private const val PLAYBACK_TOKEN =
+    """{"data":{"streamPlaybackAccessToken":{"value":"{}","signature":"signature1"}}}"""
+
+private const val TWITCH_MASTER_PATH = "/api/channel/hls/somechannel.m3u8"
 
 private const val ONE_SECOND_MS = 1_000L
 
@@ -157,6 +163,26 @@ class LurkCoreTest {
 
             assertTrue(session.isCompleted, "the session should have ended")
             assertFalse(scope.isActive)
+        }
+
+    @Test
+    fun resolveAsksForH264OnlyByDefault() =
+        runTest {
+            var master: Url? = null
+            val core =
+                core { request ->
+                    if (request.url.encodedPath == TWITCH_MASTER_PATH) {
+                        master = request.url
+                        respond(MASTER)
+                    } else {
+                        respond(PLAYBACK_TOKEN, headers = headersOf(HttpHeaders.ContentType, "application/json"))
+                    }
+                }
+
+            assertIs<Outcome.Success<ResolvedStream>>(core.resolve(ChannelRef(Platform.TWITCH, "somechannel")))
+
+            assertEquals("h264", master?.parameters?.get("supported_codecs"))
+            core.close()
         }
 
     @Test

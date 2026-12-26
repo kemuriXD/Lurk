@@ -195,6 +195,7 @@ class GqlDiscoveryTest {
         online: Boolean,
     ) : NetworkStatus {
         override val isOnline = MutableStateFlow(online)
+        override val isMetered = MutableStateFlow(false)
     }
 
     @Test

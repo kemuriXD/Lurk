@@ -16,6 +16,18 @@ internal fun PlaybackGrant.flagsDetail(): String =
         "subscriber=${it.subscriber} turbo=${it.turbo} show_ads=${it.showAds} adFree=${it.adFree}"
     } ?: "flags=none"
 
+/** The master URL's `supported_codecs` value, or `none`. Only that parameter: the rest of the query holds the token. */
+internal fun PlaybackGrant.codecsDetail(): String =
+    "supported_codecs=" +
+        (
+            masterUrl
+                .substringAfter('?', "")
+                .split('&')
+                .firstOrNull { it.startsWith("supported_codecs=") }
+                ?.substringAfter('=')
+                ?: "none"
+        )
+
 /** A [LurkError] as a short status text. These carry no tokens. */
 internal fun LurkError.detail(): String = "error=$this"
 

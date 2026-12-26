@@ -43,7 +43,10 @@ sealed interface ProxyStatus {
     data object Unavailable : ProxyStatus
 }
 
-/** One entry of a master playlist. */
+/**
+ * One entry of a master playlist. [toString] shows only [url]'s scheme and host: a media playlist's path can be
+ * signed, and its query can carry a token.
+ */
 data class Variant(
     val name: String,
     val url: String,
@@ -52,7 +55,11 @@ data class Variant(
     val height: Int? = null,
     val frameRate: Float? = null,
     val audioOnly: Boolean = false,
-)
+) {
+    override fun toString(): String =
+        "Variant(name=$name, url=${originOf(url)}, bandwidth=$bandwidth, width=$width, height=$height, " +
+            "frameRate=$frameRate, audioOnly=$audioOnly)"
+}
 
 sealed interface QualityPreference {
     data object Auto : QualityPreference
@@ -68,4 +75,5 @@ data class PlaybackPrefs(
     val quality: QualityPreference = QualityPreference.Auto,
     val lowLatency: Boolean = true,
     val proxy: ProxySettings = ProxySettings(),
+    val codecs: CodecSupport = CodecSupport.H264_ONLY,
 )

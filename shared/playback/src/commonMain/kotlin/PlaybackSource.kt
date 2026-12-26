@@ -34,5 +34,9 @@ interface PlaybackSource {
     val platform: Platform
     val adPolicy: AdPolicy
 
-    suspend fun grant(channel: ChannelRef): Outcome<PlaybackGrant>
+    /** [codecs] is what the device can decode; a source that can't act on it ignores it. */
+    suspend fun grant(
+        channel: ChannelRef,
+        codecs: CodecSupport,
+    ): Outcome<PlaybackGrant>
 }

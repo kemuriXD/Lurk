@@ -9,6 +9,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.WebSocketConnector
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
 import io.github.kemurixd.lurk.platform.twitch.chat.IrcTransport
+import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackPrefs
 import io.github.kemurixd.lurk.playback.PlaybackSource
 import io.github.kemurixd.lurk.playback.PlaylistResolver
@@ -67,8 +68,8 @@ internal class TwitchChecks(
         check: String,
         ref: ChannelRef,
     ) {
-        when (val result = source.grant(ref)) {
-            is Outcome.Success -> report.pass(check, result.value.flagsDetail())
+        when (val result = source.grant(ref, CodecSupport(av1 = true, hevc = true))) {
+            is Outcome.Success -> report.pass(check, "${result.value.flagsDetail()} ${result.value.codecsDetail()}")
             is Outcome.Failure -> report.fail(check, result.error.detail())
         }
     }
@@ -100,7 +101,14 @@ internal class TwitchChecks(
 
     private suspend fun resolve(ref: ChannelRef) {
         val proxy = ProxySettings(ProxyMode.ALWAYS, listOf(ProxyEndpoint.UrlTemplate("http://127.0.0.1:9/{channel}")))
-        when (val result = koin.get<PlaylistResolver>().resolve(ref, PlaybackPrefs(proxy = proxy), graph.scope)) {
+        when (
+            val result =
+                koin.get<PlaylistResolver>().resolve(
+                    ref,
+                    PlaybackPrefs(proxy = proxy, codecs = CodecSupport(av1 = true, hevc = true)),
+                    graph.scope,
+                )
+        ) {
             is Outcome.Failure -> {
                 if (result.error == LurkError.NotFound) {
                     report.skip("twitch.resolve", "offline")

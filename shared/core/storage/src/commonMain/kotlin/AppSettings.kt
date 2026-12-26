@@ -13,6 +13,12 @@ data class AppSettings(
     val followingFilter: PlatformFilterSetting = PlatformFilterSetting.ALL,
     val followingSort: FollowingSortSetting = FollowingSortSetting.VIEWERS,
     val followingOfflineCollapsed: Boolean = false,
+    val qualityWifi: QualitySetting = QualitySetting.AUTO,
+    val qualityMobile: QualitySetting = QualitySetting.AUTO,
+    val lowLatency: Boolean = true,
+    val catchUpCap: Float = 1.05f,
+    val defaultSpeed: Float = 1f,
+    val bufferProfile: BufferProfileSetting = BufferProfileSetting.BALANCED,
 )
 
 /** The stored platform chip. Mirrors the feature layer's `PlatformFilter`, which core can't see. */
@@ -29,4 +35,23 @@ enum class FollowingSortSetting {
     VIEWERS,
     RECENT,
     NAME,
+}
+
+/** The stored quality choice. Mirrors the playback layer's quality preference, which core can't see. */
+@Serializable
+enum class QualitySetting {
+    AUTO,
+    P1080,
+    P720,
+    P480,
+    P360,
+    AUDIO_ONLY,
+}
+
+/** The stored buffer profile. Mirrors the playback layer's `BufferProfile`, which core can't see. */
+@Serializable
+enum class BufferProfileSetting {
+    STABLE,
+    BALANCED,
+    LOW_LATENCY,
 }

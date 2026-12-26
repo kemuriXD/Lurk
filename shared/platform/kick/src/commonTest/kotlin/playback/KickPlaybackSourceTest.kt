@@ -13,6 +13,7 @@ import io.github.kemurixd.lurk.platform.kick.api.json
 import io.github.kemurixd.lurk.platform.kick.api.mockEngine
 import io.github.kemurixd.lurk.platform.kick.fixture
 import io.github.kemurixd.lurk.playback.AdPolicy
+import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackGrant
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.request.HttpRequestData
@@ -87,7 +88,7 @@ class KickPlaybackSourceTest {
                     seen += it
                     json(fixture("api/channel-live.json"))
                 }
-            val grant = s.grant(channel).granted()
+            val grant = s.grant(channel, CodecSupport.H264_ONLY).granted()
 
             assertEquals(liveUrl, grant.masterUrl)
             assertNull(grant.tokenFlags)
@@ -96,10 +97,20 @@ class KickPlaybackSourceTest {
         }
 
     @Test
+    fun grantIgnoresCodecs() =
+        runTest {
+            val s = source { json(fixture("api/channel-live.json")) }
+            val plain = s.grant(channel, CodecSupport.H264_ONLY).granted()
+            val all = s.grant(channel, CodecSupport(av1 = true, hevc = true)).granted()
+            assertEquals(plain.masterUrl, all.masterUrl)
+            assertEquals(liveUrl, all.masterUrl)
+        }
+
+    @Test
     fun offlineChannelIsNotFound() =
         runTest {
             val s = source { json(fixture("api/channel-offline.json")) }
-            assertEquals(Outcome.Failure(LurkError.NotFound), s.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.NotFound), s.grant(channel, CodecSupport.H264_ONLY))
         }
 
     @Test
@@ -107,7 +118,7 @@ class KickPlaybackSourceTest {
         runTest {
             val body = fixture("api/channel-live.json").replace("\"is_live\": true", "\"is_live\": false")
             val s = source { json(body) }
-            assertEquals(Outcome.Failure(LurkError.NotFound), s.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.NotFound), s.grant(channel, CodecSupport.H264_ONLY))
         }
 
     @Test
@@ -115,7 +126,7 @@ class KickPlaybackSourceTest {
         runTest {
             val body = fixture("api/channel-live.json").replace(liveUrl, " ")
             val s = source { json(body) }
-            assertEquals(Outcome.Failure(LurkError.NotFound), s.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.NotFound), s.grant(channel, CodecSupport.H264_ONLY))
         }
 
     @Test
@@ -124,7 +135,7 @@ class KickPlaybackSourceTest {
             val s = source { awaitCancellation() }
             val start = currentTime
 
-            assertEquals(Outcome.Failure(LurkError.Timeout), s.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.Timeout), s.grant(channel, CodecSupport.H264_ONLY))
             assertEquals(10_000L, currentTime - start)
         }
 
@@ -132,7 +143,7 @@ class KickPlaybackSourceTest {
     fun notFoundSlug() =
         runTest {
             val s = source { json("""{"message":"not found"}""", HttpStatusCode.NotFound) }
-            assertEquals(Outcome.Failure(LurkError.NotFound), s.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.NotFound), s.grant(channel, CodecSupport.H264_ONLY))
         }
 
     @Test
@@ -147,8 +158,8 @@ class KickPlaybackSourceTest {
             val withAds = JsonObject(plain + ("ads" to ads))
             assertFalse("ads" in plain)
 
-            val a = source { json(plain.toString()) }.grant(channel)
-            val b = source { json(withAds.toString()) }.grant(channel)
+            val a = source { json(plain.toString()) }.grant(channel, CodecSupport.H264_ONLY)
+            val b = source { json(withAds.toString()) }.grant(channel, CodecSupport.H264_ONLY)
 
             assertEquals(a, b)
             assertEquals(liveUrl, a.granted().masterUrl)
@@ -163,7 +174,7 @@ class KickPlaybackSourceTest {
                     seen += it
                     json(fixture("api/channel-live.json"))
                 }
-            source.grant(ChannelRef(Platform.KICK, "a/b?c#d"))
+            source.grant(ChannelRef(Platform.KICK, "a/b?c#d"), CodecSupport.H264_ONLY)
 
             assertEquals("/api/v2/channels/a%2Fb%3Fc%23d", seen.single().url.encodedPath)
         }

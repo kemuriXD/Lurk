@@ -141,6 +141,22 @@ class PlaybackSessionTest {
         }
 
     @Test
+    fun playlist403ReGrantKeepsTheCodecs() =
+        runTest {
+            val rig = Rig(this)
+            var forbidden = 0
+            rig.script { route, url ->
+                if (route == via(A) && url == MEDIA && forbidden++ == 0) Reply.Status(403) else null
+            }
+            val stream = rig.resolve(prefs(ProxyMode.ALWAYS, A).copy(codecs = CodecSupport(hevc = true)))
+            assertEquals(Outcome.Failure(LurkError.Http(403)), stream.session.fetch(MEDIA))
+            runCurrent()
+            assertEquals(2, rig.source.calls)
+            assertEquals(List(2) { CodecSupport(hevc = true) }, rig.source.codecsSeen)
+            stream.session.close()
+        }
+
+    @Test
     fun repeated403DoesNotLoop() =
         runTest {
             val rig = Rig(this)

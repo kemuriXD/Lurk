@@ -108,4 +108,30 @@ class AndroidNetworkStatusTest {
         callback().onCapabilitiesChanged(network, capabilities(validated = false))
         assertTrue(status.isOnline.value)
     }
+
+    private fun meteredCaps(metered: Boolean): NetworkCapabilities {
+        val caps = capabilities(validated = true)
+        if (!metered) shadowOf(caps).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        return caps
+    }
+
+    @Test
+    fun cellularIsMetered() {
+        shadow.setNetworkCapabilities(manager.activeNetwork, meteredCaps(metered = true))
+        val status = AndroidNetworkStatus(context)
+        assertTrue(status.isMetered.value)
+        callback().onCapabilitiesChanged(manager.activeNetwork!!, meteredCaps(metered = true))
+        assertTrue(status.isMetered.value)
+    }
+
+    @Test
+    fun wifiIsNotMetered() {
+        shadow.setNetworkCapabilities(manager.activeNetwork, meteredCaps(metered = false))
+        val status = AndroidNetworkStatus(context)
+        assertFalse(status.isMetered.value)
+        callback().onCapabilitiesChanged(manager.activeNetwork!!, meteredCaps(metered = true))
+        assertTrue(status.isMetered.value)
+        callback().onCapabilitiesChanged(manager.activeNetwork!!, meteredCaps(metered = false))
+        assertFalse(status.isMetered.value)
+    }
 }

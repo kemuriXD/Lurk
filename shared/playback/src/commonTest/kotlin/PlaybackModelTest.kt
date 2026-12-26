@@ -50,4 +50,24 @@ class PlaybackModelTest {
         }
         assertTrue("usher.example/hls/testchannel.m3u8" in text, text)
     }
+
+    @Test
+    fun variantToStringHidesTheUrlPathAndQuery() {
+        val variant =
+            Variant(
+                name = "720p60",
+                url = "https://video-weaver.example/v1/playlist/SIGNEDPATH1.m3u8?token=tokenvalue1",
+                bandwidth = 3_400_000,
+                width = 1280,
+                height = 720,
+                frameRate = 60f,
+            )
+        val text = variant.toString()
+        listOf("SIGNEDPATH1", "/v1/playlist/", "tokenvalue1", "?").forEach {
+            assertFalse(it in text, "$it leaked: $text")
+        }
+        listOf("720p60", "video-weaver.example", "3400000", "1280", "720", "60.0").forEach {
+            assertTrue(it in text, "$it missing: $text")
+        }
+    }
 }

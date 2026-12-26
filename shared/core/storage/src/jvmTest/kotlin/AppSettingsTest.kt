@@ -81,4 +81,38 @@ class AppSettingsTest {
                 settings,
             )
         }
+
+    @Test
+    fun oldJsonReadsPlaybackDefaults() =
+        runBlocking {
+            storeRaw("""{"crashReportsOptIn":true,"onboardingComplete":true,"followingSort":"NAME"}""")
+
+            val settings = SettingsStore(dataStore).settings.first()
+
+            assertEquals(QualitySetting.AUTO, settings.qualityWifi)
+            assertEquals(QualitySetting.AUTO, settings.qualityMobile)
+            assertEquals(true, settings.lowLatency)
+            assertEquals(1.05f, settings.catchUpCap)
+            assertEquals(1f, settings.defaultSpeed)
+            assertEquals(BufferProfileSetting.BALANCED, settings.bufferProfile)
+        }
+
+    @Test
+    fun playbackFieldsRoundTrip() =
+        runBlocking {
+            val custom =
+                AppSettings(
+                    qualityWifi = QualitySetting.P1080,
+                    qualityMobile = QualitySetting.AUDIO_ONLY,
+                    lowLatency = false,
+                    catchUpCap = 1.1f,
+                    defaultSpeed = 1.5f,
+                    bufferProfile = BufferProfileSetting.LOW_LATENCY,
+                )
+            val store = SettingsStore(dataStore)
+
+            store.update { custom }
+
+            assertEquals(custom, store.settings.first())
+        }
 }
