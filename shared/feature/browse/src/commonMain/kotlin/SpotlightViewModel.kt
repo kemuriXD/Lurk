@@ -13,13 +13,10 @@ import io.github.kemurixd.lurk.feature.common.loadBoth
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,7 +29,8 @@ import kotlin.time.TimeSource
  *
  * A row is requested when it is the next one below focus. While [state] is collected, the requested rows are asked for
  * again each minute, and as soon as a lost network returns. Such a refresh only changes numbers in place: channels and
- * rows move, appear or leave when the page is opened again. Collecting [state] ends when the view model is cleared.
+ * rows move, appear or leave when the page is opened again. [state] follows what is loaded whether or not anyone
+ * collects it, so a screen that comes back shows it at once. Collecting it ends when the view model is cleared.
  *
  * Call [onIntent] from the main thread.
  */
@@ -52,25 +50,25 @@ class SpotlightViewModel(
     private val requests = mutableMapOf<String, Job>()
     private var picking: Job? = null
 
-    /** Emits nothing: it loads and refreshes for as long as the state is shared. */
-    private val loading: Flow<Nothing> =
-        flow {
-            open()
+    private val content: StateFlow<SpotlightUiState> =
+        combine(board, network.isOnline) { held, online -> held.uiState(ids, online) }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.Eagerly,
+                initialValue = board.value.uiState(ids, network.isOnline.value),
+            )
+
+    val state: StateFlow<SpotlightUiState> = autoRefresh.counting(content).endingWith(viewModelScope)
+
+    init {
+        viewModelScope.launch {
             autoRefresh.run(
+                onOpen = ::open,
                 onTimer = { refresh(newOrder = false, replace = false) },
                 onNetworkBack = { refresh(newOrder = false, replace = true) },
             )
         }
-
-    val state: StateFlow<SpotlightUiState> =
-        autoRefresh
-            .counting(
-                merge(combine(board, network.isOnline) { held, online -> held.uiState(ids, online) }, loading).stateIn(
-                    scope = viewModelScope,
-                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS, replayExpirationMillis = 0),
-                    initialValue = board.value.uiState(ids, network.isOnline.value),
-                ),
-            ).endingWith(viewModelScope)
+    }
 
     /** Handles a user action. */
     fun onIntent(intent: SpotlightIntent) {
@@ -202,7 +200,6 @@ class SpotlightViewModel(
     ): Map<Platform, PlatformSlice<T>> = withContext(dispatchers.io) { loadBoth(from, call) }
 
     private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
         const val CATEGORY_LISTS = "categories"
     }
 }

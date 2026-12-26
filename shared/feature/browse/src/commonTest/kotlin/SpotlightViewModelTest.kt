@@ -232,6 +232,28 @@ class SpotlightViewModelTest {
         }
 
     @Test
+    fun comingBackShowsWhatWasThereBeforeAnythingElse() =
+        runTest {
+            live(twitch, s("t1", 900))
+            twitchCategories(1)
+            val vm = viewModel()
+            look(vm).cancel()
+            advanceTimeBy(10.minutes)
+            assertEquals("t1", vm.picked)
+
+            val seen = mutableListOf<SpotlightUiState>()
+            backgroundScope.launch { vm.state.collect { seen += it } }
+            runCurrent()
+
+            assertEquals(2, twitch.topLiveCalls)
+            assertEquals(emptyList(), seen.filter { it.page == LivePage.Loading })
+            assertEquals(
+                listOf(listOf(listOf("t1"), listOf("inc1"))),
+                seen.map { state -> state.rows.map { row -> row.streams.map { it.channel.login } } }.distinct(),
+            )
+        }
+
+    @Test
     fun categoriesWithTheSameNameAreOneRow() =
         runTest {
             categories(twitch, category(Platform.TWITCH, "1", "Just Chatting", 300_000))

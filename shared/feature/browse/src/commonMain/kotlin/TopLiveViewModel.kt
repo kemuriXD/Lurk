@@ -21,8 +21,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
@@ -38,9 +36,9 @@ enum class RefreshStyle {
  *
  * The first page of each platform loads when [state] first has a collector. [TopLiveIntent.LoadMore] fetches the next
  * page of every shown platform that still has a cursor, sorts that batch and appends it below what is already there,
- * so nothing on screen moves. The platform filter only hides rows; it never reloads, and it is remembered. Five
- * seconds after the last collector leaves the cached state resets, while the loaded pages stay. Collecting [state]
- * ends when the view model is cleared.
+ * so nothing on screen moves. The platform filter only hides rows; it never reloads, and it is remembered. [state]
+ * follows what is loaded whether or not anyone collects it, so a screen that comes back shows it at once. Collecting
+ * it ends when the view model is cleared.
  *
  * While [state] is collected, every platform's first page is asked for again each minute, and as soon as a lost network
  * returns. [style] decides whether that may move channels. A page opened again, or a changed filter, always shows the
@@ -76,41 +74,34 @@ class TopLiveViewModel(
     private val autoRefresh = AutoRefresh(network, timeSource)
     private var opened = false
 
-    private val content: Flow<TopLiveUiState> =
+    private val content: StateFlow<TopLiveUiState> =
         combine(
             filter.filterNotNull(),
             network.isOnline,
             combine(feeds.values.map { it.state }) { it.toList() },
         ) { selected, online, states ->
             uiState(selected, online, feeds.keys.zip(states).toMap())
-        }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue =
+                uiState(PlatformFilter.ALL, network.isOnline.value, feeds.mapValues { it.value.state.value }),
+        )
 
-    /** Emits nothing: it loads and refreshes for as long as the state is shared. */
-    private val loading: Flow<Nothing> =
-        flow {
-            open()
-            autoRefresh.run(
-                onTimer = { revalidate(keepPlaces = style == RefreshStyle.SAME_PLACES) },
-                onNetworkBack = { revalidate(keepPlaces = style == RefreshStyle.SAME_PLACES) },
-            )
-        }
-
-    val state: StateFlow<TopLiveUiState> =
-        autoRefresh
-            .counting(
-                merge(content, loading).stateIn(
-                    scope = viewModelScope,
-                    started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS, replayExpirationMillis = 0),
-                    initialValue =
-                        uiState(PlatformFilter.ALL, network.isOnline.value, feeds.mapValues { it.value.state.value }),
-                ),
-            ).endingWith(viewModelScope)
+    val state: StateFlow<TopLiveUiState> = autoRefresh.counting(content).endingWith(viewModelScope)
 
     init {
         viewModelScope.launch {
             val saved = settings.settings.first().browseFilter
             // A choice made while this was read wins.
             filter.compareAndSet(null, saved.toFilter())
+        }
+        viewModelScope.launch {
+            autoRefresh.run(
+                onOpen = ::open,
+                onTimer = { revalidate(keepPlaces = style == RefreshStyle.SAME_PLACES) },
+                onNetworkBack = { revalidate(keepPlaces = style == RefreshStyle.SAME_PLACES) },
+            )
         }
     }
 
@@ -224,8 +215,6 @@ class TopLiveViewModel(
     }
 
     private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
-
         /** By viewers, where a stream named in [placedAs] counts as it was there. */
         fun List<Stream>.sortedKeepingPlaces(placedAs: Map<String, Stream>): List<Stream> {
             val now = associateBy { it.key }

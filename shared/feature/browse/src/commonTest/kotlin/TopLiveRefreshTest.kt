@@ -307,6 +307,48 @@ class TopLiveRefreshTest {
         }
 
     @Test
+    fun comingBackShowsWhatWasThereBeforeAnythingElse() =
+        runTest {
+            answerWith(s("t1", 900))
+            kick.topLive = { pageOf(s("k1", 500, Platform.KICK)) }
+            val vm = viewModel()
+            val visit = look(vm)
+            vm.onIntent(TopLiveIntent.SelectFilter(PlatformFilter.KICK))
+            runCurrent()
+            visit.cancel()
+            advanceTimeBy(10.minutes)
+            assertEquals(listOf("k1"), vm.logins())
+
+            val seen = mutableListOf<TopLiveUiState>()
+            backgroundScope.launch { vm.state.collect { seen += it } }
+            runCurrent()
+
+            assertEquals(2, kick.topLiveCalls)
+            assertEquals(listOf(listOf("k1")), seen.map { state -> state.streams.map { it.channel.login } }.distinct())
+            assertEquals(listOf(PlatformFilter.KICK), seen.map { it.filter }.distinct())
+            assertEquals(emptyList(), seen.filter { it.page == LivePage.Loading })
+        }
+
+    @Test
+    fun whatArrivesAfterTheLastLookIsThereOnReturn() =
+        runTest {
+            val answer = CompletableDeferred<Unit>()
+            twitch.topLive = {
+                answer.await()
+                pageOf(s("t1", 900))
+            }
+            val vm = viewModel()
+            val visit = look(vm)
+            visit.cancel()
+            wait(10)
+
+            answer.complete(Unit)
+            runCurrent()
+
+            assertEquals(listOf("t1"), vm.logins())
+        }
+
+    @Test
     fun filterIsRemembered() =
         runTest {
             val first = viewModel()
@@ -320,8 +362,9 @@ class TopLiveRefreshTest {
             runCurrent()
 
             assertEquals(PlatformFilter.KICK, second.state.value.filter)
-            // Only the value from before the settings were read may still say "all".
-            assertEquals(listOf(PlatformFilter.KICK), seen.drop(1).map { it.filter }.distinct())
+            // Only values from before the settings were read may still say "all".
+            val read = seen.dropWhile { it.filter == PlatformFilter.ALL }
+            assertEquals(listOf(PlatformFilter.KICK), read.map { it.filter }.distinct())
         }
 
     @Test
