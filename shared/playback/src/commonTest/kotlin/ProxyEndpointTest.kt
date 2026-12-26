@@ -77,6 +77,122 @@ class ProxyEndpointTest {
     }
 
     @Test
+    fun addressWithoutASchemeIsAnHttpProxy() {
+        assertEquals(ProxyEndpoint.Http("203.0.113.5", 8080), valid("203.0.113.5:8080"))
+        assertEquals(ProxyEndpoint.Http("proxy.example", 8080), valid("  proxy.example:8080 "))
+        assertEquals(
+            ProxyEndpoint.Http("203.0.113.5", 8080, ProxyCredentials("user1", "hunter2")),
+            valid("user1:hunter2@203.0.113.5:8080"),
+        )
+    }
+
+    @Test
+    fun passwordWithoutASchemeKeepsItsSeparators() {
+        listOf("p/x", "p?x", "p#x", "p:x", "p@x", "p://x", "p/?#:@x").forEach { password ->
+            assertEquals(
+                ProxyEndpoint.Http("proxy.example", 8080, ProxyCredentials("user1", password)),
+                valid("user1:$password@proxy.example:8080"),
+                password,
+            )
+        }
+    }
+
+    @Test
+    fun passwordWithoutASchemeIsPercentDecoded() {
+        assertEquals(
+            ProxyEndpoint.Http("proxy.example", 8080, ProxyCredentials("user1", "p@ss")),
+            valid("user1:p%40ss@proxy.example:8080"),
+        )
+    }
+
+    @Test
+    fun passwordKeepsAPercentSignThatStartsNoEscape() {
+        listOf("%+1", "%-5", "%", "%4", "%zz", "100%+1x").forEach { password ->
+            assertEquals(
+                ProxyEndpoint.Http("proxy.example", 8080, ProxyCredentials("user1", password)),
+                valid("user1:$password@proxy.example:8080"),
+                password,
+            )
+        }
+    }
+
+    @Test
+    fun templateWithoutASchemeIsNotGuessed() {
+        assertEquals(ProxyParseError.UNKNOWN_SCHEME, invalid("lol.example/playlist/{channel}.m3u8"))
+        assertEquals(ProxyParseError.UNKNOWN_SCHEME, invalid("lol.example:8443/p/\$channel"))
+    }
+
+    @Test
+    fun rejectsBadAddressWithoutAScheme() {
+        assertEquals(ProxyParseError.BAD_PORT, invalid("proxy.example"))
+        assertEquals(ProxyParseError.BAD_PORT, invalid("user1:hunter2@proxy.example"))
+        assertEquals(ProxyParseError.BAD_PORT, invalid("proxy.example:70000"))
+        assertEquals(ProxyParseError.BAD_HOST, invalid(":8080"))
+        assertEquals(ProxyParseError.BAD_HOST, invalid("://proxy.example:8080"))
+    }
+
+    @Test
+    fun hostWithAColonIsRejected() {
+        listOf(
+            "203.0.113.5:8080:user1:1234",
+            "http://203.0.113.5:8080:user1:1234",
+            "proxy.example:8080:user1:1234",
+            "203.0.113.5:8080:user1:hunter2",
+        ).forEach { assertEquals(ProxyParseError.BAD_HOST, invalid(it), it) }
+    }
+
+    @Test
+    fun addressBeforeTheLoginIsRejected() {
+        listOf(
+            "203.0.113.5:8080@user1:1234",
+            "http://203.0.113.5:8080@user1:1234",
+            "203.0.113.5:8080@user.name:1234",
+            "203.0.113.5:8080@user1:p@ss:1234",
+            "[2001:db8::1]:8080@user1:1234",
+            "localhost:8080@user1:1234",
+            "proxy.example:8080@user1:1234",
+        ).forEach { assertEquals(ProxyParseError.BAD_HOST, invalid(it), it) }
+    }
+
+    @Test
+    fun loginThatLooksLikeAnAddressIsKept() {
+        listOf(
+            Triple("user1", "1234", "proxy"),
+            Triple("user1", "1234", "localhost"),
+            Triple("user.name", "1234", "proxy.example"),
+            Triple("user.name", "1234", "203.0.113.5"),
+            Triple("user.name", "1234", "localhost"),
+            Triple("user.name", "1234", "[2001:db8::1]"),
+            Triple("user.name", "hunter2", "proxy"),
+            Triple("user.name", "70000", "proxy"),
+            Triple("user.name", "a:1234", "proxy"),
+            Triple("203.0.113.7", "1234", "203.0.113.5"),
+            Triple("203.0.113.7", "hunter2", "proxy.example"),
+        ).forEach { (username, password, host) ->
+            assertEquals(
+                ProxyEndpoint.Http(host, 8080, ProxyCredentials(username, password)),
+                valid("$username:$password@$host:8080"),
+                "$username:$password@$host",
+            )
+        }
+    }
+
+    @Test
+    fun anEscapedLoginIsNeverTakenForAnAddress() {
+        assertEquals(
+            ProxyEndpoint.Http("proxy", 8080, ProxyCredentials("user.name", "1234")),
+            valid("user.name:%31234@proxy:8080"),
+        )
+    }
+
+    @Test
+    fun bracketedIpv6HostKeepsItsColons() {
+        val expected = ProxyEndpoint.Http("[2001:db8::1]", 8080)
+        assertEquals(expected, valid("[2001:db8::1]:8080"))
+        assertEquals(expected, valid("http://[2001:db8::1]:8080"))
+    }
+
+    @Test
     fun labelIsHostAndPort() {
         assertEquals("proxy.example:8080", ProxyEndpoint.Http("proxy.example", 8080).label)
     }

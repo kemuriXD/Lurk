@@ -11,7 +11,7 @@ kotlin {
         api(project(":shared:emotes"))
     }
     sourceSets.commonTest.dependencies {
-        implementation(libs.kotlinx.io.core)
+        implementation(project(":shared:core:testing"))
         implementation(libs.koin.test)
     }
 }

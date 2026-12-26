@@ -9,13 +9,16 @@ import app.cash.turbine.test
 import io.github.kemurixd.lurk.auth.AccountState
 import io.github.kemurixd.lurk.auth.SessionRepository
 import io.github.kemurixd.lurk.core.common.LurkError
+import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.storage.SecureStore
 import io.github.kemurixd.lurk.feature.common.AccountsState
 import io.github.kemurixd.lurk.feature.testing.FakeProfileFetcher
 import io.github.kemurixd.lurk.feature.testing.InMemorySecureStore
 import io.github.kemurixd.lurk.feature.testing.TestDispatchers
 import io.github.kemurixd.lurk.feature.testing.testAccount
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -37,6 +40,7 @@ class AccountsViewModelTest {
     private val store = ViewModelStore()
     private var created = 0
     private val fetchers = Platform.entries.associateWith { FakeProfileFetcher(it) }
+    private val secure = RefusingStore()
     private lateinit var sessions: SessionRepository
 
     @BeforeTest
@@ -50,8 +54,20 @@ class AccountsViewModelTest {
         Dispatchers.resetMain()
     }
 
+    /** Fails every removal with [refusal] while that is set, as the Keychain can. */
+    private class RefusingStore(
+        private val store: SecureStore = InMemorySecureStore(),
+    ) : SecureStore by store {
+        var refusal: Exception? = null
+
+        override suspend fun remove(key: String) {
+            refusal?.let { throw it }
+            store.remove(key)
+        }
+    }
+
     private suspend fun TestScope.viewModel(vararg signedIn: Platform): AccountsViewModel {
-        sessions = SessionRepository(InMemorySecureStore(), fetchers.values.toList(), backgroundScope)
+        sessions = SessionRepository(secure, fetchers.values.toList(), backgroundScope)
         signedIn.forEach { sessions.signIn(it, COOKIE) }
         val accounts = AccountsState(sessions)
         val factory =
@@ -70,8 +86,9 @@ class AccountsViewModelTest {
         }
     }
 
-    private fun AccountsUiState.status(platform: Platform): AccountStatus =
-        rows.single { it.platform == platform }.status
+    private fun AccountsUiState.row(platform: Platform): AccountRow = rows.single { it.platform == platform }
+
+    private fun AccountsUiState.status(platform: Platform): AccountStatus = row(platform).status
 
     private suspend fun expire(platform: Platform) {
         fetchers.getValue(platform).result = Outcome.Failure(LurkError.AuthExpired)
@@ -160,6 +177,61 @@ class AccountsViewModelTest {
 
             assertEquals(AccountState.SignedOut, sessions.state(Platform.KICK).value)
             assertIs<AccountState.SignedIn>(sessions.state(Platform.TWITCH).value)
+        }
+
+    @Test
+    fun aRefusedSignOutStaysSignedInAndSaysSo() =
+        runTest {
+            val vm = viewModel(Platform.TWITCH, Platform.KICK)
+            val signedIn = AccountStatus.SignedIn("Streamer One", null)
+
+            vm.state.test {
+                awaitItem()
+                for ((refusal, error) in listOf(
+                    LurkException(LurkError.Offline) to LurkError.Offline,
+                    IllegalStateException("refused") to LurkError.Unexpected,
+                )) {
+                    secure.refusal = refusal
+                    vm.onIntent(AccountsIntent.ConfirmSignOut(Platform.TWITCH))
+                    val failed = awaitUntil { it.row(Platform.TWITCH).signOutError == error }
+                    assertEquals(AccountRow(Platform.TWITCH, signedIn, error), failed.row(Platform.TWITCH))
+                    assertEquals(AccountRow(Platform.KICK, signedIn), failed.row(Platform.KICK))
+                }
+
+                secure.refusal = null
+                vm.onIntent(AccountsIntent.ConfirmSignOut(Platform.TWITCH))
+                val done = awaitUntil { it.status(Platform.TWITCH) == AccountStatus.SignedOut }
+                assertEquals(AccountRow(Platform.TWITCH, AccountStatus.SignedOut), done.row(Platform.TWITCH))
+            }
+        }
+
+    @Test
+    fun signingInAgainClearsARefusedSignOut() =
+        runTest {
+            val vm = viewModel(Platform.TWITCH)
+
+            vm.state.test {
+                secure.refusal = LurkException(LurkError.Unexpected)
+                vm.onIntent(AccountsIntent.ConfirmSignOut(Platform.TWITCH))
+                awaitUntil { it.row(Platform.TWITCH).signOutError != null }
+
+                vm.onIntent(AccountsIntent.SignIn(Platform.TWITCH))
+                awaitUntil { it.row(Platform.TWITCH).signOutError == null }
+            }
+        }
+
+    @Test
+    fun aCancelledSignOutIsNotAFailure() =
+        runTest {
+            val vm = viewModel(Platform.TWITCH)
+
+            vm.state.test {
+                awaitItem()
+                secure.refusal = CancellationException("cancelled")
+                vm.onIntent(AccountsIntent.ConfirmSignOut(Platform.TWITCH))
+                runCurrent()
+                expectNoEvents()
+            }
         }
 
     @Test

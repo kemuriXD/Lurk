@@ -7,6 +7,7 @@ import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
+import io.github.kemurixd.lurk.feature.common.endingWith
 import io.github.kemurixd.lurk.feature.common.key
 import io.github.kemurixd.lurk.feature.common.sortedByViewers
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
@@ -26,7 +27,8 @@ import kotlinx.coroutines.flow.stateIn
  * The first page of each platform loads when [state] first has a collector. [TopLiveIntent.LoadMore] fetches the next
  * page of every shown platform that still has a cursor, sorts that batch and appends it below what is already there,
  * so nothing on screen moves. The platform filter only hides rows; it never reloads. Five seconds after the last
- * collector leaves the cached state resets, while the loaded pages stay.
+ * collector leaves the cached state resets, while the loaded pages stay. Collecting [state] ends when the view model is
+ * cleared.
  *
  * Call [onIntent] from the main thread.
  */
@@ -64,11 +66,12 @@ class TopLiveViewModel(
         }
 
     val state: StateFlow<TopLiveUiState> =
-        merge(content, firstLoad).stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS, replayExpirationMillis = 0),
-            initialValue = uiState(PlatformFilter.ALL, feeds.mapValues { it.value.state.value }),
-        )
+        merge(content, firstLoad)
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS, replayExpirationMillis = 0),
+                initialValue = uiState(PlatformFilter.ALL, feeds.mapValues { it.value.state.value }),
+            ).endingWith(viewModelScope)
 
     /** Handles a user action. */
     fun onIntent(intent: TopLiveIntent) {
@@ -117,9 +120,9 @@ class TopLiveViewModel(
                 shown.values
                     .flatMap { it.pages }
                     .groupBy { it.id }
-                    .toSortedMap()
-                    .values
-                    .flatMap { batch -> batch.flatMap { it.items }.sortedByViewers() }
+                    .entries
+                    .sortedBy { it.key }
+                    .flatMap { (_, batch) -> batch.flatMap { it.items }.sortedByViewers() }
             val moreErrors: Map<Platform, LurkError> =
                 shown.mapNotNull { (platform, s) -> s.moreError?.let { platform to it } }.toMap()
             return TopLiveUiState(

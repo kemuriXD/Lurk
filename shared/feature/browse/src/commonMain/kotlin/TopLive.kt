@@ -14,16 +14,37 @@ import io.github.kemurixd.lurk.feature.common.PlatformSlice
  * [retrying] is being asked again after a failure: its failure stays in [slices] or [loadMoreErrors] until the
  * answer lands. [canLoadMore] is true while some shown platform can fetch its next page now: one whose next page
  * failed waits for its Retry or has reached its end, and doesn't hold the others back.
+ *
+ * The slices carry no value of their own. Their type is open because Swift export drops type arguments, and the code it
+ * generates to build this state only compiles when any slice is accepted.
  */
 data class TopLiveUiState(
     val filter: PlatformFilter,
     val streams: List<Stream>,
-    val slices: Map<Platform, PlatformSlice<Unit>>,
+    val slices: Map<Platform, PlatformSlice<*>>,
     val canLoadMore: Boolean,
     val loadingMore: Boolean,
     val loadMoreErrors: Map<Platform, LurkError> = emptyMap(),
     val retrying: Set<Platform> = emptySet(),
     val refreshing: Boolean = false,
+) {
+    /**
+     * The same as [slices], [loadMoreErrors] and [retrying], as one entry for each shown platform. Swift has to use
+     * this: Swift export cannot hand over an enum inside a map or a set, and reading one that isn't empty ends the app.
+     */
+    val platforms: List<TopLivePlatform>
+        get() =
+            slices.map { (platform, slice) ->
+                TopLivePlatform(platform, slice, loadMoreErrors[platform], platform in retrying)
+            }
+}
+
+/** One shown platform in [TopLiveUiState]: its first page, why its next page failed, and whether it is asked again. */
+data class TopLivePlatform(
+    val platform: Platform,
+    val slice: PlatformSlice<*>,
+    val loadMoreError: LurkError?,
+    val retrying: Boolean,
 )
 
 sealed interface TopLiveIntent {

@@ -15,6 +15,7 @@ dependencies {
     implementation(libs.detekt.gradlePlugin)
 
     testImplementation(kotlin("test"))
+    testImplementation(libs.kotlin.gradlePlugin)
 }
 
 tasks.withType<Test>().configureEach { useJUnit() }

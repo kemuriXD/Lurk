@@ -53,7 +53,7 @@ class LoggingTest {
         val failure = IllegalStateException("outer", IllegalArgumentException("bad cf_clearance=Zx81kd02mXqP3"))
         ScrubbingLogWriter(capture).log(Severity.Error, "failed", "net", failure)
         val forwarded = capture.entries.single().throwable
-        assertEquals(failure.stackTrace.toList(), forwarded?.stackTrace?.toList())
+        assertKeepsStackTrace(failure, forwarded)
         assertFalse(
             forwarded
                 ?.cause
@@ -64,3 +64,9 @@ class LoggingTest {
         assertEquals(true, forwarded?.cause?.message?.contains("IllegalArgumentException"))
     }
 }
+
+/** Asserts that [forwarded] still shows the frames of [original]. */
+internal expect fun assertKeepsStackTrace(
+    original: Throwable,
+    forwarded: Throwable?,
+)

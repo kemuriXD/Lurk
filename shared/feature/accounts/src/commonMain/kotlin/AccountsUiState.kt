@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.feature.accounts
 
+import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.model.Platform
 
 /** The Accounts section: one row per platform, Twitch first. */
@@ -7,9 +8,11 @@ data class AccountsUiState(
     val rows: List<AccountRow>,
 )
 
+/** [signOutError] is why the last sign-out failed. The account is still signed in then, and trying again clears it. */
 data class AccountRow(
     val platform: Platform,
     val status: AccountStatus,
+    val signOutError: LurkError? = null,
 )
 
 /**

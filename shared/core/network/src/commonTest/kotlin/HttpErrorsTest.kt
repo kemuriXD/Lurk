@@ -53,6 +53,11 @@ class HttpErrorsTest {
     }
 
     @Test
+    fun refusedProxyLoginIsHttp407() {
+        assertEquals(LurkError.Http(407), mapThrowable(ProxyLoginRefusedException()))
+    }
+
+    @Test
     fun throwablesMapToTransportErrors() {
         assertEquals(LurkError.Timeout, mapThrowable(SocketTimeoutException("read timed out")))
         assertEquals(LurkError.Offline, mapThrowable(IOException("connection reset")))

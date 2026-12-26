@@ -1,6 +1,8 @@
 package io.github.kemurixd.lurk.auth
 
+import co.touchlab.kermit.Logger
 import io.github.kemurixd.lurk.core.common.LurkError
+import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Account
 import io.github.kemurixd.lurk.core.model.Platform
@@ -14,6 +16,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+private val log = Logger.withTag("Session")
 
 /**
  * Keeps one signed-in session per platform. The token and the account (as JSON) live in [SecureStore] under
@@ -82,13 +86,21 @@ class SessionRepository(
      * Removes the token and the account and marks the platform signed out. Once it has the lock, cancellation waits for
      * all three, as in [signIn], so a sign-out cut short never leaves the account behind or a removed token marked
      * signed in.
+     *
+     * Throws when the store refuses to remove the token; nothing has changed then. Without its token the session is
+     * over, so an account that can't be removed doesn't undo the sign-out. The next sign-in writes over it.
      */
     suspend fun signOut(platform: Platform) {
         val session = session(platform)
         session.lock.withLock {
             withContext(NonCancellable) {
-                vault.remove(platform)
+                vault.removeToken(platform)
                 session.state.value = AccountState.SignedOut
+                try {
+                    vault.removeAccount(platform)
+                } catch (e: LurkException) {
+                    log.w { "account of ${platform.id} left behind after sign-out: ${e.error}" }
+                }
             }
         }
     }

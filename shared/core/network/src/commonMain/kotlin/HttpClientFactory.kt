@@ -22,7 +22,7 @@ private const val REQUEST_TIMEOUT_MS = 30_000L
 private const val BODY_SNIPPET_CHARS = 2_048
 private const val HTTP_ERROR_FLOOR = 400
 
-/** The platform's default engine: OkHttp on Android and the JVM. */
+/** The platform's default engine: OkHttp on Android and the JVM, the system's URL session on Apple. */
 expect fun defaultEngine(): HttpClientEngine
 
 /** Fails a request as [LurkError.Offline] before it is sent while [NetworkStatus] says there is no network. */

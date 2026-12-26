@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'feat/slice-*']
 
 permissions:
   contents: read
@@ -22,6 +22,9 @@ jobs:
         with:
           distribution: jetbrains
           java-version: 25
+        # Looks up releases on GitHub; anonymous requests hit the rate limit on shared runners
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       # Compile toolchain for build-logic and tools; set last so it stays JAVA_HOME
       - uses: actions/setup-java@v4
         with:
@@ -47,5 +50,45 @@ jobs:
           path: |
             **/build/outputs/roborazzi/
             **/build/reports/tests/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # The shared core on iPhone and Apple TV, each on a machine of its own so that they run at the same time.
+  apple:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: ios
+            tests: iosSimulatorArm64Test
+          - system: tvos
+            tests: tvosSimulatorArm64Test
+    steps:
+      - uses: actions/checkout@v4
+      # The same two JDKs as above
+      - uses: actions/setup-java@v4
+        with:
+          distribution: jetbrains
+          java-version: 25
+        # Looks up releases on GitHub; anonymous requests hit the rate limit on shared runners
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test the shared core
+        run: ./gradlew ${{ matrix.tests }} --continue --stacktrace
+      # The tests don't go through Swift, and a Gradle build of the export succeeds even when an app can't use it.
+      - name: Link the core from Swift and read it
+        run: bash shared/apple/swift-check/run.sh ${{ matrix.system }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: lurk-apple-test-reports-${{ matrix.system }}
+          path: "**/build/reports/tests/"
           retention-days: 7
           if-no-files-found: ignore

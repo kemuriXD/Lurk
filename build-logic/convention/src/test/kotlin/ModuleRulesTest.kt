@@ -66,4 +66,25 @@ class ModuleRulesTest {
     fun featureTestingMayNotUseTwitch() {
         assertNotNull(ModuleRules.violations(":shared:feature:testing", ":shared:platform:twitch"))
     }
+
+    @Test
+    fun onlyTheAppleModuleMayJoinPlatformsForSwift() {
+        listOf(":shared:platform:twitch", ":shared:platform:kick").forEach { platform ->
+            assertNull(ModuleRules.violations(":shared:apple", platform))
+            assertNotNull(ModuleRules.violations(":shared:feature:browse", platform))
+            assertNotNull(ModuleRules.violations(":shared:playback", platform))
+            assertNotNull(ModuleRules.violations(":shared:platform:api", platform))
+        }
+    }
+
+    @Test
+    fun aPlatformMayUseItselfInItsTests() {
+        assertNull(ModuleRules.violations(":shared:platform:twitch", ":shared:platform:twitch"))
+    }
+
+    @Test
+    fun nothingInSharedDependsOnTheAppleModule() {
+        assertNotNull(ModuleRules.violations(":shared:feature:browse", ":shared:apple"))
+        assertNull(ModuleRules.violations(":shared:apple", ":shared:feature:browse"))
+    }
 }
