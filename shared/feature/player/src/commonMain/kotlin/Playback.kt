@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /** What the viewer picked for a stream; [variant] null is Auto. */
@@ -32,7 +33,7 @@ internal class Playback(
     val keep: Choices?,
     val job: Job,
     val scope: CoroutineScope,
-    timeSource: TimeSource.WithComparableMarks,
+    private val timeSource: TimeSource.WithComparableMarks,
 ) {
     val backoff = StallBackoff(timeSource)
     var resolved: ResolvedStream? = null
@@ -40,13 +41,22 @@ internal class Playback(
     var catchUpCap = LowLatencyPolicy.MAX_SPEED
     var segment: Duration? = null
     var applied: LiveTuning? = null
-    var hasPlayed = false
+
+    /** When this playback first showed a picture. */
+    private var firstPicture: TimeMark? = null
+    val hasPlayed: Boolean get() = firstPicture != null
 
     /** Played since the viewer opened it, counting the playbacks before a reconnect. */
     var watched = false
 
-    /** Off for a stream opened paused or paused since (by the viewer or the system), until the viewer plays it. */
+    /**
+     * Off for a stream opened paused or paused since (by the viewer or the system), until the viewer plays it. It
+     * still counts once this playback is [closed]: the reconnect that follows reads it when it starts.
+     */
     var play = true
+
+    /** The engine has said it is paused, so when it plays next, somebody asked it to. */
+    var enginePaused = false
 
     /** Started by a reconnect, and not played since. */
     var reconnecting = false
@@ -54,10 +64,20 @@ internal class Playback(
     /** Turns a rebuffer that lasts into [Phase.Reconnecting]; cancelled by the next engine state. */
     var rebuffer: Job? = null
     var stepDown: Job? = null
+
+    /** Loads the stream again when no picture comes; see [NowPlaying]. */
+    var stuck: Job? = null
     var closed = false
 
     /** Held around every [PlayerEngine.prepare] of this playback. */
     val preparing = Mutex()
+
+    fun onPicture() {
+        if (firstPicture == null) firstPicture = timeSource.markNow()
+    }
+
+    /** Whether this playback had a picture at least [time] ago. */
+    fun hasPlayedFor(time: Duration): Boolean = firstPicture?.let { it.elapsedNow() >= time } == true
 
     /** How the engine starts this playback's stream: the given choices with its buffer profile and media info. */
     fun startOptions(

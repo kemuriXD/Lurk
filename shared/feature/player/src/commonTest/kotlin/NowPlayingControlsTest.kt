@@ -2,39 +2,15 @@ package io.github.kemurixd.lurk.feature.player
 
 import app.cash.turbine.test
 import io.github.kemurixd.lurk.core.common.LurkError
-import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.common.isRetryable
-import io.github.kemurixd.lurk.core.model.Platform
-import io.github.kemurixd.lurk.core.storage.BufferProfileSetting
 import io.github.kemurixd.lurk.core.storage.QualitySetting
-import io.github.kemurixd.lurk.feature.player.PlayerRig.Companion.AD_AT_EDGE
-import io.github.kemurixd.lurk.feature.player.PlayerRig.Companion.AD_BEHIND
-import io.github.kemurixd.lurk.feature.player.PlayerRig.Companion.MEDIA
 import io.github.kemurixd.lurk.feature.player.PlayerRig.Companion.OTHER
-import io.github.kemurixd.lurk.feature.player.PlayerRig.Companion.SEGMENT_START
-import io.github.kemurixd.lurk.feature.player.PlayerRig.Companion.STREAM
 import io.github.kemurixd.lurk.feature.player.PlayerRig.Companion.WEAVER
 import io.github.kemurixd.lurk.feature.testing.FakePlaybackSource
-import io.github.kemurixd.lurk.feature.testing.testStream
-import io.github.kemurixd.lurk.playback.AdState
-import io.github.kemurixd.lurk.playback.BufferProfile
 import io.github.kemurixd.lurk.playback.CodecSupport
-import io.github.kemurixd.lurk.playback.PlaybackGrant
-import io.github.kemurixd.lurk.playback.ProxyEndpoint
-import io.github.kemurixd.lurk.playback.ProxyMode
-import io.github.kemurixd.lurk.playback.ProxySettings
-import io.github.kemurixd.lurk.playback.ProxyStatus
-import io.github.kemurixd.lurk.playback.RollType
-import io.github.kemurixd.lurk.playback.TokenFlags
 import io.github.kemurixd.lurk.playback.Variant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -42,12 +18,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.days
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Engine failures, codec fallback and the controls of [NowPlaying]. */

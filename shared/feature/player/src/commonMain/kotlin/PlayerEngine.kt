@@ -18,8 +18,8 @@ import kotlin.time.Instant
 interface PlayerEngine {
     /**
      * Loads [stream] and starts it with [start], playing unless [StartOptions.play] is off. Replaces whatever was
-     * loaded. [state] reads [EngineState.Buffering] by the time this returns, so a state from the previous stream is
-     * never seen after it.
+     * loaded. [state] is this stream's by the time this returns ([EngineState.Buffering], or [EngineState.Paused]
+     * without [StartOptions.play]), so a state from the previous stream is never seen after it.
      * A newer stream cancels a prepare still in progress and then calls [stop]; a cancelled prepare must not load its
      * stream after that.
      */
@@ -53,6 +53,11 @@ interface PlayerEngine {
     /** Stops and unloads. [state] goes back to [EngineState.Idle]. */
     fun stop()
 
+    /**
+     * [EngineState.Buffering] only while the player wants to play and can't yet: a stream that shows no picture for a
+     * while is loaded again and then plays. A paused one is [EngineState.Paused], even while it still loads and also
+     * when the system paused it (headphones unplugged), or that reload would start sound by itself.
+     */
     val state: StateFlow<EngineState>
 
     /** One item per rebuffer after playback had started. */

@@ -1,7 +1,9 @@
 package io.github.kemurixd.lurk.feature.player
 
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
+import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
+import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.core.network.NetworkStatus
@@ -25,13 +27,17 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -113,6 +119,15 @@ internal class PlayerRig(
                 .invokeOnCompletion { app.close() }
         }
 
+    /** The service's answer to each question whether the channel is live, by its 0-based index. Not live by default. */
+    var live: suspend (call: Int) -> Outcome<Boolean> = { Outcome.Success(false) }
+
+    /** Every channel asked about, in order. */
+    val liveChecks = mutableListOf<ChannelRef>()
+
+    /** The parent of everything [nowPlaying] starts. */
+    private val work = SupervisorJob(test.backgroundScope.coroutineContext.job)
+
     val nowPlaying =
         NowPlaying(
             resolver = koinApp.koin.get(),
@@ -120,12 +135,21 @@ internal class PlayerRig(
             settings = settings,
             network = network,
             proxy = { proxy },
+            liveCheck = { channel ->
+                liveChecks += channel
+                live(liveChecks.size - 1)
+            },
             codecs = codecs,
             dispatchers = dispatchers,
             timeSource = test.testScheduler.timeSource,
             clock = clock,
-            scope = test.backgroundScope,
+            scope = CoroutineScope(test.backgroundScope.coroutineContext + work),
         )
+
+    /** How many jobs [nowPlaying] has running: its timers, waits, collectors and sessions. */
+    fun running(): Int = work.descendants()
+
+    private fun Job.descendants(): Int = children.filter { it.isActive }.sumOf { 1 + it.descendants() }
 
     val state: NowPlayingState get() = nowPlaying.state.value
 
@@ -134,6 +158,30 @@ internal class PlayerRig(
     /** Opens [stream] and runs everything that is ready. */
     fun open(stream: Stream = STREAM) {
         nowPlaying.open(stream)
+        test.runCurrent()
+    }
+
+    /** Opens [stream] and shows a picture. */
+    fun watch(stream: Stream = STREAM) {
+        open(stream)
+        emit(EngineState.Playing)
+    }
+
+    /** The engine reports [state]; runs everything that follows at once. */
+    fun emit(state: EngineState) {
+        engine.emit(state)
+        test.runCurrent()
+    }
+
+    /** Runs [command] and everything that follows at once. */
+    fun run(command: NowPlaying.() -> Unit) {
+        nowPlaying.command()
+        test.runCurrent()
+    }
+
+    /** Lets [duration] pass, with everything due at its end. */
+    fun wait(duration: Duration) {
+        test.advanceTimeBy(duration)
         test.runCurrent()
     }
 
@@ -245,3 +293,6 @@ internal class FakeNetworkStatus : NetworkStatus {
     override val isOnline = MutableStateFlow(true)
     override val isMetered = MutableStateFlow(false)
 }
+
+/** How the last stream was started. */
+internal fun PlayerRig.lastStart(): StartOptions = engine.prepared.last().start

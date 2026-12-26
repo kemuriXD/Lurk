@@ -14,6 +14,11 @@ import kotlin.time.Instant
 data class NowPlayingState(
     val stream: Stream? = null,
     val phase: Phase = Phase.Idle,
+    /**
+     * The viewer or the system paused it, so only the viewer may start it again. True at once, while [phase] can still
+     * say Resolving, Buffering or Reconnecting: such a stream comes back paused.
+     */
+    val paused: Boolean = false,
     val adState: AdState = AdState.None,
     val proxyStatus: ProxyStatus = ProxyStatus.NotUsed,
     val variants: List<Variant> = emptyList(),
@@ -34,8 +39,9 @@ sealed interface Phase {
     data object Buffering : Phase
 
     /**
-     * The stream was interrupted and is coming back: a rebuffer that has lasted a few seconds or happens offline, or a
-     * reconnect after a network failure. A short rebuffer shows [Buffering].
+     * The stream was interrupted and may come back: a rebuffer that has lasted a few seconds or happens offline, a
+     * reload after a network failure or without a picture, or the question whether the channel is still live. A short
+     * rebuffer shows [Buffering].
      */
     data object Reconnecting : Phase
 
@@ -43,6 +49,7 @@ sealed interface Phase {
 
     data object Paused : Phase
 
+    /** The service said that the channel is not live any more. */
     data object Ended : Phase
 
     /**
@@ -52,8 +59,9 @@ sealed interface Phase {
     data object Offline : Phase
 
     /**
-     * Playback stopped on [error]. [decoder] marks a decoder failure on the last codec (H.264): nothing is left to
-     * fall back to, but such a failure can be transient, so the player says so and offers Retry.
+     * The stream won't play, because of [error]; that says nothing about whether it is over. [decoder] marks a decoder
+     * failure on the last codec (H.264): nothing is left to fall back to, but such a failure can be transient, so the
+     * player says so and offers Retry.
      */
     data class Failed(
         val error: LurkError,

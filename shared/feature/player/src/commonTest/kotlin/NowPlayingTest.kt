@@ -18,7 +18,6 @@ import io.github.kemurixd.lurk.feature.testing.FakePlaybackSource
 import io.github.kemurixd.lurk.feature.testing.testStream
 import io.github.kemurixd.lurk.playback.AdState
 import io.github.kemurixd.lurk.playback.BufferProfile
-import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackGrant
 import io.github.kemurixd.lurk.playback.ProxyEndpoint
 import io.github.kemurixd.lurk.playback.ProxyMode
@@ -26,14 +25,11 @@ import io.github.kemurixd.lurk.playback.ProxySettings
 import io.github.kemurixd.lurk.playback.ProxyStatus
 import io.github.kemurixd.lurk.playback.RollType
 import io.github.kemurixd.lurk.playback.TokenFlags
-import io.github.kemurixd.lurk.playback.Variant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -163,7 +159,7 @@ class NowPlayingTest {
     fun qualityDefaultReadOnceAtOpen() =
         runTest {
             val rig = PlayerRig(this)
-            rig.settings { it.copy(qualityWifi = QualitySetting.P1080, qualityMobile = QualitySetting.P480) }
+            rig.settings { it.copy(qualityWifi = QualitySetting.P1080) }
             rig.network.isMetered.value = true
 
             rig.open()
@@ -355,7 +351,7 @@ class NowPlayingTest {
     fun backoffStepsDownAfterSteadyPeriod() =
         runTest {
             val rig = PlayerRig(this)
-            rig.open()
+            rig.watch()
             rig.loadMedia()
             rig.engine.stall()
             runCurrent()
@@ -382,7 +378,7 @@ class NowPlayingTest {
     fun backoffStepsDownOneSegmentPerSteadyPeriod() =
         runTest {
             val rig = PlayerRig(this)
-            rig.open()
+            rig.watch()
             rig.loadMedia()
             rig.engine.stall()
             rig.engine.stall()
@@ -528,6 +524,37 @@ class NowPlayingTest {
         }
 
     @Test
+    fun stopWhileStartingNeverPlays() =
+        runTest {
+            val rig = PlayerRig(this)
+            val idle = rig.running()
+            val resolve = CompletableDeferred<Unit>()
+            val prepare = CompletableDeferred<Unit>()
+            rig.source.onGrant = { call -> if (call == 0) resolve.await() }
+            rig.engine.onPrepare = { prepare.await() }
+
+            // Before the resolve answers.
+            rig.open()
+            rig.run { stop() }
+            resolve.complete(Unit)
+            rig.wait(1.minutes)
+            assertTrue(rig.engine.prepared.isEmpty())
+
+            // Before the prepare returns.
+            rig.open()
+            assertEquals(1, rig.engine.prepared.size)
+            rig.run { stop() }
+            prepare.complete(Unit)
+            rig.wait(1.minutes)
+
+            assertEquals(0, rig.engine.playCalls)
+            assertEquals(EngineState.Idle, rig.engine.state.value)
+            assertEquals(NowPlayingState(), rig.state)
+            assertEquals(1, rig.engine.prepared.size)
+            assertEquals(idle, rig.running())
+        }
+
+    @Test
     fun serviceStopRequestStops() =
         runTest {
             val rig = PlayerRig(this)
@@ -550,7 +577,7 @@ class NowPlayingTest {
     fun sleepTimerStopsAtTime() =
         runTest {
             val rig = PlayerRig(this)
-            rig.open()
+            rig.watch()
             val session = rig.engine.current.session
 
             rig.nowPlaying.setSleepTimer(30.minutes)
@@ -577,7 +604,7 @@ class NowPlayingTest {
     fun clearingTheSleepTimerKeepsPlaying() =
         runTest {
             val rig = PlayerRig(this)
-            rig.open()
+            rig.watch()
             rig.nowPlaying.setSleepTimer(30.minutes)
             runCurrent()
 
@@ -589,144 +616,6 @@ class NowPlayingTest {
             assertNull(rig.state.sleepAt)
             assertEquals(PlayerHostState.Expanded, rig.state.host)
             assertEquals(1, rig.engine.stopCalls)
-        }
-
-    @Test
-    fun resyncSeeksToLiveWhenBehind() =
-        runTest {
-            val rig = PlayerRig(this)
-            rig.open()
-            rig.loadMedia()
-            rig.engine.stats.value = stats(latency = 7.5.seconds)
-
-            rig.nowPlaying.resync()
-            runCurrent()
-
-            assertEquals(1, rig.engine.seekToLiveCalls)
-        }
-
-    @Test
-    fun resyncNoopAtLive() =
-        runTest {
-            val rig = PlayerRig(this)
-            rig.open()
-            rig.loadMedia()
-
-            rig.engine.stats.value = stats(latency = 6.seconds)
-            rig.nowPlaying.resync()
-            runCurrent()
-            // Exactly one segment past the 5 s target is still at live.
-            rig.engine.stats.value = stats(latency = 7.seconds)
-            rig.nowPlaying.resync()
-            runCurrent()
-
-            assertEquals(0, rig.engine.seekToLiveCalls)
-            assertEquals(1, rig.source.calls)
-        }
-
-    @Test
-    fun resyncWithoutLiveTargetUsesThePolicyTarget() =
-        runTest {
-            val kick = FakePlaybackSource(Platform.KICK)
-            kick.next = { Outcome.Success(PlaybackGrant(FakePlaybackSource.MASTER)) }
-            val rig = PlayerRig(this, source = kick)
-            rig.open(testStream(Platform.KICK))
-
-            rig.engine.stats.value = stats(latency = 6.seconds)
-            rig.nowPlaying.resync()
-            runCurrent()
-            assertEquals(0, rig.engine.seekToLiveCalls)
-
-            rig.engine.stats.value = stats(latency = 8.seconds)
-            rig.nowPlaying.resync()
-            runCurrent()
-            assertEquals(1, rig.engine.seekToLiveCalls)
-        }
-
-    @Test
-    fun expandingAPausedMiniSeeksToLiveAndPlays() =
-        runTest {
-            // Mini paused for 40 s, then tapped: the stale buffer must not play.
-            val rig = PlayerRig(this)
-            rig.open()
-            rig.loadMedia()
-            rig.engine.emit(EngineState.Paused)
-            runCurrent()
-            rig.engine.stats.value = stats(latency = 45.seconds)
-
-            rig.nowPlaying.resync(play = true)
-            runCurrent()
-
-            assertEquals(1, rig.engine.seekToLiveCalls)
-            assertEquals(1, rig.engine.playCalls)
-        }
-
-    @Test
-    fun foregroundReturnSeeksToLiveButStaysPaused() =
-        runTest {
-            // The pause may have been the system's (headphones out, focus lost): a return never starts audio.
-            val rig = PlayerRig(this)
-            rig.open()
-            rig.loadMedia()
-            rig.engine.emit(EngineState.Paused)
-            runCurrent()
-            rig.engine.stats.value = stats(latency = 45.seconds)
-
-            rig.nowPlaying.resync()
-            runCurrent()
-
-            assertEquals(1, rig.engine.seekToLiveCalls)
-            assertEquals(0, rig.engine.playCalls)
-        }
-
-    @Test
-    fun resyncWhilePausedWithoutALatencySeeksToLive() =
-        runTest {
-            val rig = PlayerRig(this)
-            rig.open()
-            rig.engine.emit(EngineState.Paused)
-            runCurrent()
-
-            rig.nowPlaying.resync()
-            runCurrent()
-
-            assertEquals(1, rig.engine.seekToLiveCalls)
-            assertEquals(0, rig.engine.playCalls)
-        }
-
-    @Test
-    fun expandingAPausedMiniAtLiveOnlyPlays() =
-        runTest {
-            val rig = PlayerRig(this)
-            rig.open()
-            rig.loadMedia()
-            rig.engine.emit(EngineState.Paused)
-            runCurrent()
-            rig.engine.stats.value = stats(latency = 6.seconds)
-
-            rig.nowPlaying.resync(play = true)
-            runCurrent()
-
-            assertEquals(0, rig.engine.seekToLiveCalls)
-            assertEquals(1, rig.engine.playCalls)
-        }
-
-    @Test
-    fun resyncAfterEndedReResolves() =
-        runTest {
-            val rig = PlayerRig(this)
-            rig.open()
-            rig.engine.emit(EngineState.Ended)
-            runCurrent()
-            rig.nowPlaying.setHost(PlayerHostState.Mini)
-
-            rig.nowPlaying.resync()
-            runCurrent()
-
-            assertEquals(2, rig.source.calls)
-            assertEquals(2, rig.engine.prepared.size)
-            assertEquals(Phase.Buffering, rig.state.phase)
-            assertEquals(PlayerHostState.Mini, rig.state.host)
         }
 
     @Test

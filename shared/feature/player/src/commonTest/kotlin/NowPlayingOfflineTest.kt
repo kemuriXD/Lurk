@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * A channel whose stream has ended by the time it is opened shows as offline, with nothing to retry. A stream that
- * drops while it is watched gets a few reconnects first, then ends.
+ * drops while it is watched is asked about: it reconnects while the service says it is live, and ends at a no.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NowPlayingOfflineTest {
@@ -65,6 +65,7 @@ class NowPlayingOfflineTest {
         runTest {
             // An encoder drop: segments fail, and usher answers 404 until the streamer is back or gone for good.
             val rig = playing()
+            rig.live = { call -> Outcome.Success(call < 2) }
             rig.source.next = { Outcome.Failure(LurkError.NotFound) }
 
             rig.engine.emit(EngineState.Failed(EngineError.Network))
@@ -74,10 +75,10 @@ class NowPlayingOfflineTest {
 
             advanceTimeBy(1.minutes)
 
-            // Watched, so it ended: not the never-watched offline copy.
+            // Live at the first two questions, then not: watched, so it ended, and not the never-watched offline copy.
             assertEquals(Phase.Ended, rig.state.phase)
             val calls = rig.source.calls
-            assertEquals(1 + 1 + NowPlaying.GONE_RETRIES, calls)
+            assertEquals(1 + 1 + 2, calls)
             advanceTimeBy(5.minutes)
             assertEquals(calls, rig.source.calls)
         }
@@ -86,6 +87,7 @@ class NowPlayingOfflineTest {
     fun aStreamThatDropsAndComesBackKeepsPlaying() =
         runTest {
             val rig = playing()
+            rig.live = { Outcome.Success(true) }
             rig.source.next = { call ->
                 if (call ==
                     1
@@ -98,7 +100,7 @@ class NowPlayingOfflineTest {
 
             rig.engine.emit(EngineState.Failed(EngineError.Network))
             runCurrent()
-            advanceTimeBy(1.minutes)
+            advanceTimeBy(5.seconds)
             rig.engine.emit(EngineState.Playing)
             runCurrent()
 
@@ -128,6 +130,7 @@ class NowPlayingOfflineTest {
         runTest {
             // Played, dropped, and dropped again while reconnecting (before playing again): still the watched stream.
             val rig = playing()
+            rig.live = { call -> Outcome.Success(call < 2) }
             val gone = Outcome.Failure(LurkError.NotFound)
             rig.source.next = { call -> if (call == 1) Outcome.Success(FakePlaybackSource.grantFor(call)) else gone }
             rig.engine.emit(EngineState.Failed(EngineError.Network))
@@ -140,7 +143,7 @@ class NowPlayingOfflineTest {
             advanceTimeBy(5.minutes)
 
             assertEquals(Phase.Ended, rig.state.phase)
-            assertEquals(1 + 1 + 1 + NowPlaying.GONE_RETRIES, rig.source.calls)
+            assertEquals(1 + 1 + 1 + 2, rig.source.calls)
         }
 
     private fun TestScope.playing(): PlayerRig {

@@ -1,15 +1,16 @@
 package io.github.kemurixd.lurk.feature.player
 
+import co.touchlab.kermit.Logger
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.Outcome
+import io.github.kemurixd.lurk.core.common.getOrNull
 import io.github.kemurixd.lurk.core.common.isRetryable
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.storage.SettingsStore
 import io.github.kemurixd.lurk.playback.AdState
 import io.github.kemurixd.lurk.playback.CodecSupport
-import io.github.kemurixd.lurk.playback.LiveTuning
 import io.github.kemurixd.lurk.playback.LowLatencyPolicy
 import io.github.kemurixd.lurk.playback.PlaybackEvent
 import io.github.kemurixd.lurk.playback.PlaybackPrefs
@@ -20,6 +21,7 @@ import io.github.kemurixd.lurk.playback.QualityPreference
 import io.github.kemurixd.lurk.playback.QualitySelector
 import io.github.kemurixd.lurk.playback.ResolvedStream
 import io.github.kemurixd.lurk.playback.Variant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -53,10 +55,16 @@ import kotlin.time.TimeSource
  *   One for H.264, the last codec, ends in a retryable [Phase.Failed] marked `decoder`.
  * - A network failure shows [Phase.Reconnecting] and resolves the stream again once the network is back, or after a
  *   doubling back-off while online; a resolve that fails for a reason that can pass keeps it reconnecting. Playing
- *   again resets the back-off. A resolve the platform answers with no stream ends in [Phase.Offline] when the
- *   stream was just opened, and in [Phase.Ended] after a few more reconnects when it was being watched. Any other
- *   engine failure, and any other failed resolve, end in [Phase.Failed]. A failure or the end of the stream closes
- *   the session; [resync] or [reload] resolves again.
+ *   again resets the back-off.
+ * - A stream that should play and shows no picture is resolved again too: after [STUCK_FIRST], and then after waits
+ *   that double up to [STUCK_MAX] until there is one. While offline it waits for the network instead. The wait belongs
+ *   to one playback, and every way to resolve again closes that first, so two reloads never overlap.
+ * - The end of the stream, or a watched stream the platform has no playlist for, needs a no from [LiveCheck] before it
+ *   is [Phase.Ended]. Any other answer, or none, reconnects, at most [END_TRIES] times without a steady minute in
+ *   between, and then it is [Phase.Failed]. A stream that was never watched and has no playlist is [Phase.Offline].
+ * - Any other engine failure, and any other failed resolve, end in [Phase.Failed]. A failure or the end of the stream
+ *   closes the session; [resync] or [reload] resolves again.
+ * - A pause counts at once, whatever the stream is doing: every reload after it comes back paused.
  * - [stop] (also asked for by [PlayerEngine.stopRequests] and the sleep timer) closes the session, stops the engine
  *   and hides the player.
  *
@@ -71,6 +79,7 @@ class NowPlaying(
     private val settings: SettingsStore,
     private val network: NetworkStatus,
     private val proxy: ProxySettingsSource,
+    private val liveCheck: LiveCheck,
     codecs: CodecSupport,
     private val dispatchers: DispatcherProvider,
     private val timeSource: TimeSource.WithComparableMarks,
@@ -83,17 +92,25 @@ class NowPlaying(
     /** The engine's stats line, read-only. Host-free: no URL, host or header. Null while nothing plays. */
     val stats: StateFlow<PlaybackStats?> = engine.stats
 
+    private val distance = LiveDistance(engine) { mutableState.value.lowLatency }
+
+    /** Whether the picture is more than one segment behind the live target, so "Back to live" makes sense. */
+    val behindLive: StateFlow<Boolean> = distance.behind
+
     // Read and written on dispatchers.main only.
     private var codecs = codecs
     private var current: Playback? = null
     private var sleepJob: Job? = null
 
-    /** A reconnect waiting for the network or its back-off, and how many have run since playback last played. */
+    /** A reconnect waiting for the live check, the network or its back-off, and how many have run since it played. */
     private var retry: Job? = null
     private var retries = 0
 
-    /** Reconnects spent on a watched stream the platform says is gone; see [onResolveFailed]. */
-    private var goneRetries = 0
+    /** Reloads for want of a picture since the last one. */
+    private var stuckReloads = 0
+
+    /** Reconnects spent on a stream that seems over; see [askIfLive]. */
+    private var endTries = 0
 
     /** Runs the pending reconnect at once; null when none is pending. */
     private var retryNow: (() -> Unit)? = null
@@ -117,7 +134,7 @@ class NowPlaying(
     fun stop() = command { stopNow() }
 
     /** Resolves the current stream again, with a fresh session, keeping the viewer's choices. */
-    fun reload() = command { current?.let { start(it.stream, choicesOf(it)) } }
+    fun reload() = command { current?.let { start(it.stream, choicesOf(it), watched = it.watched) } }
 
     /**
      * Brings playback back to live after the player was away (Mini, PiP, background): after an end or a failure it
@@ -133,31 +150,38 @@ class NowPlaying(
         command {
             val playback = current ?: return@command
             when (mutableState.value.phase) {
-                Phase.Ended, is Phase.Failed -> {
-                    // A return to the app never starts audio by itself (the stream may have been playing when it
-                    // ended or failed); only the viewer's own tap, expanding the mini player, plays it again.
-                    start(playback.stream, play = play)
-                }
+                Phase.Ended, is Phase.Failed -> resyncOver(playback, play)
 
-                Phase.Offline -> {
-                    // The channel wasn't live: only the viewer's own tap (expanding the mini player) asks again.
-                    if (play) start(playback.stream)
-                }
+                // The channel wasn't live: only the viewer's own tap (expanding the mini player) asks again.
+                Phase.Offline -> if (play) start(playback.stream)
 
-                Phase.Reconnecting -> {
-                    if (retry != null && network.isOnline.value) retryNow?.invoke()
-                    if (live != null && isBehindLive(playback)) engine.seekToLive()
-                }
+                Phase.Paused -> resyncPaused(playback, play)
 
-                Phase.Paused -> {
-                    resyncPaused(playback, play)
-                }
-
-                else -> {
-                    if (isBehindLive(playback)) engine.seekToLive()
-                }
+                else -> resyncComing(playback, play)
             }
         }
+
+    /**
+     * A return to the app never starts audio by itself (the stream may have been playing when it ended or failed);
+     * only the viewer's own tap, expanding the mini player, plays it again.
+     */
+    private fun resyncOver(
+        playback: Playback,
+        play: Boolean,
+    ) {
+        // Once the service has said it is over, the next broadcast is a new one.
+        val watched = playback.watched && mutableState.value.phase != Phase.Ended
+        start(playback.stream, play = play, watched = watched)
+    }
+
+    private fun resyncComing(
+        playback: Playback,
+        play: Boolean,
+    ) {
+        if (play && !playback.play) startPlaying(playback)
+        if (live != null && distance.isBehind(playback)) engine.seekToLive()
+        if (network.isOnline.value) retryNow?.invoke()
+    }
 
     /** A paused stream's distance from live is unknown or grows by the second: seek unless it is known to be close. */
     private fun resyncPaused(
@@ -165,27 +189,46 @@ class NowPlaying(
         play: Boolean,
     ) {
         if (live == null) return
-        if (engine.stats.value?.latency == null || isBehindLive(playback)) engine.seekToLive()
-        if (play) {
-            playback.play = true
-            engine.play()
+        if (engine.stats.value?.latency == null || distance.isBehind(playback)) engine.seekToLive()
+        if (play) startPlaying(playback)
+    }
+
+    fun play() = command { coming?.let(::startPlaying) }
+
+    /** Also for whatever is still to come: a resolve in flight, a reconnect or a decoder fallback stays paused. */
+    fun pause() =
+        command {
+            val playback = coming ?: return@command
+            setPlay(playback, false)
+            stopWaiting(playback)
+            if (live == null) return@command
+            playback.enginePaused = engine.state.value == EngineState.Paused
+            engine.pause()
+        }
+
+    /** A playback without a session only takes note: it reads [Playback.play] when it starts. */
+    private fun startPlaying(playback: Playback) {
+        setPlay(playback, true)
+        if (live == null) return
+        engine.play()
+        when (val now = engine.state.value) {
+            // Still in its first prepare.
+            EngineState.Idle -> waitForPicture(playback)
+
+            // The state won't be reported again.
+            EngineState.Buffering -> onEngineState(playback, now)
+
+            else -> Unit
         }
     }
 
-    fun play() =
-        command {
-            val playback = live ?: return@command
-            playback.play = true
-            engine.play()
-        }
-
-    /** Also for a reconnect or a decoder fallback after it: the stream comes back paused. */
-    fun pause() =
-        command {
-            val playback = live ?: return@command
-            playback.play = false
-            engine.pause()
-        }
+    private fun setPlay(
+        playback: Playback,
+        play: Boolean,
+    ) {
+        playback.play = play
+        mutableState.update { it.copy(paused = !play) }
+    }
 
     /** Null is Auto. */
     fun selectVariant(v: Variant?) =
@@ -214,7 +257,7 @@ class NowPlaying(
         command {
             val playback = live ?: return@command
             mutableState.update { it.copy(lowLatency = on) }
-            applyTuning(playback)
+            distance.applyTuning(playback)
         }
 
     /** Stops playback [d] from now; null cancels the timer. */
@@ -236,6 +279,16 @@ class NowPlaying(
     /** The current playback while it has a session: resolved, and neither ended nor failed. */
     private val live: Playback? get() = current?.takeIf { it.resolved != null && !it.closed }
 
+    /** The current playback unless it is over: playing, or on its way. */
+    private val coming: Playback?
+        get() =
+            current?.takeIf {
+                when (mutableState.value.phase) {
+                    Phase.Ended, Phase.Offline, is Phase.Failed -> false
+                    else -> true
+                }
+            }
+
     /** Runs [block] on the main dispatcher, after every command issued before it. */
     private fun command(block: () -> Unit) {
         scope.launch(dispatchers.main) { block() }
@@ -243,7 +296,7 @@ class NowPlaying(
 
     /**
      * Resolves [stream] afresh. With [keep], the viewer's choices carry over instead of the settings' defaults. A
-     * [reconnecting] start keeps showing [Phase.Reconnecting] until the engine plays, and keeps the back-off count;
+     * [reconnecting] start keeps showing [Phase.Reconnecting] until the engine plays, and keeps the counts of tries;
      * [watched] carries over whether the stream had played before the reconnect.
      */
     private fun start(
@@ -257,8 +310,7 @@ class NowPlaying(
         retry = null
         retryNow = null
         if (!reconnecting) {
-            retries = 0
-            goneRetries = 0
+            forgetTries()
         }
         teardown()
         engine.stop()
@@ -273,20 +325,41 @@ class NowPlaying(
             it.copy(
                 stream = stream,
                 phase = if (reconnecting) Phase.Reconnecting else Phase.Resolving,
+                paused = !play,
                 adState = AdState.None,
                 proxyStatus = ProxyStatus.NotUsed,
                 variants = emptyList(),
                 variant = null,
             )
         }
-        playback.scope.launch { resolveAndPrepare(playback) }
+        playback.scope.launch { bringUp(playback) }
+    }
+
+    /** A bug below must not leave the player waiting for good. */
+    private suspend fun bringUp(playback: Playback) {
+        try {
+            resolveAndPrepare(playback)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            // Only the type: messages can carry addresses.
+            Logger.withTag("NowPlaying").w { "Opening a stream failed unexpectedly: ${e::class.simpleName}" }
+            if (!playback.closed) finish(playback, Phase.Failed(LurkError.Unexpected))
+        }
+    }
+
+    private fun forgetTries() {
+        retries = 0
+        stuckReloads = 0
+        endTries = 0
     }
 
     /**
      * While reconnecting, a resolve that can work later (offline, a timeout) keeps trying. A channel the platform has
-     * no stream for is [Phase.Offline] unless it was watched (played since it was opened, across reconnects): a
-     * watched stream that drops gets [GONE_RETRIES] more reconnects (an encoder drop looks the same for a while) and
-     * then [Phase.Ended]. Anything else fails.
+     * no stream for is [Phase.Offline] unless it was watched (played since it was opened, across reconnects): an
+     * encoder drop looks the same for a while, so the service is asked. Anything else fails.
      */
     private fun onResolveFailed(
         playback: Playback,
@@ -298,23 +371,48 @@ class NowPlaying(
                 reconnectLater(playback)
             }
 
-            playback.watched && gone && goneRetries < GONE_RETRIES -> {
-                goneRetries++
-                reconnectLater(playback)
-            }
-
             playback.watched && gone -> {
-                setPhase(Phase.Ended)
+                askIfLive(playback)
             }
 
             gone -> {
-                setPhase(Phase.Offline)
+                finish(playback, Phase.Offline)
             }
 
             else -> {
-                setPhase(Phase.Failed(error))
+                finish(playback, Phase.Failed(error))
             }
         }
+    }
+
+    /**
+     * Ends [playback], which seems over, and asks the service. Only a no is [Phase.Ended]; otherwise it reconnects
+     * while there are tries left.
+     */
+    private fun askIfLive(playback: Playback) {
+        finish(playback, Phase.Reconnecting)
+        retry?.cancel()
+        retryNow = null
+        retry =
+            scope.launch(dispatchers.main) {
+                val live =
+                    withTimeoutOrNull(LIVE_CHECK_LIMIT) { liveCheck.isLive(playback.stream.channel) }?.getOrNull()
+                retry = null
+                when {
+                    live == false -> {
+                        setPhase(Phase.Ended)
+                    }
+
+                    endTries < END_TRIES -> {
+                        endTries++
+                        reconnectLater(playback)
+                    }
+
+                    else -> {
+                        setPhase(Phase.Failed(LurkError.Unexpected))
+                    }
+                }
+            }
     }
 
     private suspend fun resolveAndPrepare(playback: Playback) {
@@ -324,8 +422,14 @@ class NowPlaying(
         playback.catchUpCap = s.catchUpCap.coerceIn(1f, LowLatencyPolicy.MAX_SPEED)
         val prefs = PlaybackPrefs(quality, s.lowLatency, proxy.settings().value, codecs)
         // The session runs under the playback's job, so cancelling the playback cancels the session's work too.
+        val outcome = resolver.resolve(playback.stream.channel, prefs, playback.scope)
+        // Not every wait below can be cancelled, and by now another stream may be playing.
+        if (playback.closed) {
+            outcome.getOrNull()?.session?.close()
+            return
+        }
         val resolved =
-            when (val outcome = resolver.resolve(playback.stream.channel, prefs, playback.scope)) {
+            when (outcome) {
                 is Outcome.Failure -> {
                     onResolveFailed(playback, outcome.error)
                     return
@@ -359,12 +463,25 @@ class NowPlaying(
             )
         }
         followSession(playback, session)
-        val tuning = tuningFor(playback, resolved)
+        val tuning = playback.tuningFor(resolved, mutableState.value.lowLatency)
         playback.applied = tuning
+        if (playback.play) waitForPicture(playback)
         playback.preparing.withLock {
-            engine.prepare(resolved, playback.startOptions(variant, audioOnly, speed, tuning, playback.play))
+            prepare(playback, resolved) { play -> playback.startOptions(variant, audioOnly, speed, tuning, play) }
         }
         followEngine(playback)
+    }
+
+    /** The viewer may pause or play while the engine still prepares, so it is told again once it has the stream. */
+    private suspend fun prepare(
+        playback: Playback,
+        resolved: ResolvedStream,
+        options: (play: Boolean) -> StartOptions,
+    ) {
+        val play = playback.play
+        engine.prepare(resolved, options(play))
+        if (playback.closed || playback.play == play) return
+        if (playback.play) engine.play() else engine.pause()
     }
 
     private fun followSession(
@@ -385,8 +502,7 @@ class NowPlaying(
         }
         playback.scope.launch {
             session.typicalSegment.collect {
-                playback.segment = it
-                applyTuning(playback)
+                distance.onSessionSegment(playback, it)
             }
         }
     }
@@ -394,13 +510,8 @@ class NowPlaying(
     /** Started after [PlayerEngine.prepare], so no state left from the previous stream is read. */
     private fun followEngine(playback: Playback) {
         playback.scope.launch { engine.state.collect { onEngineState(playback, it) } }
-        // Until this stream has played, the stats may still be the previous stream's: their segment isn't taken.
-        playback.scope.launch {
-            engine.stats.collect { stats ->
-                if (playback.hasPlayed) stats?.segment?.let { onEngineSegment(playback, it) }
-            }
-        }
-        playback.scope.launch { engine.stalls.collect { onStall(playback) } }
+        playback.scope.launch { engine.stats.collect { distance.onStats(playback) } }
+        playback.scope.launch { engine.stalls.collect { distance.onStall(playback) } }
         playback.scope.launch { engine.playhead.collect { playback.resolved?.session?.reportPlayhead(it) } }
     }
 
@@ -415,20 +526,16 @@ class NowPlaying(
         val resolved = playback.resolved?.copy(masterUrl = masterUrl) ?: return@withLock
         playback.resolved = resolved
         val s = mutableState.value
-        val tuning = playback.applied ?: tuningFor(playback, resolved)
+        val tuning = playback.applied ?: playback.tuningFor(resolved, mutableState.value.lowLatency)
         // A paused stream stays paused on the new route.
-        val play = playback.play && s.phase != Phase.Paused
-        engine.prepare(resolved, playback.startOptions(s.variant, s.audioOnly, s.speed, tuning, play))
+        prepare(playback, resolved) { play -> playback.startOptions(s.variant, s.audioOnly, s.speed, tuning, play) }
     }
 
     private fun onEngineState(
         playback: Playback,
         engineState: EngineState,
     ) {
-        if (engineState != EngineState.Buffering) {
-            playback.rebuffer?.cancel()
-            playback.rebuffer = null
-        }
+        if (engineState != EngineState.Buffering) stopWaiting(playback)
         when (engineState) {
             // Only seen before a prepare: nothing to show.
             EngineState.Idle -> {
@@ -437,30 +544,34 @@ class NowPlaying(
 
             EngineState.Buffering -> {
                 onBuffering(playback)
+                if (playback.play) waitForPicture(playback)
             }
 
             EngineState.Playing -> {
-                playback.hasPlayed = true
+                playback.onPicture()
                 playback.watched = true
                 playback.reconnecting = false
                 retries = 0
-                goneRetries = 0
+                stuckReloads = 0
+                // Started from the system's own controls. Without a pause before it, it may be an old report that
+                // crossed a pause on its way.
+                if (playback.enginePaused) setPlay(playback, true)
+                playback.enginePaused = false
                 setPhase(Phase.Playing)
-                engine.stats.value
-                    ?.segment
-                    ?.let { onEngineSegment(playback, it) }
+                distance.onStats(playback)
             }
 
             EngineState.Paused -> {
                 // Whoever paused (the viewer, unplugged headphones, a lost audio focus, a refused foreground start),
                 // the play intent ends here, so a later reconnect or fallback comes back paused. A transient focus
                 // loss keeps the engine playing and never gets here.
-                playback.play = false
+                playback.enginePaused = true
+                setPlay(playback, false)
                 setPhase(Phase.Paused)
             }
 
             EngineState.Ended -> {
-                finish(playback, Phase.Ended)
+                askIfLive(playback)
             }
 
             is EngineState.Failed -> {
@@ -500,6 +611,37 @@ class NowPlaying(
         }
     }
 
+    /**
+     * Resolves the stream again if no picture has come by then. A wait that is already running goes on, whatever the
+     * engine reports in between, and lasts until the network is there.
+     */
+    private fun waitForPicture(playback: Playback) {
+        if (playback.stuck?.isActive == true) return
+        val wait = minOf(STUCK_FIRST * (1 shl minOf(stuckReloads, STUCK_DOUBLINGS)), STUCK_MAX)
+        playback.stuck =
+            playback.scope.launch {
+                delay(wait)
+                if (!network.isOnline.value) {
+                    setPhase(Phase.Reconnecting)
+                    network.isOnline.first { it }
+                }
+                // A state that has not been collected yet decides for itself.
+                val now = engine.state.value
+                if (now == EngineState.Idle || now == EngineState.Buffering) {
+                    stuckReloads++
+                    startAgain(playback)
+                }
+            }
+    }
+
+    /** Ends the waits for a picture: there is one, or nobody wants one. */
+    private fun stopWaiting(playback: Playback) {
+        playback.rebuffer?.cancel()
+        playback.rebuffer = null
+        playback.stuck?.cancel()
+        playback.stuck = null
+    }
+
     private fun onFailure(
         playback: Playback,
         error: EngineError,
@@ -508,7 +650,7 @@ class NowPlaying(
         when {
             fallback != null -> {
                 codecs = fallback
-                start(playback.stream, choicesOf(playback), play = playback.play)
+                startAgain(playback, reconnecting = playback.reconnecting)
             }
 
             error == EngineError.Network -> {
@@ -530,64 +672,30 @@ class NowPlaying(
      * is back when it is offline, and otherwise after a back-off that doubles from [RETRY_FIRST] up to [RETRY_MAX].
      */
     private fun reconnectLater(playback: Playback) {
-        val choices = choicesOf(playback)
-        val play = playback.play
-        val watched = playback.watched
         finish(playback, Phase.Reconnecting)
         val wait = minOf(RETRY_FIRST * (1 shl minOf(retries, RETRY_DOUBLINGS)), RETRY_MAX)
         retries++
         retry?.cancel()
-        retryNow = { start(playback.stream, choices, reconnecting = true, play = play, watched = watched) }
+        retryNow = { startAgain(playback) }
         retry =
             scope.launch(dispatchers.main) {
                 if (network.isOnline.value) delay(wait) else network.isOnline.first { it }
                 retry = null
-                start(playback.stream, choices, reconnecting = true, play = play, watched = watched)
+                startAgain(playback)
             }
     }
 
-    private fun onStall(playback: Playback) {
-        playback.backoff.onStall()
-        applyTuning(playback)
-        playback.stepDown?.cancel()
-        playback.stepDown =
-            playback.scope.launch {
-                while (true) {
-                    val wait = playback.backoff.untilNextStep() ?: break
-                    delay(wait)
-                    applyTuning(playback)
-                }
-            }
-    }
-
-    /** Kick's segment length is only known to the engine: the session never reads its playlists. */
-    private fun onEngineSegment(
+    /** Resolves [playback]'s stream afresh with what the viewer has picked, paused if it is paused by now. */
+    private fun startAgain(
         playback: Playback,
-        segment: Duration,
-    ) {
-        if (playback.segment != null) return
-        playback.segment = segment
-        applyTuning(playback)
-    }
-
-    private fun applyTuning(playback: Playback) {
-        val resolved = playback.resolved ?: return
-        val tuning = tuningFor(playback, resolved)
-        if (tuning == playback.applied) return
-        val hadTarget = playback.applied?.targetOffset != null
-        playback.applied = tuning
-        engine.setLiveTuning(tuning)
-        // The first target arrives after playback started at the playlist's own offset, which can be far further
-        // back than catch-up at a few percent closes in minutes: jump there once instead.
-        if (!hadTarget && tuning.targetOffset != null && isBehindLive(playback)) engine.seekToLive()
-    }
-
-    private fun tuningFor(
-        playback: Playback,
-        resolved: ResolvedStream,
-    ): LiveTuning = playback.tuningFor(resolved, mutableState.value.lowLatency)
-
-    private fun isBehindLive(playback: Playback): Boolean = playback.isBehindLive(engine.stats.value?.latency)
+        reconnecting: Boolean = true,
+    ) = start(
+        playback.stream,
+        choicesOf(playback),
+        reconnecting = reconnecting,
+        play = playback.play,
+        watched = playback.watched,
+    )
 
     /**
      * What the viewer has picked for [playback]. Before it resolved, the state holds no choices of its own yet, so
@@ -614,8 +722,7 @@ class NowPlaying(
         retry?.cancel()
         retry = null
         retryNow = null
-        retries = 0
-        goneRetries = 0
+        forgetTries()
         teardown()
         engine.stop()
         sleepJob?.cancel()
@@ -631,16 +738,28 @@ class NowPlaying(
     private fun close(playback: Playback) {
         if (playback.closed) return
         playback.closed = true
+        if (playback.hasPlayedFor(STEADY)) endTries = 0
+        distance.reset()
         playback.job.cancel()
         playback.resolved?.session?.close()
     }
 
     internal companion object {
+        /** How many reconnects a stream that seems over gets while the service doesn't say so. */
+        const val END_TRIES = 3
+
         /**
-         * How many more reconnects a watched stream gets once the platform says it has no stream (an encoder drop
-         * looks like that for a while) before it ends.
+         * A stream that has played this long gets all its tries back. A glimpse is not enough: what is left of a
+         * stream that is over can play for a moment after every reconnect.
          */
-        const val GONE_RETRIES = 2
+        val STEADY = 60.seconds
+
+        /** A question that takes longer than this has no answer. */
+        val LIVE_CHECK_LIMIT = 10.seconds
+
+        val STUCK_FIRST = 10.seconds
+        val STUCK_MAX = 60.seconds
+        const val STUCK_DOUBLINGS = 3
 
         /** How long a rebuffer shows only the spinner before it says the stream was interrupted. */
         val REBUFFER_GRACE = 3.seconds

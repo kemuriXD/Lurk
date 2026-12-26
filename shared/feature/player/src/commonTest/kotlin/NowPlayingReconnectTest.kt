@@ -231,7 +231,7 @@ class NowPlayingReconnectTest {
             rig.engine.emit(EngineState.Failed(EngineError.Network))
             runCurrent()
 
-            rig.open(PlayerRig.OTHER)
+            rig.watch(PlayerRig.OTHER)
             advanceTimeBy(1.minutes)
 
             assertEquals(2, rig.source.calls)
@@ -254,6 +254,7 @@ class NowPlayingReconnectTest {
             runCurrent()
 
             assertEquals(3, rig.source.calls)
+            rig.emit(EngineState.Playing)
             advanceTimeBy(1.minutes)
             assertEquals(3, rig.source.calls)
         }

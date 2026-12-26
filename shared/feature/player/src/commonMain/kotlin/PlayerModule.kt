@@ -8,8 +8,8 @@ import org.koin.dsl.module
 import kotlin.time.TimeSource
 
 /**
- * Binds the one app-wide [NowPlaying] on the app scope (`named("appScope")`). The app binds [PlayerEngine] and the
- * device's `CodecSupport`; the core, storage and playback modules bind the rest.
+ * Binds the one app-wide [NowPlaying] on the app scope (`named("appScope")`). The app binds [PlayerEngine], the
+ * device's `CodecSupport` and `List<StreamingPlatform>`; the core, storage and playback modules bind the rest.
  */
 val playerModule: Module =
     module {
@@ -18,6 +18,7 @@ val playerModule: Module =
             val none = MutableStateFlow(ProxySettings())
             ProxySettingsSource { none }
         }
+        single<LiveCheck> { PlatformLiveCheck(get()) }
         single {
             NowPlaying(
                 resolver = get(),
@@ -25,6 +26,7 @@ val playerModule: Module =
                 settings = get(),
                 network = get(),
                 proxy = get(),
+                liveCheck = get(),
                 codecs = get(),
                 dispatchers = get(),
                 timeSource = TimeSource.Monotonic,
