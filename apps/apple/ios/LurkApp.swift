@@ -7,7 +7,13 @@ struct LurkApp: App {
 
     var body: some Scene {
         WindowGroup {
-            EmptyPage().lurkTheme()
+            #if DEBUG
+                if let run = WatchRun(core: core) { run } else { page }
+            #else
+                page
+            #endif
         }
     }
+
+    private var page: some View { EmptyPage().lurkTheme() }
 }
