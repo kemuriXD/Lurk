@@ -32,6 +32,7 @@ import io.github.kemurixd.lurk.feature.accounts.accountsModule
 import io.github.kemurixd.lurk.feature.browse.CategoriesViewModel
 import io.github.kemurixd.lurk.feature.browse.CategoryStreamsViewModel
 import io.github.kemurixd.lurk.feature.browse.RefreshStyle
+import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
 import io.github.kemurixd.lurk.feature.browse.browseModule
 import io.github.kemurixd.lurk.feature.channel.ChannelViewModel
@@ -235,6 +236,7 @@ class AppModulesTest {
         val app = platformGraph()
         app.modules(browseModule, refreshStyleModule, module { single { inMemorySettingsStore() } })
         app.koin.get<TopLiveViewModel>()
+        app.koin.get<SpotlightViewModel>()
         app.koin.get<CategoriesViewModel>()
     }
 
