@@ -50,6 +50,7 @@ sealed interface ProxyEndpoint {
     companion object {
         private const val SCHEME_SEPARATOR = "://"
         private const val MAX_PORT = 65535
+        private val IPV4 = Regex("[0-9]{1,3}(\\.[0-9]{1,3}){3}")
         private val SCHEME_NAME = Regex("[A-Za-z][A-Za-z0-9+.-]*")
 
         /** Parses one line of user input. An address without a scheme is an HTTP proxy. Never throws. */
@@ -105,12 +106,35 @@ sealed interface ProxyEndpoint {
             // Only a bracketed IPv6 address has colons. Anything else, such as host:port:user:password, would put
             // credentials in the label.
             val strayColon = !host.startsWith("[") && ':' in host
+            val badHost = host.isEmpty() || strayColon || host.any { it.isWhitespace() }
             return when {
-                host.isEmpty() || strayColon || host.any { it.isWhitespace() } -> invalid(ProxyParseError.BAD_HOST)
+                badHost || startsWithAddress(address, host) -> invalid(ProxyParseError.BAD_HOST)
                 port == null || port !in 1..MAX_PORT -> invalid(ProxyParseError.BAD_PORT)
                 else -> ProxyParseResult.Valid(Http(host, port, credentialsOf(userInfo)))
             }
         }
+
+        /**
+         * True for `host:port@user:password`, which would put the login in the label. [host] is what was read as the
+         * host. A dotted name in front can be a username too, so it only counts when [host] has no dot.
+         */
+        private fun startsWithAddress(
+            address: String,
+            host: String,
+        ): Boolean {
+            val first = address.substringBefore('@', "")
+            val name = first.substringBeforeLast(':', "")
+            val port = first.substringAfterLast(':')
+            val isPort = port.all { it in '0'..'9' } && port.toIntOrNull() in 1..MAX_PORT
+            return when {
+                !isPort || isSurelyHost(host) -> false
+                isSurelyHost(name) -> true
+                else -> '.' in name && ':' !in name && '.' !in host
+            }
+        }
+
+        private fun isSurelyHost(name: String) =
+            name.startsWith("[") || name.equals("localhost", ignoreCase = true) || IPV4.matches(name)
 
         private fun isAuthorityChar(c: Char) = c != '/' && c != '?' && c != '#'
 
