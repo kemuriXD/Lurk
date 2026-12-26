@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.platform.twitch.gql
 
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkError
+import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.config.EmoteConfig
 import io.github.kemurixd.lurk.core.config.KickConfig
@@ -23,6 +24,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,8 +40,10 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -47,13 +51,19 @@ import kotlin.test.assertTrue
 class GqlClientTest {
     private class FakeSecureStore : SecureStore {
         val values = mutableMapOf<String, String>()
+        var refuseGet: Exception? = null
+        var refusePut: Exception? = null
 
-        override suspend fun get(key: String): String? = values[key]
+        override suspend fun get(key: String): String? {
+            refuseGet?.let { throw it }
+            return values[key]
+        }
 
         override suspend fun put(
             key: String,
             value: String,
         ) {
+            refusePut?.let { throw it }
             values[key] = value
         }
 
@@ -278,6 +288,68 @@ class GqlClientTest {
             assertTrue(Regex("[0-9a-f]{32}").matches(first), first)
             assertEquals(first, second)
             assertEquals(first, store.values["twitch.deviceId"])
+        }
+
+    @Test
+    fun aDeviceIdThatCannotBeSavedLastsForThisRun() =
+        runTest {
+            for (refusal in listOf(LurkException(LurkError.Unexpected), IllegalStateException("refused"))) {
+                val store = FakeSecureStore().apply { refusePut = refusal }
+                val devices = mutableListOf<String?>()
+                val gql =
+                    client(store = store) {
+                        devices += it.headers["X-Device-Id"]
+                        reply(fixture("gql/user.json"))
+                    }
+
+                assertEquals(Outcome.Success("streamer1"), gql.login())
+                assertEquals(Outcome.Success("streamer1"), gql.login("tok"))
+                store.refusePut = null
+                assertEquals(Outcome.Success("streamer1"), gql.login())
+
+                assertEquals(1, devices.distinct().size)
+                assertTrue(Regex("[0-9a-f]{32}").matches(devices.first().orEmpty()))
+                // The next start saves the one it makes.
+                val next = DeviceId(store).get()
+                assertEquals(next, store.values["twitch.deviceId"])
+            }
+        }
+
+    @Test
+    fun unsavedDeviceIdsStayApart() =
+        runTest {
+            val store = FakeSecureStore().apply { refusePut = LurkException(LurkError.Unexpected) }
+
+            assertNotEquals(DeviceId(store).get(), DeviceId.forDiscovery(store).get())
+        }
+
+    @Test
+    fun aDeviceIdThatCannotBeReadIsNotReplaced() =
+        runTest {
+            val saved = "0123456789abcdef0123456789abcdef"
+            val store = FakeSecureStore().apply { values["twitch.deviceId"] = saved }
+            store.refuseGet = LurkException(LurkError.Unexpected)
+            val device = DeviceId(store)
+
+            val id = device.get()
+            store.refuseGet = null
+
+            assertTrue(Regex("[0-9a-f]{32}").matches(id), id)
+            assertEquals(id, device.get())
+            assertEquals(saved, store.values["twitch.deviceId"])
+            assertEquals(saved, DeviceId(store).get())
+        }
+
+    @Test
+    fun aCancelledDeviceIdIsNotKept() =
+        runTest {
+            val store = FakeSecureStore().apply { refusePut = CancellationException("cancelled") }
+            val device = DeviceId(store)
+
+            assertFailsWith<CancellationException> { device.get() }
+            store.refusePut = null
+
+            assertEquals(device.get(), store.values["twitch.deviceId"])
         }
 
     @Test
