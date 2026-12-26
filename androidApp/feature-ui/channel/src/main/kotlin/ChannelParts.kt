@@ -48,11 +48,11 @@ import io.github.kemurixd.lurk.designsystem.component.LurkAvatar
 import io.github.kemurixd.lurk.designsystem.component.PlatformBadge
 import io.github.kemurixd.lurk.designsystem.component.StreamThumbnail
 import io.github.kemurixd.lurk.designsystem.component.cornerInset
-import io.github.kemurixd.lurk.designsystem.component.formatViewers
 import io.github.kemurixd.lurk.designsystem.theme.LurkRadius
 import io.github.kemurixd.lurk.designsystem.theme.PlayerColors
 import io.github.kemurixd.lurk.designsystem.time.offlineStatus
 import io.github.kemurixd.lurk.feature.channel.FollowState
+import io.github.kemurixd.lurk.feature.common.formatViewers
 import kotlin.time.Instant
 import io.github.kemurixd.lurk.designsystem.R as DesignR
 

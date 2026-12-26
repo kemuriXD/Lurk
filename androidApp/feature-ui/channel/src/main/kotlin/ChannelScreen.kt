@@ -33,7 +33,6 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.designsystem.action
 import io.github.kemurixd.lurk.designsystem.component.ErrorState
-import io.github.kemurixd.lurk.designsystem.component.formatViewers
 import io.github.kemurixd.lurk.designsystem.component.rememberErrorSnackbar
 import io.github.kemurixd.lurk.designsystem.time.rememberNow
 import io.github.kemurixd.lurk.feature.channel.ChannelEffect
@@ -41,6 +40,7 @@ import io.github.kemurixd.lurk.feature.channel.ChannelIntent
 import io.github.kemurixd.lurk.feature.channel.ChannelUiState
 import io.github.kemurixd.lurk.feature.channel.ChannelViewModel
 import io.github.kemurixd.lurk.feature.common.PlatformSlice
+import io.github.kemurixd.lurk.feature.common.formatViewers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
