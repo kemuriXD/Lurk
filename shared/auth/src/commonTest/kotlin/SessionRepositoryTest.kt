@@ -1,6 +1,7 @@
 package io.github.kemurixd.lurk.auth
 
 import io.github.kemurixd.lurk.core.common.LurkError
+import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Account
 import io.github.kemurixd.lurk.core.model.Platform
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -28,13 +30,14 @@ import kotlin.test.assertTrue
 class SessionRepositoryTest {
     /**
      * [putDelayMs] and [removeDelayMs] stand in for a slow disk: each change lands at once, then the call takes that
-     * long to return.
+     * long to return. [refuseRemoval] is the key that can't be removed, as when the Keychain says no.
      */
     private class FakeSecureStore(
         private val putDelayMs: Long = 0,
         private val removeDelayMs: Long = 0,
     ) : SecureStore {
         val values = mutableMapOf<String, String>()
+        var refuseRemoval: String? = null
 
         override suspend fun get(key: String): String? = values[key]
 
@@ -47,6 +50,7 @@ class SessionRepositoryTest {
         }
 
         override suspend fun remove(key: String) {
+            if (key == refuseRemoval) throw LurkException(LurkError.Unexpected)
             values.remove(key)
             if (removeDelayMs > 0) delay(removeDelayMs)
         }
@@ -394,6 +398,33 @@ class SessionRepositoryTest {
 
             assertTrue(store.values.isEmpty(), "stored: ${store.values.keys}")
             assertEquals(AccountState.SignedOut, repo.state(Platform.TWITCH).value)
+        }
+
+    @Test
+    fun aRefusedSignOutKeepsTheWholeSession() =
+        runTest {
+            val store = FakeSecureStore()
+            val repo = signedIn(store, FakeFetcher(Platform.TWITCH, Outcome.Success(account)))
+            store.refuseRemoval = "twitch.token"
+
+            assertFailsWith<LurkException> { repo.signOut(Platform.TWITCH) }
+
+            assertEquals(setOf("twitch.token", "twitch.account"), store.values.keys)
+            assertEquals(AccountState.SignedIn(account), repo.state(Platform.TWITCH).value)
+            assertEquals(token, repo.token(Platform.TWITCH))
+        }
+
+    @Test
+    fun signOutIsDoneOnceTheTokenIsGone() =
+        runTest {
+            val store = FakeSecureStore()
+            val repo = signedIn(store, FakeFetcher(Platform.TWITCH, Outcome.Success(account)))
+            store.refuseRemoval = "twitch.account"
+
+            repo.signOut(Platform.TWITCH)
+
+            assertEquals(AccountState.SignedOut, repo.state(Platform.TWITCH).value)
+            assertFalse("twitch.token" in store.values)
         }
 
     @Test

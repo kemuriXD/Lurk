@@ -32,10 +32,9 @@ internal class SessionVault(
         account: Account,
     ) = secure.put(accountKey(platform), json.encodeToString(account))
 
-    suspend fun remove(platform: Platform) {
-        secure.remove(tokenKey(platform))
-        secure.remove(accountKey(platform))
-    }
+    suspend fun removeToken(platform: Platform) = secure.remove(tokenKey(platform))
+
+    suspend fun removeAccount(platform: Platform) = secure.remove(accountKey(platform))
 
     private companion object {
         val json = Json { ignoreUnknownKeys = true }
