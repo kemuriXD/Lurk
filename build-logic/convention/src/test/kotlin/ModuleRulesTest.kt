@@ -97,4 +97,51 @@ class ModuleRulesTest {
         assertNotNull(ModuleRules.violations(":shared:feature:browse", ":shared:apple"))
         assertNull(ModuleRules.violations(":shared:apple", ":shared:feature:browse"))
     }
+
+    @Test
+    fun theCommonUiMayUseOnlyFeaturesAndItself() {
+        val ui = ":apps:android:common:ui"
+        assertNull(ModuleRules.violations(ui, ":shared:feature:common"))
+        assertNull(ModuleRules.violations(ui, ui))
+        listOf(
+            ":shared:playback",
+            ":shared:core:model",
+            ":apps:android:common:app",
+            ":apps:android:phone",
+            ":androidApp:designsystem",
+        ).forEach { assertNotNull(ModuleRules.violations(ui, it), it) }
+    }
+
+    @Test
+    fun thePhoneAndTvAppsMayNotUseEachOther() {
+        assertNotNull(ModuleRules.violations(":apps:android:phone", ":apps:android:tv"))
+        assertNotNull(ModuleRules.violations(":apps:android:tv", ":apps:android:phone"))
+        listOf(":apps:android:phone", ":apps:android:tv").forEach { app ->
+            assertNull(ModuleRules.violations(app, ":apps:android:common:ui"))
+            assertNull(ModuleRules.violations(app, ":apps:android:common:app"))
+            assertNotNull(ModuleRules.violations(":apps:android:common:app", app))
+        }
+    }
+
+    @Test
+    fun nothingNewUsesTheOldApp() {
+        listOf(":apps:android:phone", ":apps:android:common:app", ":shared:feature:browse").forEach { module ->
+            assertNotNull(ModuleRules.violations(module, ":androidApp:designsystem"), module)
+            assertNotNull(ModuleRules.violations(module, ":androidApp:app"), module)
+        }
+        assertNull(ModuleRules.violations(":androidApp:app", ":androidApp:designsystem"))
+    }
+
+    @Test
+    fun nothingInSharedUsesAnApp() {
+        listOf(":shared:feature:player", ":shared:core:network", ":shared:apple").forEach { module ->
+            assertNotNull(ModuleRules.violations(module, ":apps:android:common:app"), module)
+        }
+    }
+
+    @Test
+    fun theCommonAppModuleBindsConcretePlatforms() {
+        assertNull(ModuleRules.violations(":apps:android:common:app", ":shared:platform:twitch"))
+        assertNull(ModuleRules.violations(":apps:android:common:app", ":shared:platform:kick"))
+    }
 }

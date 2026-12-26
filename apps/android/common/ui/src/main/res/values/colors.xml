@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tokens.dark.background, for the window before the first frame is drawn. A test compares the two. -->
+    <color name="window_background">#0E0F11</color>
+    <color name="ic_launcher_background">#9DEFFE</color>
+    <color name="ic_launcher_face">#126874</color>
+    <color name="ic_launcher_wall">#171D1E</color>
+    <color name="ic_launcher_pupil">#011F24</color>
+    <color name="ic_launcher_mono">#171D1E</color>
+</resources>
