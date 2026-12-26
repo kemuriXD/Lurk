@@ -49,10 +49,15 @@ kotlin {
 }
 
 // Without this, every Kotlin object that Swift is given stays in memory.
-tasks.named { it.endsWith("GenerateSPMPackage") }.configureEach {
+tasks.named(KotlinBaseHeader::isWrittenBy).configureEach {
     doLast {
         outputs.files.files
             .filter { it.isDirectory }
             .forEach(KotlinBaseHeader::correctIn)
     }
+}
+
+// If Kotlin renames that task, the correction above matches nothing. Only a Swift export needs it.
+gradle.taskGraph.whenReady {
+    KotlinBaseHeader.requireWriter(allTasks.filter { it.project == project }.map { it.name })
 }

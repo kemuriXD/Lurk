@@ -9,8 +9,19 @@ import java.io.File
  */
 object KotlinBaseHeader {
     const val NAME = "KotlinBase.h"
+    private const val EXPORT_TASK = "embedSwiftExportForXcode"
     private const val RETAINED = "NS_RETURNS_RETAINED"
     private val swiftNames = listOf("__createClassWrapper(", "__createProtocolWrapper(").map { "NS_SWIFT_NAME($it" }
+
+    /** Whether the task called [taskName] writes the header. */
+    fun isWrittenBy(taskName: String): Boolean = taskName.endsWith("GenerateSPMPackage")
+
+    /** Fails when [taskNames], the tasks about to run, export to Swift without one that writes the header. */
+    fun requireWriter(taskNames: Collection<String>) =
+        check(EXPORT_TASK !in taskNames || taskNames.any(::isWrittenBy)) {
+            "$EXPORT_TASK runs without a GenerateSPMPackage task, so nothing would correct $NAME. " +
+                "Was the task renamed, or are the variables that Xcode sets missing?"
+        }
 
     fun withOwnership(header: String): String =
         swiftNames.fold(header) { text, name ->

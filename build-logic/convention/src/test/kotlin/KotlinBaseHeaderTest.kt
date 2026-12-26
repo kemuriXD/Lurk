@@ -37,6 +37,19 @@ class KotlinBaseHeaderTest {
     }
 
     @Test
+    fun `fails when a Swift export has no task that writes the header`() {
+        val renamed = listOf("iosSimulatorArm64DebugWriteSPMPackage", "embedSwiftExportForXcode")
+
+        assertFailsWith<IllegalStateException> { KotlinBaseHeader.requireWriter(renamed) }
+    }
+
+    @Test
+    fun `accepts a Swift export that writes the header and builds without one`() {
+        KotlinBaseHeader.requireWriter(listOf("iosSimulatorArm64DebugGenerateSPMPackage", "embedSwiftExportForXcode"))
+        KotlinBaseHeader.requireWriter(listOf("compileKotlinIosSimulatorArm64", "jvmTest"))
+    }
+
+    @Test
     fun `fails when a wrapper is missing`() {
         assertFailsWith<IllegalStateException> { KotlinBaseHeader.withOwnership(header.replace(classWrapper, "")) }
     }
