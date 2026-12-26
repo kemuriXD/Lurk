@@ -10,6 +10,7 @@ import io.github.kemurixd.lurk.feature.testing.FakeStreamingPlatform
 import io.github.kemurixd.lurk.feature.testing.TestDispatchers
 import io.github.kemurixd.lurk.feature.testing.inMemorySettingsStore
 import io.github.kemurixd.lurk.feature.testing.testStream
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -167,6 +168,28 @@ class TopLiveRefreshTest {
             wait(60)
 
             assertEquals(listOf("t1", "k1"), vm.logins())
+        }
+
+    @Test
+    fun aRefreshLeavesARetryToFinish() =
+        runTest {
+            kick.topLive = { Outcome.Failure(LurkError.Timeout) }
+            val vm = viewModel()
+            look(vm)
+            val answer = CompletableDeferred<Unit>()
+            kick.topLive = {
+                answer.await()
+                pageOf(s("k1", 500, Platform.KICK))
+            }
+            vm.onIntent(TopLiveIntent.Retry(Platform.KICK))
+            runCurrent()
+
+            wait(60)
+            assertEquals(2, kick.topLiveCalls)
+
+            answer.complete(Unit)
+            runCurrent()
+            assertEquals(listOf("k1"), vm.logins())
         }
 
     @Test

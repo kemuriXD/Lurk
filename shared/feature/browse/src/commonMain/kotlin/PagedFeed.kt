@@ -96,10 +96,13 @@ internal class PagedFeed<T>(
         batch: Int,
         keepPlaces: Boolean,
     ) {
-        if (mutableState.value.slice == PlatformSlice.Loading) {
+        val current = mutableState.value
+        if (current.slice == PlatformSlice.Loading) {
             start(batch)
             return
         }
+        // What the viewer asked for is on its way and will answer the same question.
+        if (current.retrying || current.refreshing) return
         revalidating?.cancel()
         revalidating =
             scope.launch {
