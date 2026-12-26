@@ -26,6 +26,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -34,6 +35,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.dsl.module
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -42,6 +45,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 private const val BLOCK_PAGE =
     """<!DOCTYPE html><html><head><title>Just a moment...</title></head>""" +
@@ -60,6 +64,9 @@ private const val PLAYBACK_TOKEN =
 private const val TWITCH_MASTER_PATH = "/api/channel/hls/somechannel.m3u8"
 
 private const val ONE_SECOND_MS = 1_000L
+
+/** A limit on real time, far above what ending a job takes. */
+private val REAL_WAIT = 10.seconds
 
 private typealias Reply = suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData
 
@@ -133,10 +140,12 @@ class LurkCoreTest {
             assertTrue(requests > 0, "the first pages should be loading")
 
             core.close()
+            // The saved settings are read on a real thread, so a job caught at that may take a moment to end.
+            withContext(Dispatchers.Default) { withTimeoutOrNull(REAL_WAIT) { core.jobs.joinAll() } }
             runCurrent()
 
+            assertTrue(core.jobs.all { it.isCompleted }, "still running: ${core.jobs.filterNot { it.isCompleted }}")
             assertTrue(collector.isCompleted, "the collector should have ended")
-            assertTrue(core.jobs.all { it.isCompleted }, "still active: ${core.jobs.filter { it.isActive }}")
         }
 
     @Test
