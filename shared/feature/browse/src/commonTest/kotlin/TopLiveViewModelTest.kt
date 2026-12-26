@@ -8,10 +8,13 @@ import io.github.kemurixd.lurk.feature.common.PlatformFilter
 import io.github.kemurixd.lurk.feature.common.PlatformSlice
 import io.github.kemurixd.lurk.feature.testing.FakeStreamingPlatform
 import io.github.kemurixd.lurk.feature.testing.TestDispatchers
+import io.github.kemurixd.lurk.feature.testing.inMemorySettingsStore
 import io.github.kemurixd.lurk.feature.testing.testStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -22,6 +25,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TopLiveViewModelTest {
@@ -42,7 +47,14 @@ class TopLiveViewModelTest {
 
     private fun viewModel(): TopLiveViewModel =
         harness.create(TopLiveViewModel::class) {
-            TopLiveViewModel(listOf(twitch, kick), TestDispatchers(harness.dispatcher))
+            TopLiveViewModel(
+                listOf(twitch, kick),
+                TestDispatchers(harness.dispatcher),
+                FakeNetwork(),
+                inMemorySettingsStore(),
+                RefreshStyle.NEW_ORDER,
+                harness.dispatcher.scheduler.timeSource,
+            )
         }
 
     private fun s(
@@ -63,6 +75,68 @@ class TopLiveViewModelTest {
             }
         }
     }
+
+    @Test
+    fun comingBackToAListLoadedMinutesAgoReloadsItQuietly() =
+        runTest {
+            var viewers = 900L
+            twitch.topLive = { pageOf(s(Platform.TWITCH, "t1", viewers)) }
+            val vm = viewModel()
+            val visit = backgroundScope.launch { vm.state.collect {} }
+            runCurrent()
+            visit.cancel()
+
+            // Away from Browse (the player, another tab, the background) longer than the list stays fresh.
+            advanceTimeBy(6.minutes)
+            viewers = 901L
+            val state = watch(vm.state)
+
+            assertEquals(2, twitch.topLiveCalls)
+            assertEquals(listOf(901L), state.value.streams.viewers())
+            assertFalse(state.value.refreshing)
+        }
+
+    @Test
+    fun aStaleReloadKeepsTheLaterPagesSoTheListKeepsItsPlace() =
+        runTest {
+            var first = listOf(s(Platform.TWITCH, "t1", 900))
+            twitch.topLive = { cursor ->
+                if (cursor == null) {
+                    pageOf(*first.toTypedArray(), next = "p2")
+                } else {
+                    pageOf(s(Platform.TWITCH, "t3", 800), s(Platform.TWITCH, "t5", 700))
+                }
+            }
+            val vm = viewModel()
+            val visit = backgroundScope.launch { vm.state.collect {} }
+            runCurrent()
+            vm.onIntent(TopLiveIntent.LoadMore)
+            runCurrent()
+            visit.cancel()
+
+            advanceTimeBy(6.minutes)
+            // t3 moved up to the first page; it shows once, at its new place.
+            first = listOf(s(Platform.TWITCH, "t1", 905), s(Platform.TWITCH, "t3", 801))
+            val state = watch(vm.state)
+
+            assertEquals(3, twitch.topLiveCalls)
+            assertEquals(listOf(905L, 801L, 700L), state.value.streams.viewers())
+        }
+
+    @Test
+    fun comingBackToARecentListKeepsIt() =
+        runTest {
+            twitch.topLive = { pageOf(s(Platform.TWITCH, "t1", 900)) }
+            val vm = viewModel()
+            val visit = backgroundScope.launch { vm.state.collect {} }
+            runCurrent()
+            visit.cancel()
+
+            advanceTimeBy(30.seconds)
+            watch(vm.state)
+
+            assertEquals(1, twitch.topLiveCalls)
+        }
 
     @Test
     fun topLiveMergedByViewers() =

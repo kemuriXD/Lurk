@@ -13,6 +13,7 @@ import io.github.kemurixd.lurk.core.storage.SecureStore
 import io.github.kemurixd.lurk.core.storage.UserDefaultsInstallMarker
 import io.github.kemurixd.lurk.core.storage.createAppleDataStore
 import io.github.kemurixd.lurk.core.storage.createAppleDriver
+import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
 import kotlinx.coroutines.CoroutineScope
 import org.koin.core.module.Module
@@ -35,6 +36,7 @@ internal fun appleModule(
         single<DataStore<Preferences>> { createAppleDataStore(scope) }
         single<NetworkStatus> { AlwaysOnline }
         single<ChallengeSolver> { NoWebView }
+        single { RefreshStyle.NEW_ORDER }
         single<List<StreamingPlatform>> { getAll() }
     }
 

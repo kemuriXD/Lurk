@@ -90,11 +90,21 @@ class AppSettingsTest {
             val settings = SettingsStore(dataStore).settings.first()
 
             assertEquals(QualitySetting.AUTO, settings.qualityWifi)
-            assertEquals(QualitySetting.AUTO, settings.qualityMobile)
+            assertEquals(QualitySetting.P720, settings.qualityMobile)
             assertEquals(true, settings.lowLatency)
             assertEquals(1.05f, settings.catchUpCap)
             assertEquals(1f, settings.defaultSpeed)
             assertEquals(BufferProfileSetting.BALANCED, settings.bufferProfile)
+        }
+
+    @Test
+    fun automaticQualityOnMobileDataIsKeptWhenChosen() =
+        runBlocking {
+            val store = SettingsStore(dataStore)
+
+            store.update { it.copy(qualityMobile = QualitySetting.AUTO) }
+
+            assertEquals(QualitySetting.AUTO, store.settings.first().qualityMobile)
         }
 
     @Test

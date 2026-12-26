@@ -12,8 +12,9 @@ import io.github.kemurixd.lurk.feature.common.PlatformSlice
  * [streams] hold the pages in the order they arrived, each page sorted by viewers. [slices] describe each shown
  * platform's first page; a failed later page leaves its slice loaded and appears in [loadMoreErrors]. A platform in
  * [retrying] is being asked again after a failure: its failure stays in [slices] or [loadMoreErrors] until the
- * answer lands. [canLoadMore] is true while some shown platform can fetch its next page now: one whose next page
- * failed waits for its Retry or has reached its end, and doesn't hold the others back.
+ * answer lands. [page] says what the page as a whole shows. [canLoadMore] is true while some shown platform can
+ * fetch its next page now: one whose next page failed waits for its Retry or has reached its end, and doesn't hold
+ * the others back.
  *
  * The slices carry no value of their own. Their type is open because Swift export drops type arguments, and the code it
  * generates to build this state only compiles when any slice is accepted.
@@ -27,6 +28,7 @@ data class TopLiveUiState(
     val loadMoreErrors: Map<Platform, LurkError> = emptyMap(),
     val retrying: Set<Platform> = emptySet(),
     val refreshing: Boolean = false,
+    val page: LivePage,
 ) {
     /**
      * The same as [slices], [loadMoreErrors] and [retrying], as one entry for each shown platform. Swift has to use
