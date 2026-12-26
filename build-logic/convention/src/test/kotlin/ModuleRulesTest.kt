@@ -31,6 +31,16 @@ class ModuleRulesTest {
     }
 
     @Test
+    fun featurePlayerMayUsePlayback() {
+        assertNull(ModuleRules.violations(":shared:feature:player", ":shared:playback"))
+    }
+
+    @Test
+    fun playerUiMayNotUsePlayback() {
+        assertNotNull(ModuleRules.violations(":androidApp:feature-ui:player", ":shared:playback"))
+    }
+
+    @Test
     fun androidUiMayNotReachIntoSharedNonFeature() {
         assertNotNull(ModuleRules.violations(":androidApp:feature-ui:player", ":shared:chat"))
     }
