@@ -657,6 +657,23 @@ class NowPlayingTest {
             assertEquals(RollType.MIDROLL, ad.roll)
         }
 
+    @Test
+    fun startedCountsFromTheFirstPictureOfEachLoad() =
+        runTest {
+            val rig = PlayerRig(this)
+            rig.open()
+            assertEquals(Phase.Buffering, rig.state.phase)
+            assertFalse(rig.state.started, "the first load has no picture yet")
+
+            rig.emit(EngineState.Playing)
+            rig.emit(EngineState.Buffering)
+            assertEquals(Phase.Buffering, rig.state.phase)
+            assertTrue(rig.state.started, "a later wait")
+
+            rig.run { reload() }
+            assertFalse(rig.state.started, "a reload starts over")
+        }
+
     private fun kickRig(test: TestScope): PlayerRig {
         val kick = FakePlaybackSource(Platform.KICK)
         kick.next = { Outcome.Success(PlaybackGrant(FakePlaybackSource.MASTER, lowLatencyCapable = true)) }

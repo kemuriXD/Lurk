@@ -19,6 +19,8 @@ data class NowPlayingState(
      * say Resolving, Buffering or Reconnecting: such a stream comes back paused.
      */
     val paused: Boolean = false,
+    /** It has shown a picture since it was last resolved. Until then [Phase.Buffering] is its first load. */
+    val started: Boolean = false,
     val adState: AdState = AdState.None,
     val proxyStatus: ProxyStatus = ProxyStatus.NotUsed,
     val variants: List<Variant> = emptyList(),
