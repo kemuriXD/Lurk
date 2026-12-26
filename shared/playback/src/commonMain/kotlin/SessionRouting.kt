@@ -80,6 +80,7 @@ internal class SessionRouting(
     private val router: StreamRouter,
     private val scope: CoroutineScope,
     initial: Opening,
+    private val codecs: CodecSupport,
     private val onRouteReload: (generation: Int) -> Unit = {},
 ) {
     private val transitions = Mutex()
@@ -246,7 +247,7 @@ internal class SessionRouting(
             }
 
             else -> {
-                val grant = source.grant(channel).getOrNull() ?: return null
+                val grant = source.grant(channel, codecs).getOrNull() ?: return null
                 (router.proxiedMaster(channel, grant, settings.endpoints) as? ChainResult.Success)?.value
             }
         }
@@ -308,7 +309,7 @@ internal class SessionRouting(
     private suspend fun renew() {
         if (closed || !reResolves.tryTake()) return
         val opening =
-            source.grant(channel).getOrNull()?.let { grant ->
+            source.grant(channel, codecs).getOrNull()?.let { grant ->
                 router.open(channel, grant, source.adPolicy, settings, forceProxy = adSwitchClaimed.load()).getOrNull()
             }
         if (opening != null) commit(opening.after(current), reload = true)

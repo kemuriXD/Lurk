@@ -90,7 +90,18 @@ class FakePlaybackSource(
         Outcome.Success(PlaybackGrant(masterUrl = if (call == 0) MASTER else MASTER_2, headers = HEADERS))
     }
 
-    override suspend fun grant(channel: ChannelRef): Outcome<PlaybackGrant> {
+    /** The codecs each grant was asked for, in order. */
+    private val seenCodecs = AtomicReference(emptyList<CodecSupport>())
+    val codecsSeen: List<CodecSupport> get() = seenCodecs.load()
+
+    override suspend fun grant(
+        channel: ChannelRef,
+        codecs: CodecSupport,
+    ): Outcome<PlaybackGrant> {
+        while (true) {
+            val before = seenCodecs.load()
+            if (seenCodecs.compareAndSet(before, before + codecs)) break
+        }
         onGrant()
         return next(count.fetchAndIncrement())
     }

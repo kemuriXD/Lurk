@@ -46,7 +46,7 @@ class PlaylistResolver internal constructor(
     ): Outcome<ResolvedStream> {
         val source =
             sources.firstOrNull { it.platform == channel.platform } ?: return Outcome.Failure(LurkError.NotFound)
-        return when (val grant = source.grant(channel)) {
+        return when (val grant = source.grant(channel, prefs.codecs)) {
             is Outcome.Failure -> {
                 grant
             }
@@ -54,7 +54,7 @@ class PlaylistResolver internal constructor(
             is Outcome.Success -> {
                 when (val opening = router.open(channel, grant.value, source.adPolicy, prefs.proxy)) {
                     is Outcome.Failure -> opening
-                    is Outcome.Success -> Outcome.Success(streamOf(channel, source, prefs.proxy, opening.value, scope))
+                    is Outcome.Success -> Outcome.Success(streamOf(channel, source, prefs, opening.value, scope))
                 }
             }
         }
@@ -63,7 +63,7 @@ class PlaylistResolver internal constructor(
     private suspend fun streamOf(
         channel: ChannelRef,
         source: PlaybackSource,
-        settings: ProxySettings,
+        prefs: PlaybackPrefs,
         opening: Opening,
         scope: CoroutineScope,
     ): ResolvedStream {
@@ -75,7 +75,7 @@ class PlaylistResolver internal constructor(
             variants = variants,
             headers = opening.grant.headers,
             lowLatencyCapable = opening.grant.lowLatencyCapable,
-            session = PlaybackSession(channel, source, settings, router, scope, opening),
+            session = PlaybackSession(channel, source, prefs.proxy, router, scope, opening, prefs.codecs),
         )
     }
 }

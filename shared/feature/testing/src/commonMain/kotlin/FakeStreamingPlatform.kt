@@ -18,6 +18,7 @@ import io.github.kemurixd.lurk.platform.api.ChatEndpoints
 import io.github.kemurixd.lurk.platform.api.CheermoteSource
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
 import io.github.kemurixd.lurk.playback.AdPolicy
+import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackGrant
 import io.github.kemurixd.lurk.playback.PlaybackSource
 import kotlin.time.Instant
@@ -122,7 +123,10 @@ class FakeStreamingPlatform(
     ) : PlaybackSource {
         override val adPolicy: AdPolicy = AdPolicy.UNTOUCHED
 
-        override suspend fun grant(channel: ChannelRef): Outcome<PlaybackGrant> = Outcome.Failure(LurkError.Unsupported)
+        override suspend fun grant(
+            channel: ChannelRef,
+            codecs: CodecSupport,
+        ): Outcome<PlaybackGrant> = Outcome.Failure(LurkError.Unsupported)
     }
 
     companion object {

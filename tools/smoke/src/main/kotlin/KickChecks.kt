@@ -9,6 +9,7 @@ import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.core.model.Followed
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
+import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackSource
 import kotlinx.coroutines.CancellationException
 import kotlin.time.Duration.Companion.seconds
@@ -78,7 +79,7 @@ internal class KickChecks(
 
     /** Prints the grant check and returns whether the channel is live. */
     private suspend fun grant(ref: ChannelRef): Boolean =
-        when (val result = source.grant(ref)) {
+        when (val result = source.grant(ref, CodecSupport.H264_ONLY)) {
             is Outcome.Success -> {
                 report.pass("kick.grant", "live")
                 true

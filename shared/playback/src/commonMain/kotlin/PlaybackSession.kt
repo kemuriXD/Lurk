@@ -69,6 +69,7 @@ class PlaybackSession internal constructor(
     private val router: StreamRouter,
     parent: CoroutineScope,
     initial: Opening,
+    codecs: CodecSupport,
 ) : PlaylistFetcher,
     AutoCloseable {
     /** The session's own child of the caller's scope. A supervisor, so a failing tracker task stays in here. */
@@ -76,7 +77,16 @@ class PlaybackSession internal constructor(
     private val scope =
         CoroutineScope(parent.coroutineContext + job + router.dispatchers.default + backstop)
     private val routing =
-        SessionRouting(channel, source, settings, router, scope, initial, onRouteReload = { tracker?.onReload(it) })
+        SessionRouting(
+            channel,
+            source,
+            settings,
+            router,
+            scope,
+            initial,
+            codecs,
+            onRouteReload = { tracker?.onReload(it) },
+        )
     private val mutableTypical = MutableStateFlow<Duration?>(null)
 
     private val tracker: AdTracker? =

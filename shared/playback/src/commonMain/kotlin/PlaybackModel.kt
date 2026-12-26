@@ -68,4 +68,5 @@ data class PlaybackPrefs(
     val quality: QualityPreference = QualityPreference.Auto,
     val lowLatency: Boolean = true,
     val proxy: ProxySettings = ProxySettings(),
+    val codecs: CodecSupport = CodecSupport.H264_ONLY,
 )
