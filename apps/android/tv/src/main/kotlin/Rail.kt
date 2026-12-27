@@ -46,6 +46,9 @@ import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val OPEN_MILLIS = 200
 private val SIDE = 44.dp
+
+/** The icons stand 11 further in than their boxes, 40 from the edge: some TVs cut off what is closer. */
+private val START = 29.dp
 private val OPEN_WIDTH = 170.dp
 private val CORNER = 14.dp
 
@@ -60,7 +63,7 @@ internal fun Rail(
     val open = remember { { shown } }
     Box(modifier.fillMaxSize()) {
         Shade(open)
-        Column(Modifier.fillMaxHeight().padding(start = 40.dp, top = 30.dp, bottom = 30.dp).selectableGroup()) {
+        Column(Modifier.fillMaxHeight().padding(start = START, top = 30.dp, bottom = 30.dp).selectableGroup()) {
             Account(open)
             Spacer(Modifier.weight(1f))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

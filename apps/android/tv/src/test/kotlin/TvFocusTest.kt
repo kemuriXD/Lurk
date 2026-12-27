@@ -122,6 +122,27 @@ class TvFocusTest {
         compose.onNodeWithTag(browse.tag).assertWidthIsEqualTo(170.dp)
     }
 
+    /** The bare icons are 22 wide in a box of 44, so they stand 40 from the edge, which every TV shows. */
+    @Test
+    fun theMenuStandsCloseToTheEdgeAndThePageBesideIt() {
+        fun assertPlaces() {
+            TvPlace.entries.forEach { assertEquals(it.name, 29f, tv.left(TvSpot.Menu(it)), 0.5f) }
+        }
+        tv.open()
+        assertPlaces()
+        assertEquals(112f, tv.left(card(0)), 0.5f)
+        tv.press(Key.DirectionLeft)
+        assertPlaces()
+        assertEquals(112f, tv.left(card(0)), 0.5f)
+
+        tv.press(Key.DirectionUp, times = 2)
+        tv.press(Key.DirectionCenter)
+        tv.showSpotlight(spotlight())
+        assertPlaces()
+        assertEquals(112f, tv.left(TvSpot.Watch), 0.5f)
+        assertEquals(112f, tv.left(inRow(0, 0)), 0.5f)
+    }
+
     @Test
     fun followingLeadsToTheLiveChannels() {
         tv.open()
