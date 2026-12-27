@@ -119,12 +119,14 @@ jobs:
       matrix:
         include:
           - scheme: Lurk
-            device: platform=iOS Simulator,name=iPhone 17
+            device: platform=iOS Simulator,name=iPhone 17,OS=27.2
           - scheme: LurkTV
             device: platform=tvOS Simulator,name=Apple TV 4K (4th generation)
     env:
       # The one the apps are developed with. Another one formats and draws a little differently.
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # The pictures of the pages are compared on one system. A run that would skip them fails.
+      TEST_RUNNER_LURK_PICTURES: required
     steps:
       - uses: actions/checkout@v4
       # The same two JDKs as above
