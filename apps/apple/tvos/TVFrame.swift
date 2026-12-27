@@ -44,11 +44,12 @@ struct TVFrame: View {
             case .following: TVFollowing(focus: focus)
             default: TVBrowse(focus: focus)
             }
-            RailShade().opacity(model.isMenuOpen ? 1 : 0)
+            RailShade()
+                .opacity(model.isMenuOpen ? 1 : 0)
+                .animation(reduceMotion ? nil : Rail.fade, value: model.isMenuOpen)
             Rail(focus: focus)
         }
         .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.isMenuOpen)
         .onExitCommand(perform: model.back)
         .onChange(of: focused) { _, spot in moved(to: spot) }
         .onChange(of: model.wish, initial: true) { _, wish in follow(wish) }
