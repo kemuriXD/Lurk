@@ -47,7 +47,12 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     private var system: SystemEvents?
     private var doubt: Task<Void, Never>?
 
-    /// How long AVPlayer may act against the last order before that counts.
+    /// A play came after a pause, and it hasn't been seen playing since. AVPlayer may report that pause once more, with
+    /// its rate and its reason like a new one, and as late as the machine is busy.
+    private var pauseMayEcho = false
+
+    /// How long AVPlayer may act against the last order before something is done about it. An echo is mostly over in a
+    /// few dozen milliseconds, and a notice that says why the system paused has come by then.
     private let patience: Duration
     nonisolated static let usualPatience = Duration.milliseconds(250)
 
@@ -76,6 +81,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         log("load \(id)")
         keepPicture()
         shouldPlay = play
+        pauseMayEcho = false
         wasPausedBySystem = false
         endDoubt()
         guard let url = URL(string: address) else {
@@ -101,6 +107,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     func play() {
         guard let current, !current.isOver else { return }
+        if !shouldPlay { pauseMayEcho = true }
         shouldPlay = true
         wasPausedBySystem = false
         endDoubt()
@@ -207,6 +214,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
             giveItAMoment(stream)
             return
         }
+        if doubt == nil, stream.player.timeControlStatus == .playing { pauseMayEcho = false }
         guard let state = state(of: stream), state != stream.reported else { return }
         stream.reported = state
         // Each value handed over stays in memory for good (KT-92451), so only changes are.
@@ -214,19 +222,24 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     }
 
     private func contradictsOrder(_ stream: LoadedStream) -> Bool {
-        stream.isStarted && shouldPlay == stream.isHalted
+        stream.isStarted && shouldPlay == (stream.player.timeControlStatus == .paused)
     }
 
-    /// When AVPlayer is set against the last order and stays so, that is the system's doing and counts like an order. A
-    /// notice that says why can come a little after it.
+    /// What AVPlayer does against the last order is the echo of the one before it, or the system's doing. An echo of a
+    /// pause comes once, so giving the play once more ends it. What is there after that counts like an order.
     private func giveItAMoment(_ stream: LoadedStream) {
         guard doubt == nil else { return }
         doubt = Task { [patience, weak self, weak stream] in
             try? await Task.sleep(for: patience)
             guard !Task.isCancelled, let self else { return }
             self.doubt = nil
+            let mayBeEcho = self.pauseMayEcho
+            self.pauseMayEcho = false
             guard let stream, stream === self.current, !stream.isOver, self.contradictsOrder(stream) else { return }
-            if self.shouldPlay {
+            if self.shouldPlay, mayBeEcho {
+                self.previous?.play()
+                stream.play()
+            } else if self.shouldPlay {
                 self.pausedBySystem()
             } else {
                 self.shouldPlay = true
@@ -241,11 +254,9 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         doubt = nil
     }
 
-    /// nil before the first order, because AVPlayer's own pause until then isn't one, and while AVPlayer still reports
-    /// the order before the last.
+    /// nil before the first order: AVPlayer's own pause until then isn't one.
     private func state(of stream: LoadedStream) -> apple.ApplePlayerState? {
-        guard stream.isHalted == (stream.player.timeControlStatus == .paused) else { return nil }
-        return switch stream.player.timeControlStatus {
+        switch stream.player.timeControlStatus {
         case .paused: stream.isStarted ? .PAUSED : nil
         case .playing: previous == nil ? .PLAYING : .BUFFERING
         default: .BUFFERING

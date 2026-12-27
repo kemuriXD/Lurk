@@ -68,18 +68,19 @@ extension LurkPlayerTests {
             player.unload()
         }
 
-        /// Such a report must not hide a pause that the system makes at that moment.
-        @Test func aPauseByTheSystemRightAfterAPlayCounts() async throws {
+        /// Even before AVPlayer has carried out a quick play, a pause that stays is one by the system.
+        @Test func aPlayThatTheSystemRefusesEndsPaused() async throws {
             try await loadAndPlay(1)
-            for wait in stride(from: 0, to: 40, by: 2) {
-                player.pause()
-                player.play()
-                try await Task.sleep(for: .milliseconds(wait))
-                player.current?.player.pause()
-                try await until("paused after \(wait) ms") { self.engine.states(of: 1).last == .PAUSED }
-                player.play()
-                try await until("plays again") { self.engine.states(of: 1).last == .PLAYING }
+            let stream = try #require(player.current)
+            let refusal = stream.player.observe(\.timeControlStatus) { player, _ in
+                if player.timeControlStatus != .paused { DispatchQueue.main.async { player.pause() } }
             }
+            player.pause()
+            player.play()
+            try await aMoment()
+            #expect(engine.states(of: 1).last == .PAUSED)
+            #expect(stream.player.rate == 0)
+            refusal.invalidate()
             player.unload()
         }
 
