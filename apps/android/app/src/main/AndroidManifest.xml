@@ -17,8 +17,10 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Lurk"
         android:theme="@style/Theme.Lurk">
+        <!-- A turned phone or a resized window keeps its activity, so that the picture of a stream stays up. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Lurk.Starting">
