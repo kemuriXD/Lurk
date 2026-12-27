@@ -51,6 +51,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.hypot
 import androidx.core.splashscreen.R as SplashR
 import io.github.kemurixd.lurk.android.common.ui.R as UiR
 
@@ -153,12 +154,16 @@ class AppStartTest {
                 (0 until SYSTEM_PICTURE).filter { y -> picture.getPixel(x, y) ushr 24 > 127 }.map { y -> x to y }
             }
 
-        // The opening draws the letter from 51 left to 51 right of the middle, and from 95 above it to 24 below.
+        // The system cuts off whatever lies outside a circle two thirds as wide as its picture.
+        val farthest = drawn.maxOf { (x, y) -> hypot(x + 0.5f - SYSTEM_PICTURE / 2, y + 0.5f - SYSTEM_PICTURE / 2) }
+        assertTrue("reaches $farthest from the middle", farthest <= SYSTEM_PICTURE / 3f)
+
+        // The opening draws the letter from 51 left to 51 right of the middle, and from 88 above it to 31 below.
         val middle = SYSTEM_PICTURE / 2
         assertEquals(-51f, drawn.minOf { it.first } - middle + 0f, 1.5f)
         assertEquals(51f, drawn.maxOf { it.first } + 1 - middle + 0f, 1.5f)
-        assertEquals(-95f, drawn.minOf { it.second } - middle + 0f, 1.5f)
-        assertEquals(24f, drawn.maxOf { it.second } + 1 - middle + 0f, 1.5f)
+        assertEquals(-88f, drawn.minOf { it.second } - middle + 0f, 1.5f)
+        assertEquals(31f, drawn.maxOf { it.second } + 1 - middle + 0f, 1.5f)
     }
 
     @Test

@@ -70,9 +70,10 @@ class OpeningTest {
 
         val logo = compose.onNodeWithTag(OpeningTags.LOGO, useUnmergedTree = true).getBoundsInRoot()
         val screen = compose.onRoot().getBoundsInRoot()
-        // The drawings put the middle of the logo's square 35.5 above the middle of the screen.
+        // The drawings put the logo's square 35.5 above the middle of the screen. It is 7 lower here, because the
+        // system's picture would cut off the letter's corner any higher.
         assertEquals((screen.right / 2).value, ((logo.left + logo.right) / 2).value, 1f)
-        assertEquals((screen.bottom / 2 - 35.5.dp).value, ((logo.top + logo.bottom) / 2).value, 1f)
+        assertEquals((screen.bottom / 2 - 28.5.dp).value, ((logo.top + logo.bottom) / 2).value, 1f)
     }
 
     @Test

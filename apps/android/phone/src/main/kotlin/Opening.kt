@@ -33,8 +33,11 @@ import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 /** The side of the square the logo is drawn in. */
 private const val LOGO_SIZE = 120
 
-/** How far above the middle of the screen that square sits, the same as in the system's opening picture. */
-private const val LOGO_RAISE = 35.5f
+/**
+ * How far above the middle of the screen that square sits, the same as in the system's opening picture. Any higher and
+ * the circle the system cuts its picture to would take the letter's corner off.
+ */
+private const val LOGO_RAISE = 28.5f
 
 // Together well under a second.
 private const val BEFORE_FACE_MILLIS = 100L
