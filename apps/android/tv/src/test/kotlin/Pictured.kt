@@ -1,0 +1,57 @@
+package io.github.kemurixd.lurk.android.tv
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalInspectionMode
+import coil3.ColorImage
+import coil3.annotation.ExperimentalCoilApi
+import coil3.compose.AsyncImagePreviewHandler
+import coil3.compose.LocalAsyncImagePreviewHandler
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.ThresholdValidator
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
+
+/** Stand-ins for previews, so that the pictures show no one. */
+private val Pictures =
+    listOf(0xFF2E4A62, 0xFF5B3A5E, 0xFF35584A, 0xFF6B4A34, 0xFF3F4270, 0xFF5E3440)
+
+private val options =
+    RoborazziOptions(
+        compareOptions =
+            RoborazziOptions.CompareOptions(
+                imageComparator = SimpleImageComparator(maxDistance = 0.01f),
+                resultValidator = ThresholdValidator(0.001f),
+            ),
+    )
+
+/** Compares the screen with its committed picture. A pixel may be off by a hair, and one in a thousand may differ. */
+@OptIn(ExperimentalRoborazziApi::class)
+internal fun capturePicture(name: String) =
+    captureScreenRoboImage("src/test/snapshots/$name.png", roborazziOptions = options)
+
+/** The app's look with plain colours in place of every picture from a service. */
+@OptIn(ExperimentalCoilApi::class)
+@Composable
+internal fun Pictured(content: @Composable () -> Unit) {
+    val previews =
+        AsyncImagePreviewHandler { request ->
+            val index =
+                request.data
+                    .toString()
+                    .substringAfterLast('/')
+                    .substringBefore('.')
+                    .toInt()
+            ColorImage(Color(Pictures[index % Pictures.size]).toArgb(), width = 320, height = 180)
+        }
+    CompositionLocalProvider(
+        LocalInspectionMode provides true,
+        LocalAsyncImagePreviewHandler provides previews,
+    ) {
+        LurkTheme(content = content)
+    }
+}

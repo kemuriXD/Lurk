@@ -1,4 +1,4 @@
-package io.github.kemurixd.lurk.android.phone
+package io.github.kemurixd.lurk.android.common.ui
 
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
@@ -25,19 +25,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import kotlinx.coroutines.delay
-import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 /** The side of the square the logo is drawn in. */
 private const val LOGO_SIZE = 120
-
-/**
- * How far above the middle of the screen that square sits, the same as in the system's opening picture. Any higher and
- * the circle the system cuts its picture to would take the letter's corner off.
- */
-private const val LOGO_RAISE = 28.5f
 
 // Together well under a second.
 private const val BEFORE_FACE_MILLIS = 100L
@@ -52,27 +46,36 @@ private const val FACE_HIDDEN = 32f
 /**
  * The opening: the logo of the system's opening picture, then its face looks out, and it fades into [content].
  * [content] is there from the first frame, so it loads meanwhile. The opening plays once, not again after a rotation.
+ * The logo sits [raise] above the middle of the screen. [onEnd] is called once the content can be seen, also when the
+ * opening has played before.
  */
 @Composable
 fun WithOpening(
     modifier: Modifier = Modifier,
+    raise: Dp = 0.dp,
+    onEnd: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    val end by rememberUpdatedState(onEnd)
     var seen by rememberSaveable { mutableStateOf(false) }
     var playing by remember { mutableStateOf(!seen) }
     Box(modifier.fillMaxSize()) {
         content()
         if (playing) {
-            Opening {
+            Opening(raise) {
                 playing = false
             }
             LaunchedEffect(Unit) { seen = true }
         }
+        LaunchedEffect(playing) { if (!playing) end() }
     }
 }
 
 @Composable
-private fun Opening(onEnd: () -> Unit) {
+private fun Opening(
+    raise: Dp,
+    onEnd: () -> Unit,
+) {
     val end by rememberUpdatedState(onEnd)
     val context = LocalContext.current
     val still =
@@ -104,9 +107,9 @@ private fun Opening(onEnd: () -> Unit) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.offset(y = (-LOGO_RAISE).dp).size(LOGO_SIZE.dp).testTag(OpeningTags.LOGO)) {
+        Box(Modifier.offset(y = -raise).size(LOGO_SIZE.dp).testTag(OpeningTags.LOGO)) {
             Image(
-                painterResource(CommonR.drawable.opening_face),
+                painterResource(R.drawable.opening_face),
                 contentDescription = null,
                 modifier =
                     Modifier.fillMaxSize().graphicsLayer {
@@ -115,7 +118,7 @@ private fun Opening(onEnd: () -> Unit) {
                     },
             )
             Image(
-                painterResource(CommonR.drawable.opening_letter),
+                painterResource(R.drawable.opening_letter),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
             )

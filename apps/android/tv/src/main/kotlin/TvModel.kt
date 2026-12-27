@@ -1,0 +1,227 @@
+package io.github.kemurixd.lurk.android.tv
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.model.Stream
+import io.github.kemurixd.lurk.feature.browse.LivePage
+import io.github.kemurixd.lurk.feature.browse.TopLiveIntent
+import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
+import io.github.kemurixd.lurk.feature.common.PlatformFilter
+import io.github.kemurixd.lurk.feature.common.TvBackStep
+import io.github.kemurixd.lurk.feature.common.key
+import io.github.kemurixd.lurk.feature.common.startsFresh
+import io.github.kemurixd.lurk.feature.common.tvBack
+
+/**
+ * Where the viewer is in the TV app: the place in the menu, what has the focus, and what a press of Back does.
+ *
+ * What has the focus is decided here and not by the system, which gives it up when the thing that has it is no longer
+ * drawn. So there is always something focused, also far down a list whose rows come and go, and a refresh that
+ * arrives in the middle of a held key takes nothing away.
+ *
+ * It outlives the screen, so a change of the TV's picture mode leaves everything where it was. [now] is a clock that
+ * counts while the device sleeps. It has one function for each thing the viewer or the system can do, hence the
+ * suppression.
+ */
+@Suppress("TooManyFunctions")
+internal class TvModel(
+    live: TopLiveUiState,
+    private val onIntent: (TopLiveIntent) -> Unit,
+    private val now: () -> Long,
+) : ViewModel() {
+    /** What Browse shows. */
+    var live by mutableStateOf(live)
+        private set
+    var place by mutableStateOf(TvPlace.BROWSE)
+        private set
+    var isOpening by mutableStateOf(true)
+        private set
+
+    /** A stream is on screen instead of the lists. It has the focus then. */
+    var isWatching by mutableStateOf(false)
+        private set
+    var focused by mutableStateOf<TvSpot>(TvSpot.Loading)
+        private set
+    var grid by mutableStateOf(RowScroll())
+        private set
+    private var leftAt by mutableStateOf<Long?>(null)
+
+    /** The control of Browse's header that had the focus last on that page, or null when it was in the page itself. */
+    private var inHeader by mutableStateOf<TvSpot?>(null)
+
+    /** Opens a stream; the lists stay as they are until [streamClosed]. While null a press on a card does nothing. */
+    var onWatch: ((Stream) -> Unit)? = null
+
+    /** Closes the open stream because the viewer has been away for long. It is followed by [streamClosed]. */
+    var onLeaveStream: () -> Unit = {}
+
+    /** Whether a stream plays or is on its way. */
+    var isPlaying: () -> Boolean = { false }
+
+    /** The list is loaded and refreshed only while it can be seen. */
+    val followsList: Boolean get() = place == TvPlace.BROWSE && leftAt == null && !isWatching
+
+    val isMenuOpen: Boolean get() = focused is TvSpot.Menu
+
+    /** The service whose part of the list is missing, or whose next page is. */
+    val notResponding: Platform?
+        get() = (live.page as? LivePage.Channels)?.let { it.notResponding ?: live.loadMoreErrors.keys.firstOrNull() }
+
+    /** Where the focus goes on Browse below the header. */
+    val home: TvSpot
+        get() =
+            when (live.page) {
+                LivePage.Loading -> TvSpot.Loading
+                is LivePage.Channels -> grid.focusedId?.let(TvSpot::Card) ?: TvSpot.Loading
+                else -> TvSpot.Answer
+            }
+
+    /** Where the focus stands on the page, or comes back to. */
+    val onPage: TvSpot get() = if (place == TvPlace.BROWSE) inHeader ?: home else TvSpot.BrowseLive
+
+    /** What a press of Back does now. Leaving a stream and what lies over it is up to them. */
+    val back: TvBackStep
+        get() =
+            tvBack(
+                layerOpen = false,
+                watching = isWatching,
+                onFirstRow = place != TvPlace.BROWSE || grid.isAtFirstRow || onPage !is TvSpot.Card,
+                onRail = isMenuOpen,
+            )
+
+    /** Takes in what the list has become. The focus stays with the page it is on. */
+    fun show(state: TopLiveUiState) {
+        live = state
+        grid = grid.update(state.streams.map { it.key })
+        if (!isMenuOpen) focused = onPage
+    }
+
+    /** Gives the focus to [spot] if it is there to have it. */
+    fun focus(spot: TvSpot) {
+        if (isWatching || !stands(spot)) return
+        focused = spot
+        if (spot is TvSpot.Menu || place != TvPlace.BROWSE) return
+        inHeader = spot.takeIf { it == TvSpot.LiveChannels || it is TvSpot.Filter }
+        if (spot is TvSpot.Card) {
+            grid = grid.focus(spot.id)
+            loadAhead()
+        }
+    }
+
+    fun move(way: TvMove) {
+        next(way)?.let(::focus)
+    }
+
+    fun press(spot: TvSpot = focused) {
+        if (isWatching || !stands(spot)) return
+        // A screen reader can press what doesn't have the focus.
+        if (spot != focused) focus(spot)
+        when (spot) {
+            is TvSpot.Menu -> open(spot.place)
+            is TvSpot.Filter -> choose(spot)
+            is TvSpot.Card -> watch(spot)
+            TvSpot.Answer -> answer()
+            TvSpot.BrowseLive -> open(TvPlace.BROWSE)
+            TvSpot.LiveChannels, TvSpot.Loading -> Unit
+        }
+    }
+
+    fun goBack() {
+        when (back) {
+            TvBackStep.FIRST_ROW -> {
+                grid = grid.toFirstRow()
+                focus(home)
+            }
+
+            TvBackStep.TO_RAIL -> {
+                focus(TvSpot.Menu(place))
+            }
+
+            TvBackStep.CLOSE_LAYER, TvBackStep.LEAVE_STREAM, TvBackStep.EXIT -> {
+                Unit
+            }
+        }
+    }
+
+    fun openingEnded() {
+        isOpening = false
+    }
+
+    /** The stream is off the screen. The focus goes back to its card, or to the one in its place. */
+    fun streamClosed() {
+        isWatching = false
+        focused = onPage
+    }
+
+    fun wentAway() {
+        leftAt = now()
+    }
+
+    /** After a long time away with nothing playing everything starts afresh. */
+    fun cameBack() {
+        val left = leftAt ?: return
+        leftAt = null
+        if (!startsFresh(now() - left, isPlaying())) return
+        if (isWatching) {
+            onLeaveStream()
+            isWatching = false
+        }
+        grid = grid.startOver()
+        inHeader = null
+        open(TvPlace.BROWSE)
+    }
+
+    private fun open(place: TvPlace) {
+        this.place = place
+        focused = onPage
+    }
+
+    private fun choose(spot: TvSpot.Filter) {
+        if (spot.filter != live.filter) grid = grid.startOver()
+        onIntent(TopLiveIntent.SelectFilter(spot.filter))
+    }
+
+    private fun answer() {
+        grid = grid.startOver()
+        val other = (live.page as? LivePage.Quiet)?.instead
+        onIntent(if (other == null) TopLiveIntent.Refresh else TopLiveIntent.SelectFilter(other.filter))
+    }
+
+    private fun watch(card: TvSpot.Card) {
+        val stream = live.streams.firstOrNull { it.key == card.id }
+        val open = onWatch
+        if (isOpening || stream == null || open == null) return
+        isWatching = true
+        open(stream)
+    }
+
+    /** Asks for the next page in good time. One that failed is asked for again with the next press. */
+    private fun loadAhead() {
+        if (!grid.isNearEnd) return
+        val failed = live.loadMoreErrors.keys
+        when {
+            failed.isNotEmpty() -> (failed - live.retrying).forEach { onIntent(TopLiveIntent.Retry(it)) }
+            live.canLoadMore && !live.loadingMore -> onIntent(TopLiveIntent.LoadMore)
+        }
+    }
+
+    /** Whether this is there to be focused now. */
+    private fun stands(spot: TvSpot): Boolean =
+        when (spot) {
+            is TvSpot.Menu -> spot.place.isReady
+            TvSpot.BrowseLive -> place == TvPlace.FOLLOWING
+            TvSpot.LiveChannels, is TvSpot.Filter -> place == TvPlace.BROWSE
+            is TvSpot.Card -> place == TvPlace.BROWSE && home is TvSpot.Card && spot.id in grid.ids
+            TvSpot.Loading, TvSpot.Answer -> place == TvPlace.BROWSE && home == spot
+        }
+}
+
+private val Platform.filter: PlatformFilter
+    get() =
+        when (this) {
+            Platform.TWITCH -> PlatformFilter.TWITCH
+            Platform.KICK -> PlatformFilter.KICK
+        }

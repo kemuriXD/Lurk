@@ -50,8 +50,8 @@ internal fun PageTabs(modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().background(Tokens.color.background).padding(start = 20.dp, end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        PageTab(stringResource(R.string.page_categories), selected = false, Modifier.later(Feature.CATEGORIES))
-        PageTab(stringResource(R.string.page_live), selected = true)
+        PageTab(stringResource(CommonR.string.page_categories), selected = false, Modifier.later(Feature.CATEGORIES))
+        PageTab(stringResource(CommonR.string.page_live), selected = true)
     }
 }
 
@@ -129,7 +129,7 @@ internal fun Notice(
             tint = Tokens.color.textQuiet,
         )
         Text(
-            stringResource(R.string.not_responding, platform.label),
+            stringResource(CommonR.string.not_responding, platform.label),
             Modifier.weight(1f),
             color = Tokens.color.text,
             style = TextTokens.Phone.number,
@@ -151,7 +151,7 @@ internal fun WatchInstead(
     onSelectFilter: (PlatformFilter) -> Unit,
 ) {
     PageButton(
-        stringResource(R.string.watch_instead, platform.label),
+        stringResource(CommonR.string.watch_instead, platform.label),
         onClick = {
             onSelectFilter(platform.filter)
         },

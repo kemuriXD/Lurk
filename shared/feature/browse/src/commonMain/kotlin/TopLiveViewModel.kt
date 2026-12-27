@@ -37,9 +37,10 @@ enum class RefreshStyle {
  *
  * The first page of each platform loads when [state] first has a collector. [TopLiveIntent.LoadMore] fetches the next
  * page of every shown platform that still has a cursor, sorts that batch and appends it below what is already there,
- * so nothing on screen moves. The platform filter only hides rows; it never reloads, and it is remembered. [state]
- * follows what is loaded whether or not anyone collects it, so a screen that comes back shows it at once. Collecting
- * it ends when the view model is cleared.
+ * so nothing on screen moves. A platform that answers first waits a moment for the others, and a slow one lands below.
+ * The platform filter only hides rows; it never reloads, and it is remembered. [state] follows what is loaded whether
+ * or not anyone collects it, so a screen that comes back shows it at once. Collecting it ends when the view model is
+ * cleared.
  *
  * While [state] is collected, every platform's first page is asked for again each minute, and as soon as a lost network
  * returns. [style] decides whether that may move channels. A page opened again, or a changed filter, always shows the
@@ -66,8 +67,10 @@ class TopLiveViewModel(
                 ) { source, cursor -> source.topLive(cursor) }
         }
 
-    /** The next batch number. Every load that starts gets a new one, so its rows land below all earlier batches. */
+    /** The next batch number. A new one puts its rows below all earlier batches. */
     private var nextBatch = 0
+
+    private val held = HeldBatch(viewModelScope) { nextBatch++ }
 
     /** Null until the remembered filter has been read, so that no list is shown under the wrong one. */
     private val filter = MutableStateFlow<PlatformFilter?>(null)
@@ -80,13 +83,14 @@ class TopLiveViewModel(
             filter.filterNotNull(),
             network.isOnline,
             combine(feeds.values.map { it.state }) { it.toList() },
-        ) { selected, online, states ->
-            uiState(selected, online, feeds.keys.zip(states).toMap())
+            held.id,
+        ) { selected, online, states, heldBack ->
+            uiState(selected, online, feeds.keys.zip(states).toMap(), heldBack)
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
             initialValue =
-                uiState(PlatformFilter.ALL, network.isOnline.value, feeds.mapValues { it.value.state.value }),
+                uiState(PlatformFilter.ALL, network.isOnline.value, feeds.mapValues { it.value.state.value }, null),
         )
 
     val state: StateFlow<TopLiveUiState> = autoRefresh.counting(content).endingWith(viewModelScope)
@@ -124,13 +128,16 @@ class TopLiveViewModel(
             }
 
             is TopLiveIntent.Retry -> {
-                feeds[intent.platform]?.retry(nextBatch++)
+                feeds[intent.platform]?.retry { nextBatch++ }
             }
         }
     }
 
     private fun select(selected: PlatformFilter) {
-        if (selected != filter.value) feeds.values.forEach { it.retake() }
+        if (selected != filter.value) {
+            held.release()
+            feeds.values.forEach { it.retake() }
+        }
         filter.value = selected
         viewModelScope.launch { settings.update { it.copy(browseFilter = selected.toSetting()) } }
     }
@@ -173,9 +180,8 @@ class TopLiveViewModel(
     private fun loadMore() {
         val selected = filter.value ?: PlatformFilter.ALL
         val shown = feeds.filterKeys(selected::includes).values
-        if (shown.none { it.busy }) {
-            val batch = nextBatch++
-            shown.filter { it.state.value.canPageOn }.forEach { it.loadMore(batch) }
+        if (held.id.value == null && shown.none { it.busy }) {
+            held.loadMore(shown.filter { it.state.value.canPageOn })
         }
     }
 
@@ -183,12 +189,14 @@ class TopLiveViewModel(
         selected: PlatformFilter,
         online: Boolean,
         states: Map<Platform, PagedState<Stream>>,
+        heldBack: Int?,
     ): TopLiveUiState {
         val shown = states.filterKeys(selected::includes)
         val placedAs = shown.values.fold(emptyMap<String, Stream>()) { all, s -> all + s.placedAs }
         val streams =
             shown.values
                 .flatMap { it.pages }
+                .filter { it.id != heldBack }
                 .groupBy { it.id }
                 .entries
                 .sortedBy { it.key }
@@ -205,7 +213,7 @@ class TopLiveViewModel(
             streams = streams,
             slices = shown.mapValues { it.value.slice },
             canLoadMore = shown.values.any { it.canPageOn },
-            loadingMore = shown.values.any { it.loadingMore },
+            loadingMore = heldBack != null || shown.values.any { it.loadingMore },
             loadMoreErrors = moreErrors,
             retrying = shown.filterValues { it.retrying }.keys,
             refreshing = shown.values.any { it.refreshing },

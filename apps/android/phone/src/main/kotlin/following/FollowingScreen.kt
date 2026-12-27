@@ -20,6 +20,7 @@ import io.github.kemurixd.lurk.android.phone.PageHeader
 import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.common.Feature
+import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 /** Following without an account: what signing in gives, and a way on without it. */
 @Composable
@@ -30,7 +31,7 @@ internal fun FollowingScreen(
 ) {
     Box(modifier.fillMaxSize()) {
         PageMessage(
-            title = stringResource(R.string.following_title),
+            title = stringResource(CommonR.string.following_title),
             text = stringResource(R.string.following_text),
             modifier = Modifier.fillMaxSize().padding(vertical = MESSAGE_CLEARANCE),
         ) {
@@ -56,13 +57,13 @@ internal fun FollowingScreen(
                 content = colors.onKick,
             )
             PageButton(
-                stringResource(R.string.browse_live),
+                stringResource(CommonR.string.browse_live),
                 onClick = onBrowse,
                 modifier = wide,
                 container = colors.surface,
                 content = colors.text,
             )
         }
-        PageHeader(stringResource(R.string.tab_following), Modifier.padding(top = room.calculateTopPadding()))
+        PageHeader(stringResource(CommonR.string.tab_following), Modifier.padding(top = room.calculateTopPadding()))
     }
 }

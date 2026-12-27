@@ -30,7 +30,6 @@ import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.MESSAGE_CLEARANCE
 import io.github.kemurixd.lurk.android.phone.PageHeader
-import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.TopLiveIntent
@@ -66,7 +65,7 @@ internal fun LiveScreen(
             Box(modifier.fillMaxSize()) {
                 StatePage(state.page, onIntent, onSelectFilter)
                 Column(Modifier.padding(top = top)) {
-                    PageHeader(stringResource(R.string.tab_browse))
+                    PageHeader(stringResource(CommonR.string.tab_browse))
                     PageTabs()
                 }
             }
@@ -110,7 +109,7 @@ private fun Channels(
             state = list,
             contentPadding = PaddingValues(bottom = room.calculateBottomPadding()),
         ) {
-            item("header") { PageHeader(stringResource(R.string.tab_browse)) }
+            item("header") { PageHeader(stringResource(CommonR.string.tab_browse)) }
             stickyHeader("tabs") { PageTabs() }
             if (state.refreshing || pulled) {
                 item("refreshing") { Refreshing(shown = { if (state.refreshing) 1f else pull.distanceFraction }) }
@@ -172,14 +171,14 @@ private fun StatePage(
     onSelectFilter: (PlatformFilter) -> Unit,
 ) {
     val fill = Modifier.fillMaxSize().padding(vertical = MESSAGE_CLEARANCE)
-    val again = stringResource(R.string.try_again)
+    val again = stringResource(CommonR.string.try_again)
     val refresh = { onIntent(TopLiveIntent.Refresh) }
     when (page) {
         LivePage.Offline -> {
             PageMessage(
                 CommonR.drawable.ic_wifi_off,
-                stringResource(R.string.offline_title),
-                stringResource(R.string.offline_text),
+                stringResource(CommonR.string.offline_title),
+                stringResource(CommonR.string.offline_text),
                 again,
                 refresh,
                 fill,
@@ -188,8 +187,8 @@ private fun StatePage(
 
         is LivePage.NotResponding -> {
             val title =
-                page.platform?.let { stringResource(R.string.not_responding, it.label) }
-                    ?: stringResource(R.string.neither_responding)
+                page.platform?.let { stringResource(CommonR.string.not_responding, it.label) }
+                    ?: stringResource(CommonR.string.neither_responding)
             PageMessage(CommonR.drawable.ic_wifi_off, title, null, again, refresh, fill)
         }
 
@@ -212,14 +211,21 @@ private fun QuietPage(
     modifier: Modifier = Modifier,
 ) {
     val title =
-        page.on?.let { stringResource(R.string.quiet_on, it.label) } ?: stringResource(R.string.quiet)
+        page.on?.let { stringResource(CommonR.string.quiet_on, it.label) } ?: stringResource(CommonR.string.quiet)
     val other = page.instead
     if (other == null) {
-        PageMessage(CommonR.drawable.ic_moon, title, null, stringResource(R.string.try_again), onRefresh, modifier)
+        PageMessage(
+            CommonR.drawable.ic_moon,
+            title,
+            null,
+            stringResource(CommonR.string.try_again),
+            onRefresh,
+            modifier,
+        )
     } else {
         PageMessage(
             title = title,
-            text = stringResource(R.string.quiet_instead, other.label),
+            text = stringResource(CommonR.string.quiet_instead, other.label),
             modifier = modifier,
             icon = CommonR.drawable.ic_moon,
         ) {
