@@ -2,19 +2,32 @@ package io.github.kemurixd.lurk.android.common.ui
 
 import android.app.Application
 import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.runtime.Recomposer
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.StateRestorationTester
-import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.drawToBitmap
 import androidx.test.core.app.ApplicationProvider
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,7 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35], application = Application::class, qualifiers = "w412dp-h915dp-xhdpi")
 class OpeningTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Composable
     private fun Content(
@@ -38,7 +51,7 @@ class OpeningTest {
     }
 
     @Test
-    fun theOpeningIsGoneWithinASecondAndThePagesLoadUnderItFromTheStart() {
+    fun theOpeningCoversThePagesUntilItsEndAndTheyLoadUnderItFromTheStart() {
         compose.mainClock.autoAdvance = false
         compose.setContent { Content() }
         compose.mainClock.advanceTimeByFrame()
@@ -46,8 +59,10 @@ class OpeningTest {
         compose.onNodeWithTag(OpeningTags.OPENING).assertExists()
         compose.onNodeWithText("the lists").assertExists()
 
-        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.advanceTimeBy(1_400)
+        compose.onNodeWithTag(OpeningTags.OPENING).assertExists()
 
+        compose.mainClock.advanceTimeBy(150)
         compose.onNodeWithTag(OpeningTags.OPENING).assertDoesNotExist()
     }
 
@@ -56,7 +71,6 @@ class OpeningTest {
         val screen = StateRestorationTester(compose)
         screen.setContent { Content() }
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_000)
         compose.mainClock.autoAdvance = false
 
         screen.emulateSavedInstanceStateRestore()
@@ -67,20 +81,92 @@ class OpeningTest {
     }
 
     @Test
-    fun onAPhoneTheLogoStandsWhereTheSystemsPictureHasIt() = assertLogoIsAboveTheMiddleBy(28.5f)
+    fun itStartsOnAnEmptyScreen() {
+        assertTrue(screenAt(0).all { it == BACKGROUND })
+    }
 
     @Test
-    fun onATvItStandsInTheMiddle() = assertLogoIsAboveTheMiddleBy(0f)
+    fun theLogoStandsInTheMiddle() {
+        val middle = lettersMiddle(screenAt(EYE_OPEN))
 
-    private fun assertLogoIsAboveTheMiddleBy(raise: Float) {
+        assertEquals(HEIGHT / 2f, middle, 1f)
+    }
+
+    @Test
+    fun aRaisedLogoIsThatMuchHigher() {
+        val middle = lettersMiddle(screenAt(EYE_OPEN, raise = 32.dp))
+
+        assertEquals(HEIGHT / 2f - 32 * DENSITY, middle, 1f)
+    }
+
+    @Test
+    fun thePagesAreSeenThroughThePupilFirstAndEverywhereAtTheEnd() {
+        val started = screenAt(1_100)
+        assertTrue(started.any { it == PAGE })
+        assertFalse(started.first() == PAGE)
+
+        compose.mainClock.advanceTimeBy(400)
+        assertTrue(pixels().all { it == PAGE })
+    }
+
+    @Test
+    fun nothingCanBePressedBeforeTheEnd() {
+        var presses = 0
         compose.mainClock.autoAdvance = false
-        compose.setContent { Content(raise.dp) }
-        compose.mainClock.advanceTimeByFrame()
+        compose.setContent {
+            WithOpening { Box(Modifier.fillMaxSize().testTag("page").clickable { presses++ }) }
+        }
+        compose.mainClock.advanceTimeBy(1_400)
+        compose.onNodeWithTag("page").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(16)
+        assertEquals(0, presses)
 
-        val logo = compose.onNodeWithTag(OpeningTags.LOGO, useUnmergedTree = true).getBoundsInRoot()
-        val screen = compose.onRoot().getBoundsInRoot()
-        assertEquals((screen.right / 2).value, ((logo.left + logo.right) / 2).value, 1f)
-        assertEquals(screen.bottom.value / 2 - raise, ((logo.top + logo.bottom) / 2).value, 1f)
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithTag("page").performTouchInput { click() }
+        compose.mainClock.advanceTimeBy(200)
+        assertEquals(1, presses)
+    }
+
+    @Test
+    fun nothingIsComposedAgainWhileItPlays() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { Content() }
+        compose.mainClock.advanceTimeBy(100)
+        val before = changes()
+
+        compose.mainClock.advanceTimeBy(1_200)
+
+        compose.onNodeWithTag(OpeningTags.OPENING).assertExists()
+        assertEquals(before, changes())
+    }
+
+    private fun changes() = Recomposer.runningRecomposers.value.sumOf { it.changeCount }
+
+    private fun screenAt(
+        millis: Long,
+        raise: Dp = 0.dp,
+    ): IntArray {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            LurkTheme { WithOpening(raise = raise) { Box(Modifier.fillMaxSize().background(Color(PAGE))) } }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(millis)
+        return pixels()
+    }
+
+    private fun pixels(): IntArray {
+        val view = compose.activity.window.decorView
+        val picture = view.drawToBitmap()
+        return IntArray(picture.width * picture.height).also {
+            picture.getPixels(it, 0, picture.width, 0, 0, picture.width, picture.height)
+        }
+    }
+
+    /** Halfway between the top of the letter and its foot, in pixels. */
+    private fun lettersMiddle(screen: IntArray): Float {
+        val rows = screen.indices.filter { screen[it] == LETTER }.map { it / WIDTH }
+        return (rows.min() + rows.max() + 1) / 2f
     }
 
     @Test
@@ -89,10 +175,10 @@ class OpeningTest {
         val screen = StateRestorationTester(compose)
         compose.mainClock.autoAdvance = false
         screen.setContent { Content(onEnd = { ends++ }) }
-        compose.mainClock.advanceTimeBy(500)
+        compose.mainClock.advanceTimeBy(1_400)
         assertEquals(0, ends)
 
-        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.advanceTimeBy(200)
         assertEquals(1, ends)
 
         compose.mainClock.autoAdvance = true
@@ -102,16 +188,30 @@ class OpeningTest {
     }
 
     @Test
-    fun withMotionReducedItStaysStillAndStillEnds() {
+    fun withAnimationsOffTheFinishedLogoStandsStillForAMoment() {
         val resolver = ApplicationProvider.getApplicationContext<Application>().contentResolver
         Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        compose.mainClock.autoAdvance = false
-        compose.setContent { Content() }
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithTag(OpeningTags.OPENING).assertExists()
+        val first = screenAt(0)
+        assertTrue(first.any { it == LETTER })
+        assertTrue(first.any { it == FACE })
 
-        compose.mainClock.advanceTimeBy(1_000)
+        compose.mainClock.advanceTimeBy(400)
+        assertArrayEquals(first, pixels())
 
+        compose.mainClock.advanceTimeBy(200)
         compose.onNodeWithTag(OpeningTags.OPENING).assertDoesNotExist()
+        assertTrue(pixels().all { it == PAGE })
+    }
+
+    private companion object {
+        /** The logo is finished, looks at the viewer, and its pupil is about to open. */
+        const val EYE_OPEN = 944L
+        const val DENSITY = 2
+        const val WIDTH = 412 * DENSITY
+        const val HEIGHT = 915 * DENSITY
+        const val PAGE = 0xFFFF00FF.toInt()
+        const val BACKGROUND = 0xFF0E0F11.toInt()
+        const val LETTER = 0xFFF4F5F7.toInt()
+        const val FACE = 0xFF4FD1DE.toInt()
     }
 }

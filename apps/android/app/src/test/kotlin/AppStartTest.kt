@@ -9,6 +9,7 @@ import android.content.pm.FeatureInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Looper
 import android.os.Process
@@ -35,7 +36,6 @@ import io.github.kemurixd.lurk.feature.testing.testStream
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -53,7 +53,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.hypot
+import kotlin.math.abs
 import androidx.core.splashscreen.R as SplashR
 import io.github.kemurixd.lurk.android.common.ui.R as UiR
 
@@ -61,10 +61,6 @@ import io.github.kemurixd.lurk.android.common.ui.R as UiR
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35])
 class AppStartTest {
-    private companion object {
-        const val SYSTEM_PICTURE = 288
-    }
-
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -121,51 +117,52 @@ class AppStartTest {
     private fun SemanticsNodeInteractionCollection.isShown() = fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun thePhoneOpensWithTheSystemPictureAndThenTheAppsOwnLook() {
-        val theme = app.resources.newTheme()
-        theme.applyStyle(packages.getActivityInfo(activityName(), 0).themeResource, true)
-        val value = TypedValue()
-
-        assertTrue(theme.resolveAttribute(SplashR.attr.windowSplashScreenAnimatedIcon, value, true))
-        assertEquals(R.drawable.splash_logo, value.resourceId)
-        assertTrue(theme.resolveAttribute(SplashR.attr.postSplashScreenTheme, value, true))
-        assertEquals(UiR.style.Theme_Lurk, value.resourceId)
-    }
+    fun aPhoneOpensOnAnEmptyScreen() = assertTheSystemsPictureIsEmpty()
 
     @Test
     @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
-    fun aTvHasNoPictureOfThePhonesToOpenWith() {
-        val theme = app.resources.newTheme()
-        theme.applyStyle(packages.getActivityInfo(activityName(), 0).themeResource, true)
+    fun aTvOpensOnAnEmptyScreen() = assertTheSystemsPictureIsEmpty()
 
-        assertFalse(theme.resolveAttribute(SplashR.attr.windowSplashScreenAnimatedIcon, TypedValue(), true))
-    }
-
-    private fun activityName() = ComponentName(app, MainActivity::class.java)
-
+    // Android 8 to 11, where the library draws the picture.
     @Test
-    fun theSystemPictureHasTheLogoWhereTheOpeningHasIt() {
-        // The system draws its picture 288 across, in the middle of the screen; here one pixel stands for one of those.
-        val picture = Bitmap.createBitmap(SYSTEM_PICTURE, SYSTEM_PICTURE, Bitmap.Config.ARGB_8888)
-        app.getDrawable(R.drawable.splash_logo)!!.apply {
-            setBounds(0, 0, SYSTEM_PICTURE, SYSTEM_PICTURE)
+    @Config(sdk = [26])
+    fun anOldPhoneOpensOnAnEmptyScreen() {
+        val theme = startingTheme()
+        val value = TypedValue()
+        assertTrue(theme.resolveAttribute(android.R.attr.windowBackground, value, true))
+        val picture = Bitmap.createBitmap(412, 915, Bitmap.Config.ARGB_8888)
+        app.resources.getDrawable(value.resourceId, theme).apply {
+            setBounds(0, 0, picture.width, picture.height)
             draw(Canvas(picture))
         }
-        val drawn =
-            (0 until SYSTEM_PICTURE).flatMap { x ->
-                (0 until SYSTEM_PICTURE).filter { y -> picture.getPixel(x, y) ushr 24 > 127 }.map { y -> x to y }
+
+        val pixels = IntArray(picture.width * picture.height)
+        picture.getPixels(pixels, 0, picture.width, 0, 0, picture.width, picture.height)
+        // The library draws a ring over it in the same colour, whose soft edge is one step off here and there.
+        val background = Tokens.dark.background.toArgb()
+        val off =
+            pixels.toSet().maxOf { pixel ->
+                listOf(Color::red, Color::green, Color::blue).maxOf { abs(it(pixel) - it(background)) }
             }
+        assertTrue("$off away from the background", off <= 1)
+    }
 
-        // The system cuts off whatever lies outside a circle two thirds as wide as its picture.
-        val farthest = drawn.maxOf { (x, y) -> hypot(x + 0.5f - SYSTEM_PICTURE / 2, y + 0.5f - SYSTEM_PICTURE / 2) }
-        assertTrue("reaches $farthest from the middle", farthest <= SYSTEM_PICTURE / 3f)
+    private fun startingTheme() =
+        app.resources.newTheme().apply {
+            applyStyle(packages.getActivityInfo(ComponentName(app, MainActivity::class.java), 0).themeResource, true)
+        }
 
-        // The opening draws the letter from 51 left to 51 right of the middle, and from 88 above it to 31 below.
-        val middle = SYSTEM_PICTURE / 2
-        assertEquals(-51f, drawn.minOf { it.first } - middle + 0f, 1.5f)
-        assertEquals(51f, drawn.maxOf { it.first } + 1 - middle + 0f, 1.5f)
-        assertEquals(-88f, drawn.minOf { it.second } - middle + 0f, 1.5f)
-        assertEquals(31f, drawn.maxOf { it.second } + 1 - middle + 0f, 1.5f)
+    /** With none of the app's own the system would show the launcher icon, so there is one with nothing on it. */
+    private fun assertTheSystemsPictureIsEmpty() {
+        val theme = startingTheme()
+        val value = TypedValue()
+
+        assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenAnimatedIcon, value, true))
+        assertEquals(Color.TRANSPARENT, value.data)
+        assertTrue(theme.resolveAttribute(android.R.attr.windowSplashScreenBackground, value, true))
+        assertEquals(Tokens.dark.background.toArgb(), value.data)
+        assertTrue(theme.resolveAttribute(SplashR.attr.postSplashScreenTheme, value, true))
+        assertEquals(UiR.style.Theme_Lurk, value.resourceId)
     }
 
     @Test

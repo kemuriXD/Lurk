@@ -44,24 +44,16 @@ class TvScreenshotTest {
         capturePicture(name)
     }
 
-    private fun opening(
-        name: String,
-        atMillis: Long,
-    ) {
+    private fun TvModel.move(vararg ways: TvMove) = ways.forEach(::move)
+
+    /** The moments of the opening over the page it opens into, each named after its place in the movement. */
+    @Test
+    fun t1TheOpening() {
         compose.mainClock.autoAdvance = false
         model.show(live())
         compose.setContent { Pictured { TvRoot(model, follow = {}, now = NOW::toEpochMilliseconds) {} } }
-        compose.mainClock.advanceTimeBy(atMillis)
-        capturePicture(name)
+        compose.captureOpening("T1_opening")
     }
-
-    private fun TvModel.move(vararg ways: TvMove) = ways.forEach(::move)
-
-    @Test
-    fun t1TheOpeningStarts() = opening("T1_opening", atMillis = 32)
-
-    @Test
-    fun t2TheFaceLooksOut() = opening("T2_opening_face", atMillis = 500)
 
     @Test
     fun t3Live() = shoot("T3_live")

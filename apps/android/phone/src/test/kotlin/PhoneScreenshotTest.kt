@@ -72,21 +72,19 @@ class PhoneScreenshotTest {
 
     private fun quiet() = live(0, PlatformFilter.KICK, LivePage.Quiet(on = Platform.KICK, instead = Platform.TWITCH))
 
-    private fun opening(
-        name: String,
-        atMillis: Long,
-    ) {
+    /** The moments of the opening over the page it opens into, each named after its place in the movement. */
+    @Test
+    fun a1TheOpening() {
         compose.mainClock.autoAdvance = false
-        compose.setContent { Pictured { WithOpening(raise = LOGO_RAISE) { } } }
-        compose.mainClock.advanceTimeBy(atMillis)
-        capture(name)
+        compose.setContent {
+            Pictured {
+                WithOpening(raise = LOGO_RAISE) {
+                    PhoneFrame(live(), onIntent = {}, onOpenStream = {}, insets = WindowInsets(top = STATUS_BAR))
+                }
+            }
+        }
+        compose.captureOpening("A1_opening")
     }
-
-    @Test
-    fun a1TheOpeningStarts() = opening("A1_opening", atMillis = 32)
-
-    @Test
-    fun a2TheFaceLooksOut() = opening("A2_opening_face", atMillis = 500)
 
     @Test
     fun a3Live() = shoot("A3_live", live())

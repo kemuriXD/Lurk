@@ -39,11 +39,8 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 
-/**
- * How far above the middle of the screen the opening's logo sits, the same as in the system's opening picture. Any
- * higher and the circle the system cuts its picture to would take the letter's corner off.
- */
-internal val LOGO_RAISE = 28.5.dp
+/** How far above the middle of the screen the opening's logo sits. */
+internal val LOGO_RAISE = 32.dp
 
 /** The phone's and tablet's screens: the lists, and the stream that is opened from them. */
 @Composable

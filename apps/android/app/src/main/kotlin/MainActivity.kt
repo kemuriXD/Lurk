@@ -23,7 +23,7 @@ class MainActivity :
     private val layout: AppLayout by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The app's own opening goes on from the system's picture, so that is taken away at once, with no fade.
+        // The app's own opening starts on the same empty screen, so the system's is taken away at once, with no fade.
         installSplashScreen().setOnExitAnimationListener { it.remove() }
         super.onCreate(savedInstanceState)
         // Lurk starts dark whatever the device is on, so the bars' icons are light.
