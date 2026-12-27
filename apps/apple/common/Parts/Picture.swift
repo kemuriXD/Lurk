@@ -19,7 +19,14 @@ struct Picture: View {
     @Environment(\.colors) private var colors
     @Environment(\.pictures) private var pictures
     @Environment(\.displayScale) private var scale
-    @State private var loaded: (address: URL, channel: String?, picture: UIImage)?
+    @State private var loaded: Loaded?
+
+    /// The picture last loaded here, and what it was asked for.
+    private struct Loaded {
+        let address: URL
+        let channel: String?
+        let picture: UIImage
+    }
 
     var body: some View {
         GeometryReader { space in
@@ -37,7 +44,7 @@ struct Picture: View {
                 guard let address else { return }
                 let pixels = max(space.size.width, space.size.height) * scale
                 if let picture = await pictures.load(address, for: channel, pixels: pixels) {
-                    loaded = (address, channel, picture)
+                    loaded = Loaded(address: address, channel: channel, picture: picture)
                 }
             }
         }

@@ -71,7 +71,7 @@ final class Pictures {
         return picture
     }
 
-    private nonisolated static func decode(_ data: Data, pixels: CGFloat) async -> UIImage? {
+    nonisolated private static func decode(_ data: Data, pixels: CGFloat) async -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
@@ -95,7 +95,7 @@ final class Pictures {
 
     /// Twitch answers for a preview that doesn't exist with a redirect to a grey picture. Seen as a failure instead,
     /// the row keeps its own surface and nothing grey is cached.
-    private nonisolated static func isStandIn(_ address: URL?) -> Bool {
+    nonisolated private static func isStandIn(_ address: URL?) -> Bool {
         guard let address, address.host() == "static-cdn.jtvnw.net" else { return false }
         return address.path().contains("404_preview")
     }
