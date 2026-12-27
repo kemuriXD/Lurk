@@ -54,6 +54,35 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// On a busy machine that report comes later than the player waits. Here it waits for nothing, so all do.
+        @Test func aPauseReportedTooLateIsNoPauseByTheSystem() async throws {
+            patience = .zero
+            try await loadAndPlay(1)
+            for wait in 0..<20 {
+                player.pause()
+                try await Task.sleep(for: .milliseconds(wait))
+                player.play()
+                try await until("plays again after \(wait) ms") { self.engine.states(of: 1).last == .PLAYING }
+            }
+            #expect(engine.states(of: 1).filter { $0 == .PAUSED }.count == 20)
+            player.unload()
+        }
+
+        /// Such a report must not hide a pause that the system makes at that moment.
+        @Test func aPauseByTheSystemRightAfterAPlayCounts() async throws {
+            try await loadAndPlay(1)
+            for wait in stride(from: 0, to: 40, by: 2) {
+                player.pause()
+                player.play()
+                try await Task.sleep(for: .milliseconds(wait))
+                player.current?.player.pause()
+                try await until("paused after \(wait) ms") { self.engine.states(of: 1).last == .PAUSED }
+                player.play()
+                try await until("plays again") { self.engine.states(of: 1).last == .PLAYING }
+            }
+            player.unload()
+        }
+
         /// And the other way round.
         @Test func aQuickPlayAndPauseStaysPaused() async throws {
             try await loadAndPlay(1)

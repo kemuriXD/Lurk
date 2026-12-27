@@ -47,19 +47,21 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     private var system: SystemEvents?
     private var doubt: Task<Void, Never>?
 
-    /// AVPlayer repeats an order's outcome up to a few dozen milliseconds later, even when the next order has been
-    /// given.
-    nonisolated private static let echo = Duration.milliseconds(250)
+    /// How long AVPlayer may act against the last order before that counts.
+    private let patience: Duration
+    nonisolated static let usualPatience = Duration.milliseconds(250)
 
     /// Reports to `engine`, which has to be given this player as well.
     init(
         engine: any PlaybackEngine,
         now: @escaping () -> Date = Date.init,
+        patience: Duration = LurkPlayer.usualPatience,
         log: @escaping (String) -> Void = LurkPlayer.systemLog,
         makeScreen: @escaping () -> PlayerScreen = { PlayerScreen() }
     ) {
         self.engine = engine
         self.now = now
+        self.patience = patience
         self.log = log
         self.makeScreen = makeScreen
         super.init()
@@ -212,15 +214,15 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     }
 
     private func contradictsOrder(_ stream: LoadedStream) -> Bool {
-        stream.isStarted && shouldPlay == (stream.player.timeControlStatus == .paused)
+        stream.isStarted && shouldPlay == stream.isHalted
     }
 
-    /// What AVPlayer does against the last order is the echo of the one before it, or the system's doing. Only the
-    /// second lasts, and then it counts like an order.
+    /// When AVPlayer is set against the last order and stays so, that is the system's doing and counts like an order. A
+    /// notice that says why can come a little after it.
     private func giveItAMoment(_ stream: LoadedStream) {
         guard doubt == nil else { return }
-        doubt = Task { [weak self, weak stream] in
-            try? await Task.sleep(for: Self.echo)
+        doubt = Task { [patience, weak self, weak stream] in
+            try? await Task.sleep(for: patience)
             guard !Task.isCancelled, let self else { return }
             self.doubt = nil
             guard let stream, stream === self.current, !stream.isOver, self.contradictsOrder(stream) else { return }
@@ -239,9 +241,11 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         doubt = nil
     }
 
-    /// nil before the first order: AVPlayer's own pause until then isn't one.
+    /// nil before the first order, because AVPlayer's own pause until then isn't one, and while AVPlayer still reports
+    /// the order before the last.
     private func state(of stream: LoadedStream) -> apple.ApplePlayerState? {
-        switch stream.player.timeControlStatus {
+        guard stream.isHalted == (stream.player.timeControlStatus == .paused) else { return nil }
+        return switch stream.player.timeControlStatus {
         case .paused: stream.isStarted ? .PAUSED : nil
         case .playing: previous == nil ? .PLAYING : .BUFFERING
         default: .BUFFERING

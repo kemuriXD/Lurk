@@ -59,6 +59,7 @@ final class LoadedStream {
         }
         watches = [
             player.observe(\.timeControlStatus) { _, _ in changed() },
+            player.observe(\.rate) { _, _ in changed() },
             item.observe(\.status) { _, _ in changed() },
             layer.observe(\.isReadyForDisplay) { _, _ in changed() },
         ]
@@ -89,6 +90,10 @@ final class LoadedStream {
         isStarted = true
         player.pause()
     }
+
+    /// Paused by an order or by the system. `timeControlStatus` can't tell: after a quick pause and play it says paused
+    /// once more, as late as the machine is busy. The rate is what AVPlayer is set to, also while it waits for data.
+    var isHalted: Bool { player.rate == 0 }
 
     /// There is something to look at, or nobody wants it to move yet and it has loaded.
     func isReady(playing: Bool) -> Bool {
