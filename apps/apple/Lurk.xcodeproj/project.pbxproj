@@ -26,6 +26,13 @@
 			remoteGlobalIDString = 10C400000000000000000200;
 			remoteInfo = LurkTV;
 		};
+		10C400000000000000000309 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 10C400000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10C400000000000000000200;
+			remoteInfo = LurkTV;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -33,6 +40,7 @@
 		10C400000000000000000102 /* LurkTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		10C400000000000000000201 /* Lurk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lurk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		10C400000000000000000202 /* LurkTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		10C400000000000000000302 /* LurkTVRemoteTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTVRemoteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -71,6 +79,11 @@
 			path = tvos;
 			sourceTree = "<group>";
 		};
+		10C40000000000000000000C /* remote */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = remote;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -104,6 +117,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10C400000000000000000345 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -125,6 +145,7 @@
 				10C400000000000000000008 /* common */,
 				10C400000000000000000009 /* ios */,
 				10C40000000000000000000A /* tvos */,
+				10C40000000000000000000C /* remote */,
 			);
 			path = tests;
 			sourceTree = "<group>";
@@ -136,6 +157,7 @@
 				10C400000000000000000102 /* LurkTests.xctest */,
 				10C400000000000000000201 /* Lurk.app */,
 				10C400000000000000000202 /* LurkTVTests.xctest */,
+				10C400000000000000000302 /* LurkTVRemoteTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -241,6 +263,29 @@
 			productReference = 10C400000000000000000202 /* LurkTVTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		10C400000000000000000340 /* LurkTVRemoteTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10C400000000000000000352 /* Build configuration list for PBXNativeTarget "LurkTVRemoteTests" */;
+			buildPhases = (
+				10C400000000000000000344 /* Sources */,
+				10C400000000000000000345 /* Frameworks */,
+				10C400000000000000000346 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				10C40000000000000000030A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				10C40000000000000000000C /* remote */,
+			);
+			name = LurkTVRemoteTests;
+			packageProductDependencies = (
+			);
+			productName = LurkTVRemoteTests;
+			productReference = 10C400000000000000000302 /* LurkTVRemoteTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -262,6 +307,10 @@
 						CreatedOnToolsVersion = 27.2;
 					};
 					10C400000000000000000240 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 10C400000000000000000200;
+					};
+					10C400000000000000000340 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 10C400000000000000000200;
 					};
@@ -288,6 +337,7 @@
 				10C400000000000000000140 /* LurkTests */,
 				10C400000000000000000200 /* LurkTV */,
 				10C400000000000000000240 /* LurkTVTests */,
+				10C400000000000000000340 /* LurkTVRemoteTests */,
 			);
 		};
 /* End PBXProject section */
@@ -315,6 +365,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		10C400000000000000000246 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000346 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -385,6 +442,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10C400000000000000000344 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -397,6 +461,11 @@
 			isa = PBXTargetDependency;
 			target = 10C400000000000000000200 /* LurkTV */;
 			targetProxy = 10C400000000000000000209 /* PBXContainerItemProxy */;
+		};
+		10C40000000000000000030A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 10C400000000000000000200 /* LurkTV */;
+			targetProxy = 10C400000000000000000309 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -483,6 +552,26 @@
 			};
 			name = Release;
 		};
+		10C400000000000000000350 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = RemoteTests.xcconfig;
+			buildSettings = {
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		10C400000000000000000351 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = RemoteTests.xcconfig;
+			buildSettings = {
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
 		10C400000000000000000030 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
@@ -534,6 +623,15 @@
 			buildConfigurations = (
 				10C400000000000000000250 /* Debug */,
 				10C400000000000000000251 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C400000000000000000352 /* Build configuration list for PBXNativeTarget "LurkTVRemoteTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10C400000000000000000350 /* Debug */,
+				10C400000000000000000351 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
