@@ -17,6 +17,15 @@ struct LiveSnapshotTests {
         #expect(copy.page == .channels(notResponding: nil))
     }
 
+    @Test func onlyAPageWithSomethingToChooseCanBeFiltered() {
+        #expect(!LiveListPage.offline.canBeFiltered)
+        #expect(!LiveListPage.notResponding(nil).canBeFiltered)
+        #expect(LiveListPage.notResponding(.kick).canBeFiltered)
+        #expect(LiveListPage.channels(notResponding: nil).canBeFiltered)
+        #expect(LiveListPage.quiet(on: .kick, instead: .twitch).canBeFiltered)
+        #expect(LiveListPage.loading.canBeFiltered)
+    }
+
     @Test func copiesEveryKindOfPage() {
         let pages: [(Page, LiveListPage)] = [
             (Page.Loading.shared, .loading),

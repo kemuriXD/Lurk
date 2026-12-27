@@ -24,6 +24,10 @@ enum LiveListPage: Equatable, Sendable {
     }
 }
 
+extension LiveListPage {
+    var canBeFiltered: Bool { self != .offline && self != .notResponding(nil) }
+}
+
 /// One state of the Browse list in Swift's own values.
 struct LiveSnapshot {
     var filter = ChannelFilter.all

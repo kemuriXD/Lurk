@@ -48,9 +48,9 @@ struct PhoneFrame: View {
         }
     }
 
-    /// The filter stands on Browse, unless there is no network to ask.
+    /// The filter stands on Browse, unless there is nothing to choose between.
     private var filterButton: ChannelFilter? {
-        model.tab == .browse && model.live.snapshot.page != .offline ? model.live.snapshot.filter : nil
+        model.tab == .browse && model.live.snapshot.page.canBeFiltered ? model.live.snapshot.filter : nil
     }
 }
 
