@@ -1,0 +1,91 @@
+import LurkShared
+import Observation
+
+/// The Browse list and what the viewer does with it. Views read `snapshot`, which is copied once for each state.
+@MainActor
+@Observable
+final class LiveModel {
+    private(set) var snapshot = LiveSnapshot()
+    /// The row the list stands at, so that a new order comes in around it.
+    var place: String?
+    var isChoosingFilter = false
+    /// Set from a pull until the answer is in.
+    private(set) var isPulled = false
+    var onWatch: (Lurk.core.model.Stream) -> Void = { _ in }
+
+    @ObservationIgnored private let feed: any LiveFeed
+    @ObservationIgnored private let patience: Duration
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
+    @ObservationIgnored private let copy: (Lurk.feature.browse.TopLiveUiState) -> LiveSnapshot
+    @ObservationIgnored private var openedAt: ContinuousClock.Instant?
+
+    /// A second tap this soon after a first one is the same wish.
+    private static let again = Duration.milliseconds(700)
+
+    /// `patience` is how long a pull waits for a refresh to show before it gives up on seeing one.
+    init(
+        feed: any LiveFeed, patience: Duration = .seconds(1),
+        now: @escaping () -> ContinuousClock.Instant = { .now },
+        copy: @escaping (Lurk.feature.browse.TopLiveUiState) -> LiveSnapshot = { LiveSnapshot($0) }
+    ) {
+        self.feed = feed
+        self.patience = patience
+        self.now = now
+        self.copy = copy
+    }
+
+    /// Takes in every state until cancelled. The core loads only meanwhile.
+    func follow() async {
+        await feed.follow { state in
+            snapshot = copy(state)
+            if !snapshot.refreshing { isPulled = false }
+        }
+    }
+
+    func open(_ row: StreamRowModel) {
+        let time = now()
+        if let openedAt, time - openedAt < Self.again { return }
+        openedAt = time
+        onWatch(row.stream)
+    }
+
+    func nearEnd() {
+        guard snapshot.canLoadMore, !snapshot.loadingMore else { return }
+        feed.send(Lurk.feature.browse.TopLiveIntent.LoadMore.shared)
+    }
+
+    func choose(_ filter: ChannelFilter) {
+        isChoosingFilter = false
+        if filter != snapshot.filter { toTop() }
+        feed.send(Lurk.feature.browse.TopLiveIntent.SelectFilter(filter: filter.filter))
+    }
+
+    func pull() {
+        isPulled = true
+        refresh()
+        // A state equal to the last one is not handed over, so an answer can go unheard.
+        Task { [weak self, patience] in
+            try? await Task.sleep(for: patience)
+            guard let self, !self.feed.current.refreshing else { return }
+            self.isPulled = false
+        }
+    }
+
+    /// Asks the service that failed, or everything again when no single one is to blame.
+    func retry() {
+        switch snapshot.page {
+        case let .channels(failed?), let .notResponding(failed?):
+            feed.send(Lurk.feature.browse.TopLiveIntent.Retry(platform: failed.platform))
+        default:
+            refresh()
+        }
+    }
+
+    func toTop() {
+        place = nil
+    }
+
+    private func refresh() {
+        feed.send(Lurk.feature.browse.TopLiveIntent.Refresh.shared)
+    }
+}
