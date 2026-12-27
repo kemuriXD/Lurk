@@ -16,9 +16,11 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the code
+        uses: actions/checkout@v4
       # Gradle daemon JDK, matching gradle/gradle-daemon-jvm.properties
-      - uses: actions/setup-java@v4
+      - name: Set up Java 25 for Gradle
+        uses: actions/setup-java@v4
         with:
           distribution: jetbrains
           java-version: 25
@@ -26,36 +28,42 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       # Compile toolchain for build-logic and tools; set last so it stays JAVA_HOME
-      - uses: actions/setup-java@v4
+      - name: Set up Java 17 for compiling
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
       # Robolectric fetches its Android images itself while the tests run, outside Gradle's cache, and without a retry.
       # The screen tests fail whenever one of those downloads does.
-      - uses: actions/cache@v4
+      - name: Restore Robolectric's Android images
+        uses: actions/cache@v4
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: robolectric-
-      - name: Build-logic tests
+      - name: Test the build logic
         run: ./gradlew -p build-logic :convention:test --stacktrace
-      - name: Lint, test and assemble
+      - name: Lint, test and build the Android apps
         # One invocation: the unit tests run once, and with verifyRoborazziDebug in the graph the same run also checks
         # the screenshots.
         run: ./gradlew spotlessCheck detekt checkModuleBoundaries checkPackageLayout allTests testDebugUnitTest verifyRoborazziDebug :androidApp:app:assembleDebug :apps:android:app:assembleDebug --stacktrace
-      - uses: actions/upload-artifact@v4
+      - name: Upload the current Android app
+        uses: actions/upload-artifact@v4
         with:
           name: lurk-debug-apk
           path: androidApp/app/build/outputs/apk/debug/*.apk
           retention-days: 7
-      - uses: actions/upload-artifact@v4
+      - name: Upload the new Android app
+        uses: actions/upload-artifact@v4
         with:
           name: lurk-android-debug-apk
           path: apps/android/app/build/outputs/apk/debug/*.apk
           retention-days: 7
       # A failed screenshot check leaves the actual image and a diff next to each baseline; keep them to look at.
-      - uses: actions/upload-artifact@v4
+      - name: Upload screenshot differences and test reports
+        uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: lurk-screenshot-diffs
@@ -67,6 +75,7 @@ jobs:
 
   # The shared core on iPhone and Apple TV, each on a machine of its own so that they run at the same time.
   apple:
+    name: Shared core on ${{ matrix.device }}
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
@@ -74,30 +83,37 @@ jobs:
       matrix:
         include:
           - system: ios
+            device: iPhone
             tests: iosSimulatorArm64Test
           - system: tvos
+            device: Apple TV
             tests: tvosSimulatorArm64Test
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the code
+        uses: actions/checkout@v4
       # The same two JDKs as above
-      - uses: actions/setup-java@v4
+      - name: Set up Java 25 for Gradle
+        uses: actions/setup-java@v4
         with:
           distribution: jetbrains
           java-version: 25
         # Looks up releases on GitHub; anonymous requests hit the rate limit on shared runners
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - uses: actions/setup-java@v4
+      - name: Set up Java 17 for compiling
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
       - name: Test the shared core
         run: ./gradlew ${{ matrix.tests }} --continue --stacktrace
       # The tests don't go through Swift, and a Gradle build of the export succeeds even when an app can't use it.
-      - name: Link the core from Swift and read it
+      - name: Use the shared core from Swift
         run: bash shared/apple/swift-check/run.sh ${{ matrix.system }}
-      - uses: actions/upload-artifact@v4
+      - name: Upload the test reports
+        uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: lurk-apple-test-reports-${{ matrix.system }}
@@ -107,44 +123,52 @@ jobs:
 
   # The two Apple apps with their tests, beside the jobs above so that those don't wait.
   apple-apps:
+    name: ${{ matrix.app }} app
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - scheme: Lurk
+          - app: iPhone
+            scheme: Lurk
             device: platform=iOS Simulator,name=iPhone 17
-          - scheme: LurkTV
+          - app: Apple TV
+            scheme: LurkTV
             device: platform=tvOS Simulator,name=Apple TV 4K (4th generation)
     env:
       # The one the apps are developed with. Another one formats and draws a little differently.
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the code
+        uses: actions/checkout@v4
       # The same two JDKs as above
-      - uses: actions/setup-java@v4
+      - name: Set up Java 25 for Gradle
+        uses: actions/setup-java@v4
         with:
           distribution: jetbrains
           java-version: 25
         # Looks up releases on GitHub; anonymous requests hit the rate limit on shared runners
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - uses: actions/setup-java@v4
+      - name: Set up Java 17 for compiling
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Check the format
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Check the Swift formatting
         if: matrix.scheme == 'Lurk'
         run: xcrun swift-format lint --strict --recursive apps/apple/{common,ios,tvos,tests}
       # The build makes the shared core first.
-      - name: Build and test
+      - name: Build and test the app
         run: >
           xcodebuild test -project apps/apple/Lurk.xcodeproj -scheme ${{ matrix.scheme }}
           -destination '${{ matrix.device }}' -derivedDataPath apps/apple/build/${{ matrix.scheme }}
           -resultBundlePath apps/apple/build/${{ matrix.scheme }}.xcresult
-      - uses: actions/upload-artifact@v4
+      - name: Upload the test results
+        uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: lurk-apple-app-results-${{ matrix.scheme }}
@@ -153,8 +177,10 @@ jobs:
           if-no-files-found: ignore
 
   swiftlint:
+    name: Swift code style
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the code
+        uses: actions/checkout@v4
       - name: Lint the Swift code
         run: docker run --rm -v "$PWD:/lurk" -w /lurk ghcr.io/realm/swiftlint:0.65.1 swiftlint lint --strict
