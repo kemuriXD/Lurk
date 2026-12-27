@@ -24,6 +24,7 @@ final class TVModel {
     /// Whether the focus is still on its way to where it was asked to go.
     private(set) var isWishOpen = false
     let browse: BrowsePage
+    let spotlight: SpotlightPage
     private let following = FollowingPage()
 
     /// Opens a stream over the pages, which stay as they are until `streamClosed`. nil: a press does nothing.
@@ -38,8 +39,11 @@ final class TVModel {
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private var absence = Absence()
 
-    init(live: LiveModel, now: @escaping () -> ContinuousClock.Instant = { .now }) {
+    init(
+        live: LiveModel, spotlight: any SpotlightFeed, now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
         browse = BrowsePage(live: live)
+        self.spotlight = SpotlightPage(feed: spotlight)
         self.now = now
         for page in pages {
             page.didChange = { [weak self, weak page] in
@@ -50,14 +54,15 @@ final class TVModel {
 
     func page(of place: TVPlace) -> any TVPage {
         switch place {
+        case .spotlight: spotlight
         case .following: following
         // The others have no page yet, and can't be opened.
-        case .browse, .spotlight, .search, .settings: browse
+        case .browse, .search, .settings: browse
         }
     }
 
     private var page: any TVPage { page(of: place) }
-    private var pages: [any TVPage] { [browse, following] }
+    private var pages: [any TVPage] { [spotlight, following, browse] }
 
     /// The place whose page is loaded and refreshed: the one that can be seen.
     var followed: TVPlace? { isAway || isWatching ? nil : place }
@@ -73,7 +78,10 @@ final class TVModel {
     /// only what had the focus on the page can be.
     func canFocus(_ spot: TVSpot) -> Bool {
         guard !isWatching else { return false }
-        if case let .menu(place) = spot { return place.isReady && (isMenuOpen || place == self.place) }
+        if case let .menu(place) = spot {
+            let isWished = isWishOpen && wish.spot == spot
+            return place.isReady && (isMenuOpen || isWished || place == self.place && page.isBesideMenu)
+        }
         if isMenuOpen { return spot == onPage }
         return page.canFocus(spot, from: focused)
     }
@@ -160,8 +168,11 @@ final class TVModel {
 
     /// The page on screen has something else to show.
     private func pageChanged() {
-        guard !isMenuOpen, !isWatching else { return }
-        if wish.number == 0 || !(focused.map(page.has) ?? false) { ask(for: onPage) }
+        guard !isWatching else { return }
+        // On its way from the menu to the page, the focus belongs to the page already.
+        let spot = isWishOpen ? wish.spot : focused
+        if let spot, spot.isMenu || page.has(spot) { return }
+        ask(for: onPage)
     }
 
     private func ask(for spot: TVSpot) {

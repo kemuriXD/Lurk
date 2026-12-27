@@ -52,7 +52,7 @@ struct TVModelTests {
             copy.failedMore = failed
             return copy
         }
-        let model = TVModel(live: live)
+        let model = TVModel(live: live, spotlight: FakeSpotlight(spotlightState([])))
         let following = await opened(model)
         defer { following.cancel() }
         model.focusMoved(to: .card(ids[27]))
@@ -84,7 +84,7 @@ struct TVModelTests {
         #expect(TVPlace.allCases.filter { model.canFocus(.menu($0)) } == [.browse])
         model.focusMoved(to: .menu(.browse))
         #expect(model.isMenuOpen)
-        #expect(TVPlace.allCases.filter { model.canFocus(.menu($0)) } == [.following, .browse])
+        #expect(TVPlace.allCases.filter { model.canFocus(.menu($0)) } == [.spotlight, .following, .browse])
         #expect(ids.filter { model.canFocus(.card($0)) } == [ids[4]])
     }
 

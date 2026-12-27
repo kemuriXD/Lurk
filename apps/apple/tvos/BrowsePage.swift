@@ -18,6 +18,9 @@ final class BrowsePage: TVPage {
 
     var spot: TVSpot { has(last) ? last : home }
 
+    /// The menu is only looked for where there is no card to the left.
+    let isBesideMenu = true
+
     var isAtFirstRow: Bool { grid.isAtFirstRow || !spot.isCard }
 
     func has(_ spot: TVSpot) -> Bool {

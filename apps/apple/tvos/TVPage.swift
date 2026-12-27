@@ -6,6 +6,8 @@ protocol TVPage: AnyObject {
     var spot: TVSpot { get }
     /// Whether Back leads from here to the menu.
     var isAtFirstRow: Bool { get }
+    /// Whether the menu is what comes to the left of the focus.
+    var isBesideMenu: Bool { get }
     /// Told whenever the page has something else to show.
     var didChange: () -> Void { get set }
 
@@ -27,6 +29,7 @@ protocol TVPage: AnyObject {
 final class FollowingPage: TVPage {
     let spot = TVSpot.browse
     let isAtFirstRow = true
+    let isBesideMenu = true
     var didChange: () -> Void = {}
 
     func has(_ spot: TVSpot) -> Bool { spot == self.spot }

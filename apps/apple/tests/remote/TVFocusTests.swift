@@ -29,10 +29,11 @@ final class TVFocusTests: XCTestCase {
         remote.press(.down)
         remote.expect("menu Browse")
         remote.press(.up, to: "menu Following")
+        remote.press(.up, to: "menu Spotlight")
         remote.press(.up)
-        remote.expect("menu Following")
+        remote.expect("menu Spotlight")
         remote.press(.right, to: card(0))
-        // Not on Following, where the menu was left.
+        // Not on Spotlight, where the menu was left.
         remote.press(.left, to: "menu Browse")
     }
 

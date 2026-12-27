@@ -86,7 +86,6 @@ struct TVBrowse: View {
 struct TVGrid: View {
     let focus: TVFocus
     @Environment(\.colors) private var colors
-    @Environment(\.holdsStill) private var holdsStill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let column = (Tokens.Space.TV.pictureWidth + 16).onTV
@@ -94,20 +93,14 @@ struct TVGrid: View {
     private var grid: RowScroll { focus.model.browse.grid }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if holdsStill {
-                cards(at: RunningTime.stillAt)
-            } else {
-                TimelineView(.everyMinute) { cards(at: $0.date) }
-            }
-        }
-        .offset(y: -CGFloat(grid.top) * RowScroll.step)
-        .animation(grid.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: grid.top)
-        .padding(.leading, Tokens.Space.TV.contentStart.onTV)
-        .padding(.top, Tokens.Space.TV.firstRow.onTV)
-        .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
-        .focusGroup()
-        .overlay(alignment: .top) { edge }
+        EveryMinute { cards(at: $0) }
+            .offset(y: -CGFloat(grid.top) * RowScroll.step)
+            .animation(grid.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: grid.top)
+            .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+            .padding(.top, Tokens.Space.TV.firstRow.onTV)
+            .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
+            .focusGroup()
+            .overlay(alignment: .top) { edge }
     }
 
     private func cards(at now: Date) -> some View {

@@ -31,7 +31,10 @@ struct TVScreen {
 }
 
 extension TVModel {
-    convenience init(_ feed: FakeFeed, now: @escaping () -> ContinuousClock.Instant = { .now }) {
-        self.init(live: LiveModel(feed: feed), now: now)
+    convenience init(
+        _ feed: FakeFeed, spotlight: FakeSpotlight? = nil,
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
+        self.init(live: LiveModel(feed: feed), spotlight: spotlight ?? FakeSpotlight(spotlightState([])), now: now)
     }
 }
