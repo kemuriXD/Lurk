@@ -61,6 +61,15 @@ internal class Playback(
     /** Started by a reconnect, and not played since. */
     var reconnecting = false
 
+    /**
+     * It goes to another place in the stream, after a jump to live or a pause, and has to load that first. A wait for
+     * it is not an interruption, unless the engine reports a stall as well.
+     */
+    var moving = false
+
+    /** What the engine's stats were when it had just been given this stream; null once there are others. */
+    var oldStats: PlaybackStats? = null
+
     /** Turns a rebuffer that lasts into [Phase.Reconnecting]; cancelled by the next engine state. */
     var rebuffer: Job? = null
     var stepDown: Job? = null

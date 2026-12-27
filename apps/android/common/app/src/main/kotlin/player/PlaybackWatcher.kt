@@ -20,11 +20,12 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * Watches [PlaybackService]'s current player and publishes what a `MediaController` doesn't carry: the stats line
- * and the playhead once a second, each rebuffer, and the format a renderer failed on. It also recovers from falling
- * behind the live window by jumping back to the tuned live target ([BehindLiveRecovery]), and from a play that would
- * resume far behind live ([ResumeAtLive]). It watches the service's player itself, so every play counts: the app's
- * own button, the notification, a headset key and another app's controller.
+ * Watches [PlaybackService]'s current player and publishes what a `MediaController` doesn't carry: the stats line and
+ * the playhead once a second and with a new stream's first window, each rebuffer, and the format a renderer failed on.
+ * It also recovers from falling behind the live window by jumping back to the tuned live target
+ * ([BehindLiveRecovery]), and from a play that would resume far behind live ([ResumeAtLive]). It watches the service's
+ * player itself, so every play counts: the app's own button, the notification, a headset key and another app's
+ * controller.
  *
  * It also pauses when another app takes the sound for a while, such as a phone call. Media3 only holds playback back
  * then and carries on by itself afterwards, but a stream starts again only when the viewer says so.
@@ -47,6 +48,7 @@ internal class PlaybackWatcher(
     private val segment = { (player?.currentManifest as? HlsManifest)?.mediaPlaylist?.let(::typicalSegmentOf) }
     private val recovery = BehindLiveRecovery(target, segment)
     private val edge = LiveEdge()
+    private var newItemComing = false
     private val onPlay = onPlay ?: ResumeAtLive(target, segment)::onPlayWhenReadyChanged
 
     private val tick =
@@ -68,6 +70,15 @@ internal class PlaybackWatcher(
         next.addListener(this)
         handler.removeCallbacks(tick)
         handler.post(tick)
+    }
+
+    /**
+     * Another stream is about to be loaded. Until the player has it, it still has the one before, whose stats are not
+     * to be taken for the new one's.
+     */
+    fun expectNewItem() {
+        newItemComing = true
+        publisher.publish(null)
     }
 
     fun release() {
@@ -115,6 +126,7 @@ internal class PlaybackWatcher(
         // A new media item (a prepare or a reload) buffers from scratch: that isn't a stall.
         if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
             wasReady = false
+            newItemComing = false
             forgetEdge()
             recovery.onNewItem()
         }
@@ -122,6 +134,8 @@ internal class PlaybackWatcher(
             // First, because the recovery aims at a target this can move.
             if (reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE) measureEdge(it)
             recovery.onTimelineChanged(it, reason)
+            // Before anything has played, the target depends on this. A tick later, what has loaded by then is wasted.
+            if (reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE && !wasReady) publish(it)
         }
     }
 
@@ -161,6 +175,7 @@ internal class PlaybackWatcher(
     }
 
     private fun publish(player: ExoPlayer) {
+        if (newItemComing) return
         if (player.playbackState == Player.STATE_IDLE || player.currentMediaItem == null) {
             publisher.publish(null)
             return
