@@ -95,7 +95,7 @@ internal class TvModel(
     /** Takes in what the list has become. The focus stays with the page it is on. */
     fun show(state: TopLiveUiState) {
         live = state
-        grid = grid.update(state.streams.map { it.key })
+        grid = grid.update(state.wholeRows())
         if (!isMenuOpen) focused = onPage
     }
 
@@ -217,6 +217,16 @@ internal class TvModel(
             is TvSpot.Card -> place == TvPlace.BROWSE && home is TvSpot.Card && spot.id in grid.ids
             TvSpot.Loading, TvSpot.Answer -> place == TvPlace.BROWSE && home == spot
         }
+}
+
+/**
+ * The channels to show. While more can be loaded, a last row that isn't full waits for the next page: moving down into
+ * it would lead to another column.
+ */
+private fun TopLiveUiState.wholeRows(): List<String> {
+    val ids = streams.map { it.key }
+    val whole = ids.size - ids.size % RowScroll.COLUMNS
+    return if (canLoadMore && whole > 0) ids.take(whole) else ids
 }
 
 private val Platform.filter: PlatformFilter

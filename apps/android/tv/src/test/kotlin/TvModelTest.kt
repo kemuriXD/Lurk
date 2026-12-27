@@ -385,4 +385,27 @@ class TvModelTest {
         assertFalse(model.isWatching)
         assertEquals(card(0), model.focused)
     }
+
+    @Test
+    fun aRowThatIsNotFullYetWaitsForTheNextPage() {
+        model.openingEnded()
+        model.show(live(count = 38))
+        repeat(3) { move(TvMove.RIGHT) }
+        down(20)
+        assertEquals(card(35), model.focused)
+
+        model.show(live(count = 60))
+        down(1)
+        assertEquals(card(39), model.focused)
+    }
+
+    @Test
+    fun atTheEndOfEverythingTheLastRowShowsHoweverShortItIs() {
+        model.openingEnded()
+        model.show(live(count = 38, canLoadMore = false))
+        down(20)
+        assertEquals(card(36), model.focused)
+        model.show(live(count = 3))
+        assertEquals(card(2), model.focused)
+    }
 }

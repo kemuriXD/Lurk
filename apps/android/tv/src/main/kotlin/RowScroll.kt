@@ -32,6 +32,8 @@ private const val LEAP = 2
  * [index] is the card that has the focus, or had it last, and [top] the row under the header. [leapt] says that the
  * grid got there in a leap, which isn't shown as a movement: nothing is drawn on the way. While [fresh] the list has
  * only just been opened, and a new one starts at its first card too.
+ *
+ * [column] is the one the viewer moves in. Past a last row that is too short for it the focus comes back to it.
  */
 internal data class RowScroll(
     val ids: List<String> = emptyList(),
@@ -39,6 +41,7 @@ internal data class RowScroll(
     val top: Int = 0,
     val leapt: Boolean = false,
     private val fresh: Boolean = true,
+    private val column: Int = 0,
 ) {
     private val rows: Int get() = (ids.size + COLUMNS - 1) / COLUMNS
     val row: Int get() = index / COLUMNS
@@ -57,7 +60,9 @@ internal data class RowScroll(
     /** The focus has moved to a card. */
     fun focus(id: String): RowScroll {
         val place = ids.indexOf(id)
-        return if (place < 0) this else at(place).copy(fresh = false)
+        if (place < 0) return this
+        val isShortRow = place == ids.lastIndex && place / COLUMNS != row && place % COLUMNS < column
+        return at(place).copy(fresh = false, column = if (isShortRow) column else place % COLUMNS)
     }
 
     /**
@@ -69,26 +74,27 @@ internal data class RowScroll(
         val same = if (fresh) 0 else new.indexOf(focusedId)
         val place = if (same >= 0) same else index.coerceIn(0, (new.size - 1).coerceAtLeast(0))
         val updated = copy(ids = new)
+        val moved = if (place == index) updated else updated.copy(column = place % COLUMNS)
         return when {
-            place / COLUMNS != row || top >= updated.rows -> updated.at(place, leaping = true)
-            else -> updated.copy(index = place)
+            place / COLUMNS != row || top >= updated.rows -> moved.at(place, leaping = true)
+            else -> moved.copy(index = place)
         }
     }
 
     /** Goes to the first row, in the same column. */
-    fun toFirstRow(): RowScroll = at(index % COLUMNS, leaping = row > LEAP)
+    fun toFirstRow(): RowScroll = at(column.coerceAtMost(ids.lastIndex.coerceAtLeast(0)), leaping = row > LEAP)
 
-    fun startOver(): RowScroll = at(0, leaping = true).copy(fresh = true)
+    fun startOver(): RowScroll = at(0, leaping = true).copy(fresh = true, column = 0)
 
     /** The card one press away, or null at the edge. A last row that isn't full is reached from every column. */
     fun neighbour(move: TvMove): String? {
-        val column = index % COLUMNS
+        val at = index % COLUMNS
         val next =
             when (move) {
-                TvMove.UP -> index - COLUMNS
-                TvMove.DOWN -> if (row + 1 < rows) (index + COLUMNS).coerceAtMost(ids.lastIndex) else -1
-                TvMove.LEFT -> if (column > 0) index - 1 else -1
-                TvMove.RIGHT -> if (column < COLUMNS - 1) index + 1 else -1
+                TvMove.UP -> (row - 1) * COLUMNS + column
+                TvMove.DOWN -> if (row + 1 < rows) ((row + 1) * COLUMNS + column).coerceAtMost(ids.lastIndex) else -1
+                TvMove.LEFT -> if (at > 0) index - 1 else -1
+                TvMove.RIGHT -> if (at < COLUMNS - 1) index + 1 else -1
             }
         return ids.getOrNull(next)
     }
