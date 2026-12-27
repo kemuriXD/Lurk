@@ -6,16 +6,29 @@ import UIKit
 
 @MainActor
 struct OpeningTests {
-    @Test func endsWithinASecond() async throws {
+    /// Read off the opening's own clock: how long a busy machine takes to draw it says nothing about it.
+    @Test func endsWithinASecondOfStarting() async throws {
+        let start = ContinuousClock.now
+        var now = start
+        var endedAfter: Duration?
+        let clock = OpeningClock(now: { now }, sleep: { now = max(now, $0) })
+        let screen = try Screen(Opening(clock: clock) { endedAfter = now - start })
+        defer { screen.close() }
+        await settle(until: { endedAfter != nil }, for: 10)
+        #expect(endedAfter == Opening.length)
+        #expect(Opening.length < .seconds(1))
+    }
+
+    /// By the real clock, which a busy machine can only make later.
+    @Test func theAppsOpeningEndsOnItsOwnAndNotAtOnce() async throws {
         let phone = PhoneModel(live: LiveModel(feed: FakeFeed()))
         #expect(phone.isOpening)
         let started = ContinuousClock.now
         let screen = try Screen(PhoneRoot(model: phone))
         defer { screen.close() }
-        await settle(until: { !phone.isOpening })
+        await settle(until: { !phone.isOpening }, for: 10)
         #expect(!phone.isOpening)
-        #expect(ContinuousClock.now - started < .milliseconds(1100))
-        #expect(Opening.length < .seconds(1))
+        #expect(ContinuousClock.now - started >= Opening.length)
     }
 
     @Test func playsOnceAndNotAgainAfterATurnOrAFreshStart() async throws {

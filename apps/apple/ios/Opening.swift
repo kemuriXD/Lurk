@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// The time the opening goes by.
+struct OpeningClock {
+    var now: () -> ContinuousClock.Instant = { .now }
+    var sleep: (ContinuousClock.Instant) async -> Void = { try? await Task.sleep(until: $0, clock: .continuous) }
+}
+
 /// The face peeks out from behind the wall and blinks, over the list that is already loading. It starts where the
 /// system's own opening picture left the logo.
 struct Opening: View {
@@ -9,6 +15,7 @@ struct Opening: View {
 
     private static let fading = 0.12
 
+    var clock = OpeningClock()
     let ended: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var out: CGFloat = 0
@@ -24,15 +31,15 @@ struct Opening: View {
     }
 
     private func play() async {
-        let started = ContinuousClock.now
+        let started = clock.now()
         if !reduceMotion {
             withAnimation(.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.3).delay(0.2)) { out = 1 }
             withAnimation(.linear(duration: 0.035).delay(0.6)) { eyelid = 0.15 }
             withAnimation(.linear(duration: 0.035).delay(0.635)) { eyelid = 1 }
         }
-        try? await Task.sleep(until: started + Self.length - .seconds(Self.fading), clock: .continuous)
+        await clock.sleep(started + Self.length - .seconds(Self.fading))
         withAnimation(.easeOut(duration: Self.fading)) { isGoing = true }
-        try? await Task.sleep(until: started + Self.length, clock: .continuous)
+        await clock.sleep(started + Self.length)
         ended()
     }
 }
