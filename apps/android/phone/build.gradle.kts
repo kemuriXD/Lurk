@@ -1,0 +1,38 @@
+plugins {
+    id("lurk.android.application")
+}
+
+android {
+    namespace = "io.github.kemurixd.lurk.android.phone"
+
+    defaultConfig {
+        // The phone and the TV app are one app to the viewer, so an update of either finds what is installed.
+        applicationId = "io.github.kemurixd.lurk"
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        // A release-like build for measuring on a device: R8, not debuggable. Signed with the debug key, so it installs
+        // over a debug build. Not the release signing setup.
+        create("benchmark") {
+            initWith(getByName("release"))
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":apps:android:common:ui"))
+    implementation(project(":apps:android:common:app"))
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.activity.compose)
+
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.koin.core)
+}
