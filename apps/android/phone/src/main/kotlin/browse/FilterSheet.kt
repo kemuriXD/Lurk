@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,6 +42,7 @@ import io.github.kemurixd.lurk.feature.common.PlatformFilter
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val HANDLE_ALPHA = 0.5f
+private val BELOW_CHOICES = 36.dp
 
 /** How far the second of two badges lies over the first. */
 private val BADGE_OVERLAP = (-6).dp
@@ -60,10 +64,12 @@ internal fun FilterSheet(
         containerColor = Tokens.color.surface,
         scrimColor = Tokens.color.dim,
         dragHandle = { Handle() },
+        // The room drawn under the last choice, and more where the system's own buttons need it.
+        contentWindowInsets = { WindowInsets.navigationBars.union(WindowInsets(bottom = BELOW_CHOICES)) },
     ) {
         Column(
             Modifier
-                .padding(start = SpaceTokens.Phone.margin, end = SpaceTokens.Phone.margin, bottom = 12.dp)
+                .padding(horizontal = SpaceTokens.Phone.margin)
                 .selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

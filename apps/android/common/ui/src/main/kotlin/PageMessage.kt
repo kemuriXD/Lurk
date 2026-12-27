@@ -93,7 +93,8 @@ fun PageMessage(
                 Text(
                     text,
                     Modifier
-                        .widthIn(max = 300.dp)
+                        // A little wider than drawn, so that the lines break where the drawings break them.
+                        .widthIn(max = 310.dp)
                         .testTag(PageMessageTags.TEXT)
                         .capTrim(TextTokens.Phone.body.fontSize),
                     color = Tokens.color.textQuiet,
