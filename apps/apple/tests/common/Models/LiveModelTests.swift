@@ -70,7 +70,7 @@ struct LiveModelTests {
         model.choose(.kick)
         #expect(!model.isChoosingFilter)
         #expect(feed.asked == ["filter KICK"])
-        #expect(model.place == nil)
+        #expect(model.returnsToTop == 1)
     }
 
     @Test func aPullAsksAgainAndShowsItUntilTheAnswerIsIn() async {

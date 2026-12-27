@@ -8,9 +8,11 @@ struct Spinner: View {
     var progress: Double?
     @Environment(\.colors) private var colors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.holdsStill) private var holdsStill
 
     var body: some View {
-        Arc(colour: colors.accent, side: side, progress: progress, turning: progress == nil && !reduceMotion)
+        let turning = progress == nil && !reduceMotion && !holdsStill
+        Arc(colour: colors.accent, side: side, progress: progress, turning: turning)
             .frame(width: side, height: side)
     }
 }

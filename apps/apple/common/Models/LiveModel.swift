@@ -6,12 +6,14 @@ import Observation
 @Observable
 final class LiveModel {
     private(set) var snapshot = LiveSnapshot()
-    /// The row the list stands at, so that a new order comes in around it.
-    var place: String?
+    /// Goes up each time the list is to go back to its top.
+    private(set) var returnsToTop = 0
     var isChoosingFilter = false
     /// Set from a pull until the answer is in.
     private(set) var isPulled = false
     var onWatch: (Lurk.core.model.Stream) -> Void = { _ in }
+    /// Told the rows of a new list before it is shown.
+    @ObservationIgnored var willShow: ([StreamRowModel]) -> Void = { _ in }
 
     @ObservationIgnored private let feed: any LiveFeed
     @ObservationIgnored private let patience: Duration
@@ -37,7 +39,9 @@ final class LiveModel {
     /// Takes in every state until cancelled. The core loads only meanwhile.
     func follow() async {
         await feed.follow { state in
-            snapshot = copy(state)
+            let next = copy(state)
+            willShow(next.rows)
+            snapshot = next
             if !snapshot.refreshing { isPulled = false }
         }
     }
@@ -82,7 +86,7 @@ final class LiveModel {
     }
 
     func toTop() {
-        place = nil
+        returnsToTop += 1
     }
 
     private func refresh() {

@@ -7,9 +7,10 @@ struct LiveDot: View {
     let moving: Bool
     @Environment(\.colors) private var colors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.holdsStill) private var holdsStill
 
     var body: some View {
-        DotLayers(colour: colors.live, moving: moving && !reduceMotion)
+        DotLayers(colour: colors.live, moving: moving && !reduceMotion && !holdsStill)
             .frame(width: LiveDotView.side, height: LiveDotView.side)
             .accessibilityHidden(true)
     }
