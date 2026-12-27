@@ -1,0 +1,4 @@
+PRODUCT_NAME = $(TARGET_NAME)
+PRODUCT_BUNDLE_IDENTIFIER = io.github.kemurixd.lurk.remotetests
+// They run beside the app and press the buttons of its remote.
+TEST_TARGET_NAME = LurkTV

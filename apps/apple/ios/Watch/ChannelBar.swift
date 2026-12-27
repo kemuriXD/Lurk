@@ -10,9 +10,7 @@ struct ChannelBar: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Picture(address: channel.avatar, channel: "avatar \(channel.id)")
-                    .frame(width: 44, height: 44)
-                    .clipShape(Circle())
+                Avatar(address: channel.avatar, channel: channel.id, side: 44)
                 about
                 follow
             }

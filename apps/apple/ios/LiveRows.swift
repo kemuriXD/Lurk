@@ -57,45 +57,12 @@ struct LiveMessage: View {
     let model: LiveModel
 
     var body: some View {
-        switch model.snapshot.page {
-        case .offline:
-            message(.wifiOff, "You're offline", "Lurk will load this page as soon as you have a connection.") {
-                MessageButton(title: "Try again") { model.retry() }
-            }
-        case let .quiet(on, instead):
-            quiet(on: on, instead: instead)
-        case let .notResponding(service):
-            let title = service.map { "\($0.name) isn't responding" } ?? "Twitch and Kick aren't responding"
-            message(.alert, title, nil) {
-                MessageButton(title: "Try again") { model.retry() }
-            }
-        case .loading, .channels:
-            EmptyView()
-        }
-    }
-
-    @ViewBuilder
-    private func quiet(on: Service?, instead: Service?) -> some View {
-        if let on, let instead {
-            let text = "Plenty of people are live on \(instead.name), though."
-            message(.moon, "It's quiet on \(on.name) right now", text) {
-                MessageButton(title: "Watch \(instead.name) instead", mark: instead) {
-                    model.choose(instead == .twitch ? .twitch : .kick)
+        if let message = ListMessage(model.snapshot.page) {
+            CentredMessage {
+                PageMessage(icon: message.icon, title: message.title, text: message.text) {
+                    MessageButton(title: message.button, mark: message.mark) { model.answer(message) }
                 }
             }
-        } else {
-            let title = on.map { "It's quiet on \($0.name) right now" } ?? "It's quiet right now"
-            message(.moon, title, nil) {
-                MessageButton(title: "Try again") { model.retry() }
-            }
-        }
-    }
-
-    private func message(
-        _ icon: IconName, _ title: String, _ text: String?, @ViewBuilder buttons: () -> some View
-    ) -> some View {
-        CentredMessage {
-            PageMessage(icon: icon, title: title, text: text, buttons: buttons)
         }
     }
 }

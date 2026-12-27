@@ -15,6 +15,9 @@ final class LiveModel {
     /// Told the rows of a new list before it is shown.
     @ObservationIgnored var willShow: ([StreamRowModel]) -> Void = { _ in }
 
+    /// Told after a new state has been copied, before anything is drawn from it.
+    @ObservationIgnored var didShow: () -> Void = {}
+
     @ObservationIgnored private let feed: any LiveFeed
     @ObservationIgnored private let patience: Duration
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
@@ -43,6 +46,7 @@ final class LiveModel {
             willShow(next.rows)
             snapshot = next
             if !snapshot.refreshing { isPulled = false }
+            didShow()
         }
     }
 

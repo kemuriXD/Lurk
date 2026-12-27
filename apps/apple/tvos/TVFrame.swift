@@ -1,0 +1,71 @@
+import SwiftUI
+
+/// The whole TV app: the menu and its pages, a stream over them, and the opening over everything.
+struct TVRoot<Stream: View>: View {
+    let model: TVModel
+    /// What is on screen while a stream is open. It takes the focus and Back, and ends with `model.streamClosed()`.
+    @ViewBuilder let stream: Stream
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        ZStack {
+            TVFrame(model: model)
+                .opacity(model.isWatching ? 0 : 1)
+                .accessibilityHidden(model.isWatching || model.isOpening)
+            if model.isWatching { stream }
+            if model.isOpening {
+                Opening { model.openingEnded() }
+            }
+        }
+        .ignoresSafeArea()
+        .task(id: model.followsList) {
+            if model.followsList { await model.live.follow() }
+        }
+        .onChange(of: phase) { _, now in
+            if now == .background { model.wentAway() }
+            if now == .active { model.cameBack() }
+        }
+    }
+}
+
+/// The pages with the menu beside them, and over them while it is open.
+struct TVFrame: View {
+    let model: TVModel
+    @FocusState private var focused: TVSpot?
+    @Environment(\.colors) private var colors
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let focus = TVFocus(model: model, state: $focused)
+        ZStack(alignment: .topLeading) {
+            colors.background
+            switch model.place {
+            case .following: TVFollowing(focus: focus)
+            default: TVBrowse(focus: focus)
+            }
+            RailShade().opacity(model.isMenuOpen ? 1 : 0)
+            Rail(focus: focus)
+        }
+        .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.isMenuOpen)
+        .onExitCommand(perform: model.back)
+        .onChange(of: focused) { _, spot in moved(to: spot) }
+        .onChange(of: model.wish, initial: true) { _, wish in follow(wish) }
+    }
+
+    private func moved(to spot: TVSpot?) {
+        model.focusMoved(to: spot)
+        guard !model.isWatching else { return }
+        if model.isWishOpen {
+            follow(model.wish)
+        } else if spot == nil {
+            // The system found nothing to focus, or what had it is no longer there.
+            model.focusWasLost()
+        }
+    }
+
+    /// What is wished for may only be drawn, or let in, with the change that led to the wish.
+    private func follow(_ wish: TVModel.Wish) {
+        Task { focused = wish.spot }
+    }
+}

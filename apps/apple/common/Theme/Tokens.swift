@@ -111,7 +111,8 @@ enum Tokens {
             static let contentStart: CGFloat = 112
             static let contentWidth: CGFloat = 800
             static let firstRow: CGFloat = 92
-            static let browseStep: CGFloat = 193
+            static let channelStep: CGFloat = 175
+            static let categoryStep: CGFloat = 193
             static let spotlightStep: CGFloat = 206
             static let pictureWidth: CGFloat = 188
             static let pictureHeight: CGFloat = 106

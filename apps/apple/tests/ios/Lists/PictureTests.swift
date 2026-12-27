@@ -31,7 +31,8 @@ struct PictureTests {
             return await plainPicture(width: 40, height: 40, colour: .red)
         }
         let screen = try Screen(Host(row: row).environment(\.pictures, pictures))
-        await settle(for: 0.3)
+        // As long as a busy machine needs.
+        await settle(until: { (try? isRed(screen)) == true }, for: 20)
         return screen
     }
 
