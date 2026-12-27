@@ -1,29 +1,9 @@
 import LurkShared
-import SnapshotTesting
 import SwiftUI
 import Testing
 import UIKit
 
 @testable import LurkApple
-
-/// Systems draw text a little differently, so the pictures of the pages are recorded and compared on one.
-enum PictureSystem {
-    static var isThisOne: Bool {
-        let version = ProcessInfo.processInfo.operatingSystemVersion
-        return version.majorVersion == 27 && version.minorVersion == 2
-    }
-
-    /// Set where a run without the pictures must not pass.
-    static var isRequired: Bool {
-        ProcessInfo.processInfo.environment["LURK_PICTURES"] == "required"
-    }
-}
-
-struct PictureSystemTests {
-    @Test func thePicturesAreNotSkippedWhereTheyAreRequired() {
-        #expect(!PictureSystem.isRequired || PictureSystem.isThisOne, "Run these tests on iOS 27.2")
-    }
-}
 
 /// Each signed-off frame of the lists, with channels that no one has.
 @MainActor
@@ -198,16 +178,5 @@ struct ListPictures {
         defer { screen.close() }
         await settle(for: 0.3)
         screen.compare(name, testName: testName)
-    }
-}
-
-extension Screen {
-    /// A missing picture is written and fails the run. Few pixels may differ: an icon or a badge is only a few
-    /// thousandths of a page.
-    func compare(_ name: String, testName: String, file: StaticString = #filePath) {
-        assertSnapshot(
-            of: image(), as: .image(precision: 0.9998, perceptualPrecision: 0.98, scale: 2), named: name, file: file,
-            testName: testName.prefix { $0 != "(" }.description
-        )
     }
 }

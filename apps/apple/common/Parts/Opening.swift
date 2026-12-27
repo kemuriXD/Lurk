@@ -11,7 +11,11 @@ struct OpeningClock {
 struct Opening: View {
     static let length = Duration.milliseconds(970)
     /// How far the logo stands above the middle of the screen.
-    static let lift: CGFloat = -35.5
+    #if os(tvOS)
+        static let lift: CGFloat = 0
+    #else
+        static let lift: CGFloat = -35.5
+    #endif
 
     private static let fading = 0.12
 
@@ -54,6 +58,7 @@ struct OpeningFrame: View {
         ZStack {
             colors.background
             Logo(out: out, eyelid: eyelid)
+                .scaleEffect(Geist.pointsPerUnit)
                 .offset(y: Opening.lift)
         }
         .ignoresSafeArea()

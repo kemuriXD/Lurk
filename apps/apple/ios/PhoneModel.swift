@@ -1,4 +1,3 @@
-import LurkShared
 import Observation
 import UIKit
 
@@ -19,7 +18,7 @@ final class PhoneModel {
     /// Told the ways the screen may stand, each time they change.
     @ObservationIgnored var onTurn: (UIInterfaceOrientationMask) -> Void = { _ in }
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
-    @ObservationIgnored private var leftAt: ContinuousClock.Instant?
+    @ObservationIgnored private var absence = Absence()
 
     init(live: LiveModel, watch: WatchModel, now: @escaping () -> ContinuousClock.Instant = { .now }) {
         self.live = live
@@ -43,7 +42,7 @@ final class PhoneModel {
 
     func wentAway() {
         isAway = true
-        leftAt = now()
+        absence.began(at: now())
         watch.wentAway()
     }
 
@@ -55,10 +54,7 @@ final class PhoneModel {
 
     /// Before the stream is told that the app is back, so that one from hours ago isn't loaded only to be closed.
     private func startFreshAfterLong() {
-        guard let leftAt else { return }
-        self.leftAt = nil
-        let away = (now() - leftAt).components.seconds * 1000
-        guard Lurk.feature.common.startsFresh(awayMillis: away, playing: watch.isPlaying) else { return }
+        guard absence.ended(at: now(), playing: watch.isPlaying) else { return }
         watch.close()
         tab = .browse
         live.isChoosingFilter = false

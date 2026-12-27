@@ -24,13 +24,26 @@ struct RunningTime: View {
     }
 
     private func text(at date: Date) -> some View {
-        Text(Lurk.feature.common.formatRunningTime(startedAtMillis: millis(startedAt), nowMillis: millis(date)))
+        Text(Lurk.feature.common.formatRunningTime(startedAtMillis: startedAt.millis, nowMillis: date.millis))
             .textStyle(style)
             .accessibilityValue(isLive ? "Live" : "Behind live")
             .accessibilityAddTraits(.updatesFrequently)
     }
+}
 
-    private func millis(_ date: Date) -> Int64 {
-        Int64((date.timeIntervalSince1970 * 1000).rounded())
+/// The same in hours and minutes, for a list whose cards share one clock.
+struct ShortRunningTime: View {
+    let startedAt: Date
+    let now: Date
+    let style: TextToken
+
+    var body: some View {
+        Text(Lurk.feature.common.formatRunningTimeShort(startedAtMillis: startedAt.millis, nowMillis: now.millis))
+            .textStyle(style)
+            .monospacedDigit()
     }
+}
+
+extension Date {
+    fileprivate var millis: Int64 { Int64((timeIntervalSince1970 * 1000).rounded()) }
 }

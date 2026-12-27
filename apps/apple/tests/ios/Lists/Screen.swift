@@ -27,13 +27,10 @@ struct Screen {
     }
 
     /// Drawn at twice the size of its points on every device.
-    func image() -> UIImage {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
-        format.preferredRange = .standard
-        return UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-        }
+    func image() -> UIImage { window.picture(scale: 2) }
+
+    func compare(_ name: String, testName: String, file: StaticString = #filePath) {
+        comparePicture(image(), name, testName: testName, file: file)
     }
 
     func close() {
