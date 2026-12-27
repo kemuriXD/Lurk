@@ -2,30 +2,13 @@ package io.github.kemurixd.lurk.android.phone
 
 import android.app.Application
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import coil3.ColorImage
-import coil3.annotation.ExperimentalCoilApi
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.dropbox.differ.SimpleImageComparator
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.RoborazziOptions
-import com.github.takahirom.roborazzi.ThresholdValidator
-import com.github.takahirom.roborazzi.captureScreenRoboImage
-import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
@@ -43,56 +26,17 @@ private const val SMALL = "w360dp-h800dp-xhdpi"
 /** The height of the status bar in the drawings. */
 private val STATUS_BAR = 50.dp
 
-/** Stand-ins for previews, so that the pictures show no one. */
-private val Pictures =
-    listOf(0xFF2E4A62, 0xFF5B3A5E, 0xFF35584A, 0xFF6B4A34, 0xFF3F4270, 0xFF5E3440)
-
 /**
  * The phone's frames as they were signed off, drawn with made-up channels. Each is compared with its picture in
  * `src/test/snapshots`. Renders can differ a little between systems at the edges of letters, so a pixel may be off by a
  * hair and one in a thousand may differ before a check fails.
  */
-@OptIn(ExperimentalRoborazziApi::class, ExperimentalCoilApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = PHONE)
 class PhoneScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
-
-    private val options =
-        RoborazziOptions(
-            compareOptions =
-                RoborazziOptions.CompareOptions(
-                    imageComparator = SimpleImageComparator(maxDistance = 0.01f),
-                    resultValidator = ThresholdValidator(0.001f),
-                ),
-        )
-
-    @Composable
-    private fun Pictured(
-        light: Boolean = false,
-        fontScale: Float = 1f,
-        content: @Composable () -> Unit,
-    ) {
-        val previews =
-            AsyncImagePreviewHandler { request ->
-                val index =
-                    request.data
-                        .toString()
-                        .substringAfterLast('/')
-                        .substringBefore('.')
-                        .toInt()
-                ColorImage(Color(Pictures[index % Pictures.size]).toArgb(), width = 320, height = 180)
-            }
-        CompositionLocalProvider(
-            LocalInspectionMode provides true,
-            LocalAsyncImagePreviewHandler provides previews,
-            LocalDensity provides Density(LocalDensity.current.density, fontScale),
-        ) {
-            LurkTheme(light, content)
-        }
-    }
 
     private fun show(
         live: TopLiveUiState,
@@ -112,7 +56,7 @@ class PhoneScreenshotTest {
     private fun settle() = compose.mainClock.advanceTimeBy(SETTLE_MILLIS)
 
     private fun capture(name: String) {
-        captureScreenRoboImage("src/test/snapshots/$name.png", roborazziOptions = options)
+        capturePicture(name)
     }
 
     private fun shoot(

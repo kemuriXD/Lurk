@@ -38,5 +38,6 @@ dependencies {
 
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.media3.session)
+    testImplementation(libs.ktor.client.mock)
     testImplementation(project(":shared:feature:testing"))
 }

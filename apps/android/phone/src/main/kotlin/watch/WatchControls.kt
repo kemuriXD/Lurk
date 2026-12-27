@@ -1,0 +1,226 @@
+package io.github.kemurixd.lurk.android.phone.watch
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.common.ui.later
+import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
+import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
+import io.github.kemurixd.lurk.android.phone.R
+import io.github.kemurixd.lurk.core.model.Stream
+import io.github.kemurixd.lurk.feature.common.Feature
+import io.github.kemurixd.lurk.feature.player.WatchIntent
+import io.github.kemurixd.lurk.feature.player.WatchUiState
+import io.github.kemurixd.lurk.feature.player.WatchView
+import kotlin.time.Instant
+
+private const val FADE_MILLIS = 150
+
+/** Makes the controls readable on any picture: darker towards the bottom, and at the very top. */
+private val UprightShade =
+    listOf(
+        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.6f)),
+        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.72f), 0.4f to Color.Transparent),
+    )
+
+/** What lies over the picture of an upright phone. */
+@Composable
+internal fun UprightPicture(
+    stream: Stream,
+    state: WatchUiState,
+    onIntent: (WatchIntent) -> Unit,
+    onTurn: () -> Unit,
+    now: () -> Instant,
+) {
+    if (!state.view.hasControls) {
+        VideoMessage(state.view, stream.channel.platform, onIntent, gap = 16.dp, dim = uprightDim(state.view))
+        TopRow(onIntent, Modifier.padding(horizontal = 20.dp, vertical = 16.dp))
+        return
+    }
+    Buffering(state)
+    Fading(state.controls) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(UprightShade[0])
+                .background(UprightShade[1])
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            TopRow(onIntent)
+            PlayPause(state, onIntent, size = 44.dp)
+            BottomRow {
+                LiveTime(stream, state, onIntent, TextTokens.Phone.time, now)
+                Spacer(Modifier.weight(1f))
+                VideoButton(R.drawable.ic_fullscreen, R.string.full_screen, onClick = onTurn)
+            }
+        }
+    }
+}
+
+/** Whether the view has the controls of a picture, rather than a message. */
+internal val WatchView.hasControls: Boolean get() = this == WatchView.PLAYING || this == WatchView.PAUSED
+
+private const val DIM_WAITING = 0.72f
+private const val DIM_OVER = 0.9f
+
+private fun uprightDim(view: WatchView): Float =
+    if (view == WatchView.STARTING || view == WatchView.RECONNECTING) DIM_WAITING else DIM_OVER
+
+@Composable
+internal fun Fading(
+    visible: Boolean,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible,
+        Modifier.fillMaxSize(),
+        enter = fadeIn(tween(FADE_MILLIS)),
+        exit = fadeOut(tween(FADE_MILLIS)),
+    ) { content() }
+}
+
+/** The picture waits for more of the stream. The pause button has this place while the controls are up. */
+@Composable
+internal fun Buffering(state: WatchUiState) {
+    if (state.buffering && !state.controls) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { VideoSpinner() }
+    }
+}
+
+@Composable
+private fun TopRow(
+    onIntent: (WatchIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier.fillMaxWidth().semantics {
+            isTraversalGroup = true
+            traversalIndex = TOP
+        },
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        CloseButton(onIntent)
+        PlayerButtons()
+    }
+}
+
+// The order for a screen reader. By place alone the picture, which is behind all of them, would mix them up.
+internal const val TOP = 1f
+internal const val MIDDLE = 2f
+internal const val BOTTOM = 3f
+
+@Composable
+internal fun BottomRow(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().semantics {
+            isTraversalGroup = true
+            traversalIndex = BOTTOM
+        },
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+internal fun CloseButton(
+    onIntent: (WatchIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) = VideoButton(
+    R.drawable.ic_down,
+    R.string.close_stream,
+    onClick = { onIntent(WatchIntent.Close) },
+    modifier = modifier,
+    size = 26.dp,
+)
+
+@Composable
+internal fun PlayerButtons(modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+        VideoButton(R.drawable.ic_pip, R.string.picture_in_picture, later = Feature.PIP)
+        VideoButton(R.drawable.ic_sliders, R.string.player_settings, later = Feature.PLAYER_MENU)
+    }
+}
+
+@Composable
+internal fun PlayPause(
+    state: WatchUiState,
+    onIntent: (WatchIntent) -> Unit,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val paused = state.view == WatchView.PAUSED
+    VideoButton(
+        if (paused) R.drawable.ic_play else R.drawable.ic_pause,
+        if (paused) R.string.play else R.string.pause,
+        onClick = { onIntent(WatchIntent.PlayPause) },
+        modifier = modifier.semantics { traversalIndex = MIDDLE },
+        size = size,
+    )
+}
+
+/**
+ * An icon on the picture. Only the icon takes room, as drawn; a finger may land up to 24 from its middle. With [later]
+ * it is drawn for a page that doesn't exist yet.
+ */
+@Composable
+internal fun VideoButton(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {},
+    size: Dp = 22.dp,
+    later: Feature? = null,
+) {
+    Icon(
+        painterResource(icon),
+        contentDescription = stringResource(label),
+        modifier =
+            modifier
+                .then(later?.let { Modifier.later(it) } ?: Modifier)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = ripple(bounded = false, radius = 24.dp),
+                    role = Role.Button,
+                    onClick = onClick,
+                ).size(size),
+        tint = Tokens.color.onVideo,
+    )
+}
