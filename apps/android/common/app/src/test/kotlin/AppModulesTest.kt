@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.android.common.app
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
@@ -9,7 +10,6 @@ import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
 import io.github.kemurixd.lurk.feature.player.NowPlaying
 import io.github.kemurixd.lurk.feature.player.PlayerEngine
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
-import io.github.kemurixd.lurk.feature.testing.FakePlayerEngine
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -18,7 +18,6 @@ import org.junit.runner.RunWith
 import org.koin.core.Koin
 import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
-import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
@@ -34,10 +33,7 @@ class AppModulesTest {
     ) {
         val app =
             koinApplication {
-                modules(
-                    appModules(ApplicationProvider.getApplicationContext(), refresh) +
-                        module { single<PlayerEngine> { FakePlayerEngine() } },
-                )
+                modules(appModules(ApplicationProvider.getApplicationContext(), refresh))
             }
         try {
             app.koin.check()
@@ -52,6 +48,8 @@ class AppModulesTest {
         get<SpotlightViewModel>()
         get<WatchViewModel>()
         assertSame(get<NowPlaying>(), get<NowPlaying>())
+        // The one the picture is taken from is the one that plays.
+        assertSame<PlayerEngine>(get<Media3PlayerEngine>(), get<PlayerEngine>())
         assertEquals(setOf(Platform.TWITCH, Platform.KICK), get<List<StreamingPlatform>>().map { it.id }.toSet())
     }
 
