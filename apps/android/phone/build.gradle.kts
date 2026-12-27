@@ -6,4 +6,10 @@ dependencies {
     implementation(project(":apps:android:common:ui"))
     implementation(project(":apps:android:common:app"))
     implementation(libs.compose.foundation)
+    implementation(libs.activity.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.koin.compose.viewmodel)
+
+    testImplementation(project(":shared:feature:testing"))
+    testImplementation(libs.androidx.test.core)
 }
