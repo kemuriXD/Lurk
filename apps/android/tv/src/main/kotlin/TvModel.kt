@@ -4,9 +4,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import io.github.kemurixd.lurk.android.tv.spotlight.SpotlightPage
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.LivePage
+import io.github.kemurixd.lurk.feature.browse.SpotlightUiState
 import io.github.kemurixd.lurk.feature.browse.TopLiveIntent
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
@@ -30,6 +32,7 @@ import io.github.kemurixd.lurk.feature.common.tvBack
 internal class TvModel(
     live: TopLiveUiState,
     private val onIntent: (TopLiveIntent) -> Unit,
+    val spotlight: SpotlightPage,
     private val now: () -> Long,
 ) : ViewModel() {
     /** What Browse shows. */
@@ -61,8 +64,8 @@ internal class TvModel(
     /** Whether a stream plays or is on its way. */
     var isPlaying: () -> Boolean = { false }
 
-    /** The list is loaded and refreshed only while it can be seen. */
-    val followsList: Boolean get() = place == TvPlace.BROWSE && leftAt == null && !isWatching
+    /** The place whose page is loaded and refreshed: the one that can be seen. */
+    val followed: TvPlace? get() = place.takeIf { leftAt == null && !isWatching }
 
     val isMenuOpen: Boolean get() = focused is TvSpot.Menu
 
@@ -80,7 +83,13 @@ internal class TvModel(
             }
 
     /** Where the focus stands on the page, or comes back to. */
-    val onPage: TvSpot get() = if (place == TvPlace.BROWSE) inHeader ?: home else TvSpot.BrowseLive
+    val onPage: TvSpot
+        get() =
+            when (place) {
+                TvPlace.SPOTLIGHT -> spotlight.spot
+                TvPlace.BROWSE -> inHeader ?: home
+                else -> TvSpot.BrowseLive
+            }
 
     /** What a press of Back does now. Leaving a stream and what lies over it is up to them. */
     val back: TvBackStep
@@ -88,22 +97,44 @@ internal class TvModel(
             tvBack(
                 layerOpen = false,
                 watching = isWatching,
-                onFirstRow = place != TvPlace.BROWSE || grid.isAtFirstRow || onPage !is TvSpot.Card,
+                onFirstRow = isAtFirstRow,
                 onRail = isMenuOpen,
             )
+
+    private val isAtFirstRow: Boolean
+        get() =
+            when (place) {
+                TvPlace.SPOTLIGHT -> spotlight.isAtFirstRow
+                TvPlace.BROWSE -> grid.isAtFirstRow || onPage !is TvSpot.Card
+                else -> true
+            }
 
     /** Takes in what the list has become. The focus stays with the page it is on. */
     fun show(state: TopLiveUiState) {
         live = state
-        grid = grid.update(state.streams.map { it.key })
+        grid = grid.update(state.wholeRows())
         if (!isMenuOpen) focused = onPage
+    }
+
+    /** Takes in what Spotlight has become. The core is told when that puts the focus on something else. */
+    fun showSpotlight(state: SpotlightUiState) {
+        spotlight.show(state)
+        if (place == TvPlace.SPOTLIGHT && !isMenuOpen && focused != onPage) focus(onPage)
     }
 
     /** Gives the focus to [spot] if it is there to have it. */
     fun focus(spot: TvSpot) {
         if (isWatching || !stands(spot)) return
         focused = spot
-        if (spot is TvSpot.Menu || place != TvPlace.BROWSE) return
+        if (spot is TvSpot.Menu) return
+        when (place) {
+            TvPlace.SPOTLIGHT -> spotlight.focus(spot)
+            TvPlace.BROWSE -> focusInBrowse(spot)
+            else -> Unit
+        }
+    }
+
+    private fun focusInBrowse(spot: TvSpot) {
         inHeader = spot.takeIf { it == TvSpot.LiveChannels || it is TvSpot.Filter }
         if (spot is TvSpot.Card) {
             grid = grid.focus(spot.id)
@@ -122,8 +153,9 @@ internal class TvModel(
         when (spot) {
             is TvSpot.Menu -> open(spot.place)
             is TvSpot.Filter -> choose(spot)
-            is TvSpot.Card -> watch(spot)
-            TvSpot.Answer -> answer()
+            is TvSpot.Card -> watch(live.streams.firstOrNull { it.key == spot.id })
+            TvSpot.Watch, is TvSpot.InRow -> watch(spotlight.stream(spot))
+            TvSpot.Answer -> if (place == TvPlace.SPOTLIGHT) spotlight.answer() else answer()
             TvSpot.BrowseLive -> open(TvPlace.BROWSE)
             TvSpot.LiveChannels, TvSpot.Loading -> Unit
         }
@@ -132,8 +164,8 @@ internal class TvModel(
     fun goBack() {
         when (back) {
             TvBackStep.FIRST_ROW -> {
-                grid = grid.toFirstRow()
-                focus(home)
+                if (place == TvPlace.SPOTLIGHT) spotlight.toFirstRow() else grid = grid.toFirstRow()
+                focus(onPage)
             }
 
             TvBackStep.TO_RAIL -> {
@@ -171,6 +203,7 @@ internal class TvModel(
         }
         grid = grid.startOver()
         inHeader = null
+        spotlight.startOver()
         open(TvPlace.BROWSE)
     }
 
@@ -190,8 +223,7 @@ internal class TvModel(
         onIntent(if (other == null) TopLiveIntent.Refresh else TopLiveIntent.SelectFilter(other.filter))
     }
 
-    private fun watch(card: TvSpot.Card) {
-        val stream = live.streams.firstOrNull { it.key == card.id }
+    private fun watch(stream: Stream?) {
         val open = onWatch
         if (isOpening || stream == null || open == null) return
         isWatching = true
@@ -215,8 +247,19 @@ internal class TvModel(
             TvSpot.BrowseLive -> place == TvPlace.FOLLOWING
             TvSpot.LiveChannels, is TvSpot.Filter -> place == TvPlace.BROWSE
             is TvSpot.Card -> place == TvPlace.BROWSE && home is TvSpot.Card && spot.id in grid.ids
-            TvSpot.Loading, TvSpot.Answer -> place == TvPlace.BROWSE && home == spot
+            TvSpot.Watch, is TvSpot.InRow -> place == TvPlace.SPOTLIGHT && spotlight.stands(spot)
+            TvSpot.Loading, TvSpot.Answer -> onPage == spot || (place == TvPlace.BROWSE && home == spot)
         }
+}
+
+/**
+ * The channels to show. While more can be loaded, a last row that isn't full waits for the next page: moving down into
+ * it would lead to another column.
+ */
+private fun TopLiveUiState.wholeRows(): List<String> {
+    val ids = streams.map { it.key }
+    val whole = ids.size - ids.size % RowScroll.COLUMNS
+    return if (canLoadMore && whole > 0) ids.take(whole) else ids
 }
 
 private val Platform.filter: PlatformFilter

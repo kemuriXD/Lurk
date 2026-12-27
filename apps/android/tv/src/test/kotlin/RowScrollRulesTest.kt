@@ -105,4 +105,18 @@ class RowScrollRulesTest {
         assertEquals("c117", grid(118, on = 115).neighbour(TvMove.DOWN))
         assertEquals("c116", grid(118, on = 112).neighbour(TvMove.DOWN))
     }
+
+    private fun RowScroll.move(way: TvMove) = focus(checkNotNull(neighbour(way)))
+
+    @Test
+    fun pastAShortLastRowTheColumnIsStillTheSame() {
+        val end = grid(118, on = 115).move(TvMove.DOWN)
+        assertEquals("c117", end.focusedId)
+        assertEquals("c115", end.move(TvMove.UP).focusedId)
+        assertEquals("c123", end.update(ids(0 until 160)).move(TvMove.DOWN).focusedId)
+        assertEquals("c3", end.toFirstRow().focusedId)
+
+        // Moving along the row chooses a new one.
+        assertEquals("c112", end.move(TvMove.LEFT).move(TvMove.UP).focusedId)
+    }
 }

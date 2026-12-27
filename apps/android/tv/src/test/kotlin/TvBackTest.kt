@@ -20,6 +20,7 @@ import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.feature.browse.LivePage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -135,9 +136,9 @@ class TvBackTest {
     fun theTimeAwayIsCountedFromTheScreen() {
         openWithStreams()
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        assertFalse(tv.model.followsList)
+        assertNull(tv.model.followed)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        assertTrue(tv.model.followsList)
+        assertEquals(TvPlace.BROWSE, tv.model.followed)
         tv.press(Key.DirectionDown)
         tv.assertFocused(card(4))
     }

@@ -22,8 +22,7 @@ internal enum class TvPlace(
     val isReady: Boolean
         get() =
             when (this) {
-                SPOTLIGHT -> false
-                FOLLOWING, BROWSE -> true
+                SPOTLIGHT, FOLLOWING, BROWSE -> true
                 SEARCH -> Features.ready(Feature.SEARCH)
                 SETTINGS -> Features.ready(Feature.SETTINGS)
             }

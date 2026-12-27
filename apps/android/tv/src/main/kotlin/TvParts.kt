@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,12 +18,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.FocusLook
 import io.github.kemurixd.lurk.android.common.ui.PlatformBadge
@@ -33,6 +38,7 @@ import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.common.ui.tvFocus
 import io.github.kemurixd.lurk.core.model.Platform
+import kotlinx.coroutines.delay
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 /** A page's title with what stands beside it. */
@@ -95,12 +101,13 @@ internal fun TvPill(
     focused: Boolean,
     modifier: Modifier = Modifier,
     marks: List<Platform> = emptyList(),
+    ground: Color = Tokens.color.surface,
 ) {
     val colors = Tokens.color
     Row(
         modifier
             .height(PILL_HEIGHT)
-            .background(colors.surface, CircleShape)
+            .background(ground, CircleShape)
             .tvFocus(FocusLook.FILL, PILL_HEIGHT / 2, colors.text) { focused }
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -187,4 +194,31 @@ internal fun TvNotice(
         )
         Text(text, color = Tokens.color.text, style = TextTokens.Tv.chip, maxLines = 1)
     }
+}
+
+/** A part of the shape that a page has while it loads. */
+@Composable
+internal fun TvBlock(
+    width: Dp,
+    height: Dp,
+    corner: Dp,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Spacer(modifier.size(width, height).background(color, RoundedCornerShape(corner)))
+}
+
+private const val MINUTE_MILLIS = 60_000L
+
+/** The time in milliseconds, anew with every full minute. */
+@Composable
+internal fun rememberMinute(now: () -> Long): () -> Long {
+    val minute =
+        produceState(now(), now) {
+            while (true) {
+                value = now()
+                delay(MINUTE_MILLIS - value % MINUTE_MILLIS)
+            }
+        }
+    return remember(minute) { { minute.value } }
 }

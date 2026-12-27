@@ -18,6 +18,15 @@ internal sealed interface TvSpot {
         val id: String,
     ) : TvSpot
 
+    /** The button below Spotlight's big channel. */
+    data object Watch : TvSpot
+
+    /** A channel in a row of Spotlight. Without a [card] it is the row itself, while that is on its way. */
+    data class InRow(
+        val row: String,
+        val card: String?,
+    ) : TvSpot
+
     /** The page while its list is on the way. Nothing shows that it has the focus. */
     data object Loading : TvSpot
 

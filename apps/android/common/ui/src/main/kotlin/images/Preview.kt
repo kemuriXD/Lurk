@@ -11,6 +11,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
 import okhttp3.OkHttpClient
@@ -35,6 +36,8 @@ fun lurkImageLoader(context: Context): ImageLoader =
 /**
  * A channel's live preview. Its address changes every few minutes, so the picture shown before stays until the new one
  * has arrived. A size that is not at hand yet starts with the one another part of the app has shown.
+ *
+ * [onAnswer] is called with true once there is something to see, and with false when nothing will come.
  */
 @Composable
 fun Preview(
@@ -42,6 +45,7 @@ fun Preview(
     channel: Any,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    onAnswer: (Boolean) -> Unit = {},
 ) {
     var before by remember(channel) { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -59,6 +63,13 @@ fun Preview(
         contentDescription = null,
         modifier = modifier,
         contentScale = contentScale,
-        onSuccess = { before = url },
+        onState = { state ->
+            if (state is AsyncImagePainter.State.Success) before = url
+            if (state.painter != null) {
+                onAnswer(true)
+            } else if (state is AsyncImagePainter.State.Error) {
+                onAnswer(false)
+            }
+        },
     )
 }

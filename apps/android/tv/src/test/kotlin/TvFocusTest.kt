@@ -98,14 +98,16 @@ class TvFocusTest {
         tv.press(Key.DirectionLeft)
         tv.assertFocused(browse)
         compose.onNodeWithTag(browse.tag).assertIsSelected()
-        listOf(TvPlace.SPOTLIGHT, TvPlace.SEARCH, TvPlace.SETTINGS).forEach {
+        listOf(TvPlace.SEARCH, TvPlace.SETTINGS).forEach {
             compose.onNodeWithTag(TvSpot.Menu(it).tag).assertIsNotEnabled()
         }
 
         tv.press(Key.DirectionDown, times = 3)
         tv.assertFocused(browse)
-        tv.press(Key.DirectionUp, times = 3)
+        tv.press(Key.DirectionUp)
         tv.assertFocused(following)
+        tv.press(Key.DirectionUp, times = 3)
+        tv.assertFocused(TvSpot.Menu(TvPlace.SPOTLIGHT))
 
         tv.press(Key.DirectionRight)
         tv.assertFocused(card(24))
@@ -118,6 +120,27 @@ class TvFocusTest {
         TvPlace.entries.forEach { compose.onNodeWithTag(TvSpot.Menu(it).tag).assertWidthIsEqualTo(44.dp) }
         tv.press(Key.DirectionLeft)
         compose.onNodeWithTag(browse.tag).assertWidthIsEqualTo(170.dp)
+    }
+
+    /** The bare icons are 22 wide in a box of 44, so they stand 40 from the edge, which every TV shows. */
+    @Test
+    fun theMenuStandsCloseToTheEdgeAndThePageBesideIt() {
+        fun assertPlaces() {
+            TvPlace.entries.forEach { assertEquals(it.name, 29f, tv.left(TvSpot.Menu(it)), 0.5f) }
+        }
+        tv.open()
+        assertPlaces()
+        assertEquals(112f, tv.left(card(0)), 0.5f)
+        tv.press(Key.DirectionLeft)
+        assertPlaces()
+        assertEquals(112f, tv.left(card(0)), 0.5f)
+
+        tv.press(Key.DirectionUp, times = 2)
+        tv.press(Key.DirectionCenter)
+        tv.showSpotlight(spotlight())
+        assertPlaces()
+        assertEquals(112f, tv.left(TvSpot.Watch), 0.5f)
+        assertEquals(112f, tv.left(inRow(0, 0)), 0.5f)
     }
 
     @Test
