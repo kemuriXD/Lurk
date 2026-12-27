@@ -79,7 +79,7 @@ internal fun ChannelText(
     modifier: Modifier = Modifier,
     onVideo: Boolean = false,
 ) {
-    val colors = if (onVideo) Tokens.dark else Tokens.color
+    val colors = Tokens.color
     val said =
         listOfNotNull(
             stream.displayName,

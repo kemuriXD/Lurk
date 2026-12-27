@@ -19,12 +19,14 @@ import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -32,8 +34,10 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.images.Preview
+import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.feature.player.WatchIntent
@@ -130,8 +134,20 @@ private fun Picture(
             },
         )
         Backdrop(state, hasPicture)
-        over()
+        OnVideo { over() }
     }
+}
+
+/** How far text over the video grows with the system's. The picture doesn't grow, so there is only so much room. */
+private const val LARGEST_TEXT = 1.35f
+
+/** For what lies on the video: dark in the light theme as well, and with a limit on how large its text gets. */
+@Composable
+private fun OnVideo(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val limited =
+        if (density.fontScale > LARGEST_TEXT) Density(density.density, LARGEST_TEXT) else density
+    CompositionLocalProvider(LocalDensity provides limited) { LurkTheme(light = false, content) }
 }
 
 /**

@@ -53,8 +53,7 @@ internal fun VideoMessage(
     gap: Dp,
     dim: Float,
 ) {
-    // Dark in the light theme as well: it lies on a picture.
-    val colors = Tokens.dark
+    val colors = Tokens.color
     Box(
         Modifier.fillMaxSize().background(colors.background.copy(alpha = dim)).semantics {
             isTraversalGroup = true
@@ -134,7 +133,7 @@ internal fun VideoSpinner(modifier: Modifier = Modifier) {
 private fun Line(
     text: String,
     style: TextStyle,
-    color: Color = Tokens.dark.onVideo,
+    color: Color = Tokens.color.onVideo,
 ) = Text(
     text,
     // Nobody presses anything for these to appear, so they are read out by themselves.
