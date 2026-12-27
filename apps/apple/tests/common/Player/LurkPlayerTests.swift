@@ -485,6 +485,22 @@ final class LurkPlayerTests {
         player.unload()
     }
 
+    /// The app makes its player before UIKit runs.
+    @Test func thePictureIsOnlyMadeOnceItIsNeeded() async throws {
+        var made = 0
+        let makeScreen = {
+            made += 1
+            return PlayerScreen()
+        }
+        let player = LurkPlayer(engine: engine, log: { _ in }, makeScreen: makeScreen)
+        #expect(made == 0)
+        engine.channels[1] = await Broadcast()
+        player.load(id: 1, address: Broadcast.address, play: true, behindLive: nil)
+        _ = player.screen
+        player.unload()
+        #expect(made == 1)
+    }
+
     /// Turning a phone lays the page out anew.
     @Test func anotherSurfaceTakesThePictureOver() async throws {
         try await loadAndPlay(1)

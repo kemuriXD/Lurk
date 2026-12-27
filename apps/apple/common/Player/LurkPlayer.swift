@@ -25,13 +25,15 @@ extension apple.ApplePlayerEngine: PlaybackEngine {}
 /// - No address in any log line. The system's texts can hold one, so only its error numbers are used.
 @MainActor
 final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sendable {
-    /// Where the picture is. `PlayerSurface` puts it on a page.
-    let screen = PlayerScreen()
+    /// Where the picture is. `PlayerSurface` puts it on a page. Made at first use: SwiftUI makes the app, and the app its
+    /// player, before UIKit runs, and a view can't be made until then.
+    private(set) lazy var screen = makeScreen()
 
     private let engine: any PlaybackEngine
     private let now: () -> Date
     private let log: (String) -> Void
-    private let displayMode: DisplayMode
+    private let makeScreen: () -> PlayerScreen
+    private lazy var displayMode = DisplayMode(screen: screen)
 
     private(set) var current: LoadedStream?
     /// The load before it, while its picture is still the one on screen.
@@ -52,12 +54,13 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     init(
         engine: any PlaybackEngine,
         now: @escaping () -> Date = Date.init,
-        log: @escaping (String) -> Void = LurkPlayer.systemLog
+        log: @escaping (String) -> Void = LurkPlayer.systemLog,
+        makeScreen: @escaping () -> PlayerScreen = { PlayerScreen() }
     ) {
         self.engine = engine
         self.now = now
         self.log = log
-        displayMode = DisplayMode(screen: screen)
+        self.makeScreen = makeScreen
         super.init()
         // Stream sound is what the viewer came for: it plays with the phone on silent, and other apps' sound stops.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
