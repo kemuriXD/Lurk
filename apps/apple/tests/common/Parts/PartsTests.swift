@@ -22,6 +22,14 @@ struct LiveDotTests {
         #expect(dot.core.bounds.width == 7)
     }
 
+    @Test func aLargerDotHasALargerRing() {
+        let dot = LiveDotView(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
+        #expect(dot.ring.bounds.width == 20)
+        #expect(dot.ring.cornerRadius == 10)
+        #expect(dot.core.bounds.width == 10)
+        #expect(dot.core.cornerRadius == 5)
+    }
+
     @Test func aStillDotHasNoAnimation() throws {
         let (window, dot) = try shown(moving: false)
         defer { window.isHidden = true }

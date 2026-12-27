@@ -12,11 +12,13 @@ struct Screen {
     let window: UIWindow
 
     init(
-        _ view: some View, size: CGSize = Screen.size, top: CGFloat = 62, bottom: CGFloat = 34, light: Bool = false
+        _ view: some View, size: CGSize = Screen.size, top: CGFloat = 62, bottom: CGFloat = 34, sides: CGFloat = 0,
+        light: Bool = false
     ) throws {
+        Accessibility.turnOn()
         window = try testWindow()
         window.frame = CGRect(origin: .zero, size: size)
-        let edges = EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0)
+        let edges = EdgeInsets(top: top, leading: sides, bottom: bottom, trailing: sides)
         let host = UIHostingController(rootView: view.environment(\.screenInsets, edges).lurkTheme(light: light))
         host.safeAreaRegions = []
         window.rootViewController = host

@@ -4,6 +4,7 @@ import UIKit
 /// An arc that turns while something is on its way. Like the live dot it turns on a layer.
 struct Spinner: View {
     var side: CGFloat = 28
+    var line: CGFloat = 2
     /// How much of the turn a pull has earned, while it is not yet let go. nil: it turns.
     var progress: Double?
     @Environment(\.colors) private var colors
@@ -12,7 +13,7 @@ struct Spinner: View {
 
     var body: some View {
         let turning = progress == nil && !reduceMotion && !holdsStill
-        Arc(colour: colors.accent, side: side, progress: progress, turning: turning)
+        Arc(colour: colors.accent, side: side, line: line, progress: progress, turning: turning)
             .frame(width: side, height: side)
     }
 }
@@ -20,11 +21,12 @@ struct Spinner: View {
 private struct Arc: UIViewRepresentable {
     let colour: Color
     let side: CGFloat
+    let line: CGFloat
     let progress: Double?
     let turning: Bool
 
     func makeUIView(context _: Context) -> SpinnerView {
-        SpinnerView(frame: CGRect(x: 0, y: 0, width: side, height: side))
+        SpinnerView(line: line, frame: CGRect(x: 0, y: 0, width: side, height: side))
     }
 
     func updateUIView(_ view: SpinnerView, context _: Context) {
@@ -36,11 +38,11 @@ private final class SpinnerView: UIView {
     private let arc = CAShapeLayer()
     private var isTurning = false
 
-    override init(frame: CGRect) {
+    init(line: CGFloat, frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
         arc.fillColor = nil
-        arc.lineWidth = 2
+        arc.lineWidth = line
         arc.lineCap = .round
         layer.addSublayer(arc)
     }

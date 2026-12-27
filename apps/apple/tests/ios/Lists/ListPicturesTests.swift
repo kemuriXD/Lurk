@@ -190,21 +190,23 @@ struct ListPictures {
         await settle(for: 0.3)
         try await then(screen, model)
         await settle(for: 0.6)
-        compare(screen, name, testName: testName)
+        screen.compare(name, testName: testName)
     }
 
     private func picture(_ view: some View, _ name: String, testName: String = #function) async throws {
         let screen = try Screen(view)
         defer { screen.close() }
         await settle(for: 0.3)
-        compare(screen, name, testName: testName)
+        screen.compare(name, testName: testName)
     }
+}
 
+extension Screen {
     /// A missing picture is written and fails the run. Few pixels may differ: an icon or a badge is only a few
     /// thousandths of a page.
-    private func compare(_ screen: Screen, _ name: String, testName: String) {
+    func compare(_ name: String, testName: String, file: StaticString = #filePath) {
         assertSnapshot(
-            of: screen.image(), as: .image(precision: 0.9998, perceptualPrecision: 0.98, scale: 2), named: name,
+            of: image(), as: .image(precision: 0.9998, perceptualPrecision: 0.98, scale: 2), named: name, file: file,
             testName: testName.prefix { $0 != "(" }.description
         )
     }
