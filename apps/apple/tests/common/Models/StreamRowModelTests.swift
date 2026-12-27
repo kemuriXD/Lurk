@@ -1,3 +1,4 @@
+import Foundation
 import LurkShared
 import Testing
 
@@ -13,6 +14,14 @@ struct StreamRowModelTests {
         #expect(row.viewers == "8.4K")
         #expect(row.service == .kick)
         #expect(row.picture?.absoluteString == "https://pictures.example/a.jpg")
+    }
+
+    @Test func knowsWhoseChannelItIsAndSinceWhen() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let row = StreamRowModel(sampleStream(startedAt: start, avatar: "https://pictures.example/face.jpg"))
+        #expect(row.startedAt == start)
+        #expect(row.avatar?.absoluteString == "https://pictures.example/face.jpg")
+        #expect(StreamRowModel(sampleStream(avatar: "")).avatar == nil)
     }
 
     @Test func isReadOutAsOneSentence() {

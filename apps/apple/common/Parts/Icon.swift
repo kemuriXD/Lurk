@@ -20,6 +20,7 @@ enum IconName: String {
     case play = "icon-play"
     case search = "icon-search"
     case sliders = "icon-sliders"
+    case star = "icon-star"
     case twitch = "icon-twitch"
     case wifiOff = "icon-wifi-off"
 }

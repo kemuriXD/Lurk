@@ -2,7 +2,7 @@ import LurkShared
 
 /// Controls whose page comes later. They are drawn in their place, dimmed, and can't be pressed.
 enum ComingLater: CaseIterable {
-    case signIn, categories, search, follow, chat, playerMenu, pip, channelPage
+    case signIn, categories, search, follow, chat, playerMenu, pip, channelPage, settings
 
     /// Read from the core once, however often a view asks.
     private static let ready: Set<ComingLater> = Set(
@@ -21,6 +21,7 @@ enum ComingLater: CaseIterable {
         case .playerMenu: .PLAYER_MENU
         case .pip: .PIP
         case .channelPage: .CHANNEL_PAGE
+        case .settings: .SETTINGS
         }
     }
 }
