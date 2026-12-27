@@ -2,6 +2,8 @@ package io.github.kemurixd.lurk.android.common.app
 
 import android.content.Context
 import co.touchlab.kermit.Logger
+import io.github.kemurixd.lurk.android.common.app.layout.AppLayout
+import io.github.kemurixd.lurk.android.common.app.layout.LayoutSwitch
 import io.github.kemurixd.lurk.android.common.app.network.AndroidNetworkStatus
 import io.github.kemurixd.lurk.android.common.app.player.CodecProbe
 import io.github.kemurixd.lurk.android.common.app.player.CurrentSession
@@ -15,7 +17,6 @@ import io.github.kemurixd.lurk.core.network.networkModule
 import io.github.kemurixd.lurk.core.storage.androidStorageModule
 import io.github.kemurixd.lurk.core.storage.storageModule
 import io.github.kemurixd.lurk.feature.browse.LIVE_NOW
-import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.browseModule
 import io.github.kemurixd.lurk.feature.player.PlayerEngine
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
@@ -40,13 +41,10 @@ import kotlin.time.Duration.Companion.seconds
 private val PHONE_CONTROLS_STAY = 3.seconds
 private val TV_CONTROLS_STAY = 5.seconds
 
-/**
- * Everything the core needs, for either app. The phone takes a list's new order on a refresh; a TV keeps every channel
- * in its place, because the viewer steps through the list with a remote. [refresh] says which of the two this is.
- */
+/** Everything the core needs. How lists refresh and how long the player's controls stay follow from [layout]. */
 fun appModules(
     context: Context,
-    refresh: RefreshStyle,
+    layout: AppLayout,
 ): List<Module> =
     listOf(
         commonModule,
@@ -60,18 +58,20 @@ fun appModules(
         kickModule,
         browseModule,
         playerModule,
-        androidModule(context.applicationContext, refresh),
+        androidModule(context.applicationContext, layout),
     )
 
 private fun androidModule(
     context: Context,
-    refresh: RefreshStyle,
+    layout: AppLayout,
 ): Module =
     module {
         single(named("appScope")) { appScope() }
         single<NetworkStatus> { AndroidNetworkStatus(context) }
         single<List<StreamingPlatform>> { getAll() }
-        single { refresh }
+        single { layout }
+        single { layout.refresh }
+        single { LayoutSwitch(context, layout, get(), get(named("appScope")), get()) }
         single<CodecSupport> { CodecProbe.detect() }
         single { CurrentSession() }
         single { PlayerStatsPublisher() }
@@ -81,17 +81,17 @@ private fun androidModule(
                 nowPlaying = get(),
                 platforms = get(),
                 others = get(LIVE_NOW),
-                controlsStay = controlsStay(refresh),
+                controlsStay = controlsStay(layout),
                 dispatchers = get(),
             )
         }
     }
 
 /** How long the player's controls stay after the last press. Reaching for a remote takes longer than for a screen. */
-internal fun controlsStay(refresh: RefreshStyle): Duration =
-    when (refresh) {
-        RefreshStyle.NEW_ORDER -> PHONE_CONTROLS_STAY
-        RefreshStyle.SAME_PLACES -> TV_CONTROLS_STAY
+internal fun controlsStay(layout: AppLayout): Duration =
+    when (layout) {
+        AppLayout.PHONE -> PHONE_CONTROLS_STAY
+        AppLayout.TV -> TV_CONTROLS_STAY
     }
 
 /** For work that outlives any screen. A failed job is logged by its type only, because messages can hold secrets. */

@@ -113,19 +113,56 @@ class ModuleRulesTest {
     }
 
     @Test
-    fun thePhoneAndTvAppsMayNotUseEachOther() {
+    fun thePhoneAndTvScreensMayNotUseEachOther() {
         assertNotNull(ModuleRules.violations(":apps:android:phone", ":apps:android:tv"))
         assertNotNull(ModuleRules.violations(":apps:android:tv", ":apps:android:phone"))
-        listOf(":apps:android:phone", ":apps:android:tv").forEach { app ->
-            assertNull(ModuleRules.violations(app, ":apps:android:common:ui"))
-            assertNull(ModuleRules.violations(app, ":apps:android:common:app"))
-            assertNotNull(ModuleRules.violations(":apps:android:common:app", app))
+        listOf(":apps:android:phone", ":apps:android:tv").forEach { screens ->
+            assertNull(ModuleRules.violations(screens, ":apps:android:common:ui"))
+            assertNull(ModuleRules.violations(screens, ":apps:android:common:app"))
+            assertNull(ModuleRules.violations(screens, screens))
+        }
+    }
+
+    @Test
+    fun onlyTheAppUsesThePhoneAndTvScreens() {
+        listOf(":apps:android:phone", ":apps:android:tv").forEach { screens ->
+            assertNull(ModuleRules.violations(":apps:android:app", screens))
+            listOf(":apps:android:common:app", ":apps:android:common:ui", ":androidApp:app", ":tools:smoke").forEach {
+                assertNotNull(ModuleRules.violations(it, screens), it)
+            }
+        }
+    }
+
+    @Test
+    fun nothingUsesTheAppItself() {
+        val app = ":apps:android:app"
+        listOf(
+            ":apps:android:phone",
+            ":apps:android:tv",
+            ":apps:android:common:app",
+            ":apps:android:common:ui",
+            ":androidApp:app",
+            ":shared:feature:browse",
+            ":tools:smoke",
+        ).forEach { assertNotNull(ModuleRules.violations(it, app), it) }
+        assertNull(ModuleRules.violations(app, app))
+    }
+
+    @Test
+    fun theAppJoinsTheScreensWithTheCore() {
+        listOf(":apps:android:common:app", ":apps:android:common:ui", ":shared:core:config").forEach {
+            assertNull(ModuleRules.violations(":apps:android:app", it), it)
         }
     }
 
     @Test
     fun nothingNewUsesTheOldApp() {
-        listOf(":apps:android:phone", ":apps:android:common:app", ":shared:feature:browse").forEach { module ->
+        listOf(
+            ":apps:android:app",
+            ":apps:android:phone",
+            ":apps:android:common:app",
+            ":shared:feature:browse",
+        ).forEach { module ->
             assertNotNull(ModuleRules.violations(module, ":androidApp:designsystem"), module)
             assertNotNull(ModuleRules.violations(module, ":androidApp:app"), module)
         }
