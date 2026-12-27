@@ -41,3 +41,6 @@ DerivedData/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# The Apple apps' team, for builds on a device
+Signing.local.xcconfig

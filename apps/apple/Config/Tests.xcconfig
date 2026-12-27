@@ -1,0 +1,6 @@
+PRODUCT_NAME = $(TARGET_NAME)
+PRODUCT_BUNDLE_IDENTIFIER = io.github.kemurixd.lurk.tests
+// They run inside the app, which already holds the shared core. A second copy would be a second Kotlin.
+TEST_HOST = $(BUILT_PRODUCTS_DIR)/Lurk.app/Lurk
+BUNDLE_LOADER = $(TEST_HOST)
+SWIFT_INCLUDE_PATHS = $(inherited) $(BUILT_PRODUCTS_DIR)

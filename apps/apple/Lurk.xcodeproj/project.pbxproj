@@ -1,0 +1,577 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		10C400000000000000000108 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 10C400000000000000000107 /* SnapshotTesting */; };
+		10C400000000000000000208 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 10C400000000000000000207 /* SnapshotTesting */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		10C400000000000000000109 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 10C400000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10C400000000000000000100;
+			remoteInfo = Lurk;
+		};
+		10C400000000000000000209 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 10C400000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10C400000000000000000200;
+			remoteInfo = LurkTV;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		10C400000000000000000101 /* Lurk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lurk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		10C400000000000000000102 /* LurkTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		10C400000000000000000201 /* Lurk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lurk.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		10C400000000000000000202 /* LurkTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		10C400000000000000000004 /* Config */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Config;
+			sourceTree = "<group>";
+		};
+		10C400000000000000000005 /* common */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = common;
+			sourceTree = "<group>";
+		};
+		10C400000000000000000006 /* ios */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ios;
+			sourceTree = "<group>";
+		};
+		10C400000000000000000007 /* tvos */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = tvos;
+			sourceTree = "<group>";
+		};
+		10C400000000000000000008 /* common */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = common;
+			sourceTree = "<group>";
+		};
+		10C400000000000000000009 /* ios */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ios;
+			sourceTree = "<group>";
+		};
+		10C40000000000000000000A /* tvos */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = tvos;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		10C400000000000000000105 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000145 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				10C400000000000000000108 /* SnapshotTesting in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000205 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000245 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				10C400000000000000000208 /* SnapshotTesting in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		10C400000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				10C400000000000000000004 /* Config */,
+				10C400000000000000000005 /* common */,
+				10C400000000000000000006 /* ios */,
+				10C400000000000000000007 /* tvos */,
+				10C40000000000000000000B /* tests */,
+				10C400000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		10C40000000000000000000B /* tests */ = {
+			isa = PBXGroup;
+			children = (
+				10C400000000000000000008 /* common */,
+				10C400000000000000000009 /* ios */,
+				10C40000000000000000000A /* tvos */,
+			);
+			path = tests;
+			sourceTree = "<group>";
+		};
+		10C400000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				10C400000000000000000101 /* Lurk.app */,
+				10C400000000000000000102 /* LurkTests.xctest */,
+				10C400000000000000000201 /* Lurk.app */,
+				10C400000000000000000202 /* LurkTVTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		10C400000000000000000100 /* Lurk */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10C400000000000000000112 /* Build configuration list for PBXNativeTarget "Lurk" */;
+			buildPhases = (
+				10C400000000000000000103 /* Build the shared core */,
+				10C400000000000000000104 /* Sources */,
+				10C400000000000000000105 /* Frameworks */,
+				10C400000000000000000106 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				10C400000000000000000005 /* common */,
+				10C400000000000000000006 /* ios */,
+			);
+			name = Lurk;
+			packageProductDependencies = (
+			);
+			productName = Lurk;
+			productReference = 10C400000000000000000101 /* Lurk.app */;
+			productType = "com.apple.product-type.application";
+		};
+		10C400000000000000000140 /* LurkTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10C400000000000000000152 /* Build configuration list for PBXNativeTarget "LurkTests" */;
+			buildPhases = (
+				10C400000000000000000144 /* Sources */,
+				10C400000000000000000145 /* Frameworks */,
+				10C400000000000000000146 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				10C40000000000000000010A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				10C400000000000000000008 /* common */,
+				10C400000000000000000009 /* ios */,
+			);
+			name = LurkTests;
+			packageProductDependencies = (
+				10C400000000000000000107 /* SnapshotTesting */,
+			);
+			productName = LurkTests;
+			productReference = 10C400000000000000000102 /* LurkTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		10C400000000000000000200 /* LurkTV */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10C400000000000000000212 /* Build configuration list for PBXNativeTarget "LurkTV" */;
+			buildPhases = (
+				10C400000000000000000203 /* Build the shared core */,
+				10C400000000000000000204 /* Sources */,
+				10C400000000000000000205 /* Frameworks */,
+				10C400000000000000000206 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				10C400000000000000000005 /* common */,
+				10C400000000000000000007 /* tvos */,
+			);
+			name = LurkTV;
+			packageProductDependencies = (
+			);
+			productName = LurkTV;
+			productReference = 10C400000000000000000201 /* Lurk.app */;
+			productType = "com.apple.product-type.application";
+		};
+		10C400000000000000000240 /* LurkTVTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10C400000000000000000252 /* Build configuration list for PBXNativeTarget "LurkTVTests" */;
+			buildPhases = (
+				10C400000000000000000244 /* Sources */,
+				10C400000000000000000245 /* Frameworks */,
+				10C400000000000000000246 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				10C40000000000000000020A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				10C400000000000000000008 /* common */,
+				10C40000000000000000000A /* tvos */,
+			);
+			name = LurkTVTests;
+			packageProductDependencies = (
+				10C400000000000000000207 /* SnapshotTesting */,
+			);
+			productName = LurkTVTests;
+			productReference = 10C400000000000000000202 /* LurkTVTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		10C400000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2720;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					10C400000000000000000100 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					10C400000000000000000140 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 10C400000000000000000100;
+					};
+					10C400000000000000000200 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					10C400000000000000000240 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 10C400000000000000000200;
+					};
+				};
+			};
+			buildConfigurationList = 10C400000000000000000032 /* Build configuration list for PBXProject "Lurk" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 10C400000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				10C400000000000000000020 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 10C400000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				10C400000000000000000100 /* Lurk */,
+				10C400000000000000000140 /* LurkTests */,
+				10C400000000000000000200 /* LurkTV */,
+				10C400000000000000000240 /* LurkTVTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		10C400000000000000000106 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000146 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000206 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000246 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		10C400000000000000000103 /* Build the shared core */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Build the shared core";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "cd \"$SRCROOT/../..\"\nexport JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}\"\n./gradlew :shared:apple:embedSwiftExportForXcode\n";
+		};
+		10C400000000000000000203 /* Build the shared core */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Build the shared core";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "cd \"$SRCROOT/../..\"\nexport JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}\"\n./gradlew :shared:apple:embedSwiftExportForXcode\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		10C400000000000000000104 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000144 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000204 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000244 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		10C40000000000000000010A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 10C400000000000000000100 /* Lurk */;
+			targetProxy = 10C400000000000000000109 /* PBXContainerItemProxy */;
+		};
+		10C40000000000000000020A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 10C400000000000000000200 /* LurkTV */;
+			targetProxy = 10C400000000000000000209 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		10C400000000000000000110 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = App.xcconfig;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+			};
+			name = Debug;
+		};
+		10C400000000000000000111 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = App.xcconfig;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+			};
+			name = Release;
+		};
+		10C400000000000000000150 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = Tests.xcconfig;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		10C400000000000000000151 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = Tests.xcconfig;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		10C400000000000000000210 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = App.xcconfig;
+			buildSettings = {
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		10C400000000000000000211 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = App.xcconfig;
+			buildSettings = {
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		10C400000000000000000250 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = Tests.xcconfig;
+			buildSettings = {
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		10C400000000000000000251 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = Tests.xcconfig;
+			buildSettings = {
+				SDKROOT = appletvos;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		10C400000000000000000030 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = Debug.xcconfig;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		10C400000000000000000031 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = Release.xcconfig;
+			buildSettings = {
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		10C400000000000000000112 /* Build configuration list for PBXNativeTarget "Lurk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10C400000000000000000110 /* Debug */,
+				10C400000000000000000111 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C400000000000000000152 /* Build configuration list for PBXNativeTarget "LurkTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10C400000000000000000150 /* Debug */,
+				10C400000000000000000151 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C400000000000000000212 /* Build configuration list for PBXNativeTarget "LurkTV" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10C400000000000000000210 /* Debug */,
+				10C400000000000000000211 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C400000000000000000252 /* Build configuration list for PBXNativeTarget "LurkTVTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10C400000000000000000250 /* Debug */,
+				10C400000000000000000251 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C400000000000000000032 /* Build configuration list for PBXProject "Lurk" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10C400000000000000000030 /* Debug */,
+				10C400000000000000000031 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		10C400000000000000000020 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-snapshot-testing";
+			requirement = {
+				kind = exactVersion;
+				version = 1.19.7;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		10C400000000000000000107 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 10C400000000000000000020 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
+		10C400000000000000000207 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 10C400000000000000000020 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 10C400000000000000000001 /* Project object */;
+}

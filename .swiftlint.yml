@@ -1,0 +1,26 @@
+# swift-format decides the layout, so the rules here are about the code itself.
+included:
+  - apps/apple
+excluded:
+  - apps/apple/build
+  # Generated
+  - apps/apple/common/Theme/Tokens.swift
+disabled_rules:
+  - opening_brace
+  - trailing_comma
+  - switch_case_alignment
+  - statement_position
+opt_in_rules:
+  - discouraged_optional_boolean
+  - empty_count
+  - fatal_error_message
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - modifier_order
+  - overridden_super_call
+  - private_swiftui_state
+  - unowned_variable_capture
+  - weak_delegate
+line_length: 120
+identifier_name:
+  min_length: 2
