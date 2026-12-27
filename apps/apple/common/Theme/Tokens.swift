@@ -1,6 +1,5 @@
 // Generated. Change the source instead.
 // swift-format-ignore-file
-// swiftlint:disable all
 
 import SwiftUI
 

@@ -3,6 +3,8 @@ included:
   - apps/apple
 excluded:
   - apps/apple/build
+  # Generated
+  - apps/apple/common/Theme/Tokens.swift
 disabled_rules:
   - opening_brace
   - trailing_comma
