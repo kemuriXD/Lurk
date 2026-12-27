@@ -27,7 +27,8 @@ struct Rail: View {
         .frame(width: isOpen ? CGFloat(170).onTV : Self.side, height: CGFloat(540).onTV, alignment: .leading)
         .focusGroup()
         .onMoveCommand { if $0 == .right { focus.model.leaveMenu() } }
-        .padding(.leading, CGFloat(40).onTV)
+        // The bare icons, and not the boxes around them, stand 40 from the edge.
+        .padding(.leading, CGFloat(29).onTV)
     }
 
     private var isOpen: Bool { focus.model.isMenuOpen }

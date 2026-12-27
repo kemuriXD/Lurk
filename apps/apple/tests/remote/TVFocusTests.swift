@@ -23,6 +23,19 @@ final class TVFocusTests: XCTestCase {
         XCTAssert(remote.spot("filter Twitch").isSelected)
     }
 
+    /// The bare icons, 44 wide in boxes of 88, stand 80 from the edge. The page keeps its place.
+    func testTheMenuStandsNearTheEdgeAndThePageBesideIt() {
+        let remote = Remote("channels", on: card(0))
+        XCTAssertEqual(remote.spot("menu Browse").frame.minX, 58, accuracy: 0.5)
+        XCTAssertEqual(remote.spot("menu Browse").frame.width, 88, accuracy: 0.5)
+        XCTAssertEqual(remote.spot(card(0)).frame.minX, 224, accuracy: 0.5)
+        remote.press(.left, to: "menu Browse")
+        XCTAssertEqual(remote.spot("menu Browse").frame.minX, 58, accuracy: 0.5)
+        XCTAssertEqual(remote.spot("menu Browse").frame.width, 340, accuracy: 0.5)
+        XCTAssertEqual(remote.spot(card(0)).frame.minX, 224, accuracy: 0.5)
+        remote.press(.right, to: card(0))
+    }
+
     func testTheMenuOpensOnTheCurrentPlaceAndSkipsWhatIsNotReady() {
         let remote = Remote("channels", on: card(0))
         remote.press(.left, to: "menu Browse")
