@@ -31,6 +31,34 @@ struct LiveScreenTests {
         #expect(phone.isOpening)
     }
 
+    /// The other pages stay as they were left, and VoiceOver must not wander into them.
+    @Test func voiceOverReadsOnlyThePageThatIsSeen() async throws {
+        let phone = phone()
+        let screen = try await shown(phone)
+        defer { screen.close() }
+        let ofFollowing = "Your channels, in one place"
+        let ofBrowse = "Live channels"
+        #expect(screen.controls().contains { $0.label == ofBrowse })
+        #expect(!screen.controls().contains { $0.label == ofFollowing })
+        phone.tab = .following
+        await settle(for: 0.3)
+        #expect(screen.controls().contains { $0.label == ofFollowing })
+        #expect(!screen.controls().contains { $0.label == ofBrowse })
+        #expect(screen.controls().contains { $0.label == "Browse" })
+    }
+
+    @Test func voiceOverReadsNothingBehindTheOpening() async throws {
+        let edges = PhoneEdges(EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
+        let phone = phone()
+        let screen = try Screen(PhoneFrame(model: phone, edges: edges))
+        defer { screen.close() }
+        await settle(for: 0.3)
+        #expect(screen.controls().isEmpty)
+        phone.openingEnded()
+        await settle(for: 0.3)
+        #expect(screen.controls().contains { $0.label == "Browse" })
+    }
+
     @Test func nearTheEndItLoadsMore() async throws {
         let screen = try await shown(phone())
         defer { screen.close() }

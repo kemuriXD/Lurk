@@ -5,23 +5,25 @@ import UIKit
 /// draws nothing while it runs.
 struct LiveDot: View {
     let moving: Bool
+    var side = LiveDotView.side
     @Environment(\.colors) private var colors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.holdsStill) private var holdsStill
 
     var body: some View {
-        DotLayers(colour: colors.live, moving: moving && !reduceMotion && !holdsStill)
-            .frame(width: LiveDotView.side, height: LiveDotView.side)
+        DotLayers(colour: colors.live, side: side, moving: moving && !reduceMotion && !holdsStill)
+            .frame(width: side, height: side)
             .accessibilityHidden(true)
     }
 }
 
 private struct DotLayers: UIViewRepresentable {
     let colour: Color
+    let side: CGFloat
     let moving: Bool
 
     func makeUIView(context _: Context) -> LiveDotView {
-        LiveDotView(frame: CGRect(x: 0, y: 0, width: LiveDotView.side, height: LiveDotView.side))
+        LiveDotView(frame: CGRect(x: 0, y: 0, width: side, height: side))
     }
 
     func updateUIView(_ view: LiveDotView, context _: Context) {
@@ -30,8 +32,9 @@ private struct DotLayers: UIViewRepresentable {
     }
 }
 
-/// The dot itself. At rest the ring stands wide and faint, as it is drawn.
+/// The dot itself, as wide as the frame it is made with. At rest the ring stands wide and faint, as it is drawn.
 final class LiveDotView: UIView {
+    /// How wide it is in a list.
     static let side: CGFloat = 7
     private static let pulse = "pulse"
 
@@ -49,10 +52,11 @@ final class LiveDotView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        ring.bounds = CGRect(x: 0, y: 0, width: Self.side * 2, height: Self.side * 2)
-        core.bounds = CGRect(x: 0, y: 0, width: Self.side, height: Self.side)
-        ring.cornerRadius = Self.side
-        core.cornerRadius = Self.side / 2
+        let side = frame.width
+        ring.bounds = CGRect(x: 0, y: 0, width: side * 2, height: side * 2)
+        core.bounds = CGRect(x: 0, y: 0, width: side, height: side)
+        ring.cornerRadius = side
+        core.cornerRadius = side / 2
         ring.opacity = 0.25
         layer.addSublayer(ring)
         layer.addSublayer(core)
