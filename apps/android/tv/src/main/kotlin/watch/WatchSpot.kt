@@ -1,0 +1,59 @@
+package io.github.kemurixd.lurk.android.tv.watch
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.focused
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.requestFocus
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+
+/** What can have the focus while a stream is open. */
+internal sealed interface WatchSpot {
+    /** The picture itself, while there is nothing on it to press. */
+    data object Picture : WatchSpot
+
+    data object PlayPause : WatchSpot
+
+    data object BackToLive : WatchSpot
+
+    data object Switch : WatchSpot
+
+    /** The button of a message. */
+    data object Answer : WatchSpot
+
+    /** A channel to switch to. */
+    data class Tile(
+        val id: String,
+    ) : WatchSpot
+}
+
+internal val WatchSpot.tag: String
+    get() =
+        when (this) {
+            WatchSpot.Picture -> "picture"
+            WatchSpot.PlayPause -> "play or pause"
+            WatchSpot.BackToLive -> "back to live"
+            WatchSpot.Switch -> "switch"
+            WatchSpot.Answer -> "answer"
+            is WatchSpot.Tile -> "tile $id"
+        }
+
+/** Tells the system where [remote] has the focus, so that a screen reader follows along and can move it and press. */
+internal fun Modifier.watchSpot(
+    spot: WatchSpot,
+    remote: WatchRemote,
+): Modifier =
+    testTag(spot.tag).semantics(mergeDescendants = true) {
+        focused = remote.focused == spot
+        role = Role.Button
+        requestFocus {
+            remote.focus(spot)
+            true
+        }
+        onClick {
+            remote.press(spot)
+            true
+        }
+    }

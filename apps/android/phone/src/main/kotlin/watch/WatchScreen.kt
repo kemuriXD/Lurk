@@ -44,6 +44,7 @@ import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
 import kotlin.time.Instant
+import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val WIDE = 16f / 9f
 
@@ -106,7 +107,7 @@ private fun Picture(
     over: @Composable BoxScope.() -> Unit,
 ) {
     val send by rememberUpdatedState(onIntent)
-    val name = stringResource(R.string.video)
+    val name = stringResource(CommonR.string.video)
     val change = stringResource(if (state.controls) R.string.controls_hide else R.string.controls_show)
     Box(
         modifier
