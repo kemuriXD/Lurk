@@ -16,19 +16,25 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The dot that says a channel is live, with a soft ring that slowly grows and fades while [moving]. */
+/**
+ * The dot that says a channel is live, with a soft ring that slowly grows and fades while [moving]. [size] is the
+ * whole of it, twice as wide as the dot. Without [ring] there is only the dot, in the same place.
+ */
 @Composable
 fun LiveDot(
     live: Boolean,
     moving: Boolean,
     modifier: Modifier = Modifier,
+    size: Dp = SIZE.dp,
+    ring: Boolean = true,
 ) {
-    LiveDot(live, moving, NoProbe, modifier)
+    LiveDot(live, moving, NoProbe, modifier, size, ring)
 }
 
 /** Lets a test count how often a dot is composed and asks to be drawn again. */
@@ -45,11 +51,13 @@ internal fun LiveDot(
     moving: Boolean,
     probe: DotProbe,
     modifier: Modifier = Modifier,
+    size: Dp = SIZE.dp,
+    ring: Boolean = true,
 ) {
     SideEffect(probe.composed)
     val color = if (live) Tokens.color.live else Tokens.color.textQuiet
     // A layer of its own, so that a step of the ring doesn't record the row around it again.
-    Spacer(modifier.size(SIZE.dp).graphicsLayer().then(DotElement(color, live && moving, probe.redraw)))
+    Spacer(modifier.size(size).graphicsLayer().then(DotElement(color, live && moving, ring, probe.redraw)))
 }
 
 private const val SIZE = 14
@@ -61,16 +69,18 @@ private const val STEPS = 20
 private data class DotElement(
     val color: Color,
     val pulses: Boolean,
+    val ring: Boolean,
     val onRedraw: () -> Unit,
 ) : ModifierNodeElement<DotNode>() {
-    override fun create() = DotNode(color, pulses, onRedraw)
+    override fun create() = DotNode(color, pulses, ring, onRedraw)
 
-    override fun update(node: DotNode) = node.update(color, pulses, onRedraw)
+    override fun update(node: DotNode) = node.update(color, pulses, ring, onRedraw)
 }
 
 private class DotNode(
     private var color: Color,
     private var pulses: Boolean,
+    private var ring: Boolean,
     private var onRedraw: () -> Unit,
 ) : Modifier.Node(),
     DrawModifierNode,
@@ -97,10 +107,12 @@ private class DotNode(
     fun update(
         color: Color,
         pulses: Boolean,
+        ring: Boolean,
         onRedraw: () -> Unit,
     ) {
         this.color = color
         this.pulses = pulses
+        this.ring = ring
         this.onRedraw = onRedraw
         invalidateDraw()
     }
@@ -116,9 +128,9 @@ private class DotNode(
         val full = size.minDimension / 2
         val dot = size.minDimension * DOT_SHARE
         val at = step
-        if (at == null) {
+        if (ring && at == null) {
             drawCircle(color, full, alpha = RING_ALPHA)
-        } else {
+        } else if (ring && at != null) {
             val grown = at.toFloat() / STEPS
             drawCircle(color, dot + (full - dot) * grown, alpha = 2 * RING_ALPHA * (1 - grown))
         }

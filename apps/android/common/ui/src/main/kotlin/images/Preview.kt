@@ -34,10 +34,10 @@ fun lurkImageLoader(context: Context): ImageLoader =
 
 /**
  * A channel's live preview. Its address changes every few minutes, so the picture shown before stays until the new one
- * has arrived.
+ * has arrived. A size that is not at hand yet starts with the one another part of the app has shown.
  */
 @Composable
-internal fun Preview(
+fun Preview(
     url: String,
     channel: Any,
     modifier: Modifier = Modifier,
@@ -51,7 +51,7 @@ internal fun Preview(
                 .Builder(context)
                 .data(url)
                 .memoryCacheKey(url)
-                .placeholderMemoryCacheKey(before)
+                .placeholderMemoryCacheKey(before ?: url)
                 .build()
         }
     AsyncImage(

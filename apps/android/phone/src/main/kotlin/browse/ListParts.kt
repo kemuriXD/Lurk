@@ -1,11 +1,5 @@
 package io.github.kemurixd.lurk.android.phone.browse
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,21 +12,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -40,6 +29,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.PageButton
+import io.github.kemurixd.lurk.android.common.ui.Spinner
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.logo
@@ -115,31 +105,6 @@ internal fun Refreshing(
     }
 }
 
-/** Three quarters of a ring, going round, as drawn. It stands still where the device asks for less motion. */
-@Composable
-private fun Spinner(modifier: Modifier = Modifier) {
-    val turn by
-        rememberInfiniteTransition("spinner").animateFloat(
-            initialValue = 0f,
-            targetValue = FULL_TURN,
-            animationSpec = infiniteRepeatable(tween(TURN_MILLIS, easing = LinearEasing)),
-            label = "turn",
-        )
-    val color = Tokens.color.accent
-    Canvas(modifier.progressSemantics()) {
-        // Read while drawing, so that turning composes nothing.
-        rotate(turn) {
-            drawArc(
-                color,
-                startAngle = 0f,
-                sweepAngle = ARC,
-                useCenter = false,
-                style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round),
-            )
-        }
-    }
-}
-
 /** Says that one service's half of the list is missing, with a way to ask again. */
 @Composable
 internal fun Notice(
@@ -194,10 +159,6 @@ internal fun WatchInstead(
         iconTint = if (platform == Platform.TWITCH) Tokens.color.twitch else Tokens.color.onText,
     )
 }
-
-private const val FULL_TURN = 360f
-private const val ARC = 270f
-private const val TURN_MILLIS = 900
 
 /** The widths of a waiting row's three bars, so that the rows don't look stamped. */
 private val BarWidths =
