@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.android.app
 
+import android.app.ActivityManager
 import android.app.Application
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -21,11 +22,13 @@ import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.stopKoin
 import org.koin.mp.KoinPlatform
+import org.koin.mp.KoinPlatformTools
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -137,6 +140,22 @@ class AppStartTest {
             Bundle.EMPTY,
             false,
         )
+
+    @Test
+    fun theProcessThatRestartsTheAppStartsNothingOfItsOwn() {
+        stopKoin()
+        val restarter =
+            ActivityManager.RunningAppProcessInfo(
+                "${app.packageName}:phoenix",
+                Process.myPid(),
+                arrayOf(app.packageName),
+            )
+        shadowOf(app.getSystemService(ActivityManager::class.java)).setProcesses(listOf(restarter))
+
+        app.onCreate()
+
+        assertNull(KoinPlatformTools.defaultContext().getOrNull())
+    }
 
     @Test
     fun aTvHasABannerToShow() {

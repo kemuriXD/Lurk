@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.android.common.app
 import android.content.Context
 import co.touchlab.kermit.Logger
 import io.github.kemurixd.lurk.android.common.app.layout.AppLayout
+import io.github.kemurixd.lurk.android.common.app.layout.LayoutSwitch
 import io.github.kemurixd.lurk.android.common.app.network.AndroidNetworkStatus
 import io.github.kemurixd.lurk.android.common.app.player.CodecProbe
 import io.github.kemurixd.lurk.android.common.app.player.CurrentSession
@@ -70,6 +71,7 @@ private fun androidModule(
         single<List<StreamingPlatform>> { getAll() }
         single { layout }
         single { layout.refresh }
+        single { LayoutSwitch(context, layout, get(), get(named("appScope")), get()) }
         single<CodecSupport> { CodecProbe.detect() }
         single { CurrentSession() }
         single { PlayerStatsPublisher() }
