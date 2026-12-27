@@ -43,11 +43,21 @@ jobs:
       - name: Lint, test and assemble
         # One invocation: the unit tests run once, and with verifyRoborazziDebug in the graph the same run also checks
         # the screenshots.
-        run: ./gradlew spotlessCheck detekt checkModuleBoundaries checkPackageLayout allTests testDebugUnitTest verifyRoborazziDebug :androidApp:app:assembleDebug --stacktrace
+        run: ./gradlew spotlessCheck detekt checkModuleBoundaries checkPackageLayout allTests testDebugUnitTest verifyRoborazziDebug :androidApp:app:assembleDebug :apps:android:phone:assembleDebug :apps:android:tv:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: lurk-debug-apk
           path: androidApp/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lurk-phone-debug-apk
+          path: apps/android/phone/build/outputs/apk/debug/*.apk
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lurk-tv-debug-apk
+          path: apps/android/tv/build/outputs/apk/debug/*.apk
           retention-days: 7
       # A failed screenshot check leaves the actual image and a diff next to each baseline; keep them to look at.
       - uses: actions/upload-artifact@v4

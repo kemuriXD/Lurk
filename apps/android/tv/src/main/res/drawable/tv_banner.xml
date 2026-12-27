@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The TV home screen shows this instead of an icon. The name is drawn as shapes, since a drawable has no text. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#0E0F11"
+        android:pathData="M0,0h320v180h-320z" />
+    <group
+        android:scaleX="1.7637"
+        android:scaleY="1.7637"
+        android:translateX="-18.81"
+        android:translateY="-5.24">
+        <path
+            android:fillColor="#4FD1DE"
+            android:pathData="M52.92 33.48C59.4813 33.48 64.8 38.7987 64.8 45.36C64.8 51.9213 59.4813 57.24 52.92 57.24V33.48Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M55.35,43.2a3.51,3.51 0 1,0 7.02,0a3.51,3.51 0 1,0 -7.02,0z" />
+        <path
+            android:fillColor="#0E0F11"
+            android:pathData="M58.185,44.01a1.755,1.755 0 1,0 3.51,0a1.755,1.755 0 1,0 -3.51,0z" />
+        <path
+            android:fillColor="#F4F5F7"
+            android:pathData="M34.56 37.8001C34.56 34.2212 37.4611 31.3201 41.04 31.3201H43.2C46.7789 31.3201 49.68 34.2212 49.68 37.8001V58.3201C49.68 60.1095 51.1305 61.5601 52.92 61.5601H66.96C70.5389 61.5601 73.44 64.4612 73.44 68.0401V70.2001C73.44 73.779 70.5389 76.6801 66.96 76.6801H41.04C37.4611 76.6801 34.56 73.779 34.56 70.2001V37.8001Z" />
+    </group>
+    <path
+        android:fillColor="#F4F5F7"
+        android:pathData="M137.45 112.72V67.28H147.17V104.53H168.1V112.72ZM185.89 113.49Q180.58 113.49 177.61 110.06Q174.63 106.64 174.63 100.5V78.42H184.23V98.26Q184.23 102.22 185.45 104.05Q186.66 105.87 189.29 105.87Q192.23 105.87 193.86 103.86Q195.49 101.84 195.49 97.81V78.42H205.09V112.72H196.33L196.2 107.15Q193.57 113.49 185.89 113.49ZM213.48 112.72V78.42H222.57L222.82 85.26Q223.85 81.68 225.83 80.05Q227.81 78.42 230.95 78.42H234.09V86.35H230.95Q226.92 86.35 225 87.98Q223.08 89.62 223.08 93.46V112.72ZM240.68 112.72V67.28H250.28V92.5L263.01 78.42H274.53L261.22 92.56L274.92 112.72H264.42L255.01 98L250.28 103.06V112.72Z" />
+</vector>

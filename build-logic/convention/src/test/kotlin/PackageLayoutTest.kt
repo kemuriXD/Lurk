@@ -20,6 +20,10 @@ class PackageLayoutTest {
     @Test
     fun otherAndroidModulesFollowTheirPath() {
         assertEquals("io.github.kemurixd.lurk.designsystem", PackageLayout.rootPackageFor(":androidApp:designsystem"))
+        assertEquals(
+            "io.github.kemurixd.lurk.android.common.ui",
+            PackageLayout.rootPackageFor(":apps:android:common:ui"),
+        )
     }
 
     @Test
