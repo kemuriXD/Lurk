@@ -27,7 +27,6 @@ struct Control {
 
 extension Screen {
     func controls() -> [Control] {
-        _ = Accessibility.isOn
         var found: [Control] = []
         func search(_ thing: NSObject) {
             if thing.accessibilityElementsHidden { return }
@@ -52,9 +51,11 @@ extension Screen {
     }
 }
 
-/// SwiftUI describes its pages to VoiceOver only while something listens.
-private enum Accessibility {
-    static let isOn: Bool = {
+/// SwiftUI describes its pages to VoiceOver only while something listens, and only those made after it began to.
+enum Accessibility {
+    static func turnOn() { _ = isOn }
+
+    private static let isOn: Bool = {
         typealias Switch = @convention(c) (Int32) -> Void
         let library = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW)
         guard let symbol = dlsym(library, "_AXSSetAutomationEnabled") else { return false }

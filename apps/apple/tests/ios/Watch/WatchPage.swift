@@ -38,6 +38,8 @@ struct WatchPage {
             PhoneRoot(model: phone).environment(\.holdsStill, still), size: size, top: isUpright ? 62 : 0,
             bottom: isUpright ? 34 : 20, sides: isUpright ? 0 : 62
         )
+        // Nobody taps a list that isn't there yet.
+        await settle(until: { [self] in phone.live.snapshot.rows.count == 30 })
         phone.live.onWatch(stream)
         await settle(until: { [self] in self.feed.isFollowed })
     }

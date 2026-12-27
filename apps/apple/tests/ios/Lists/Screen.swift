@@ -15,6 +15,7 @@ struct Screen {
         _ view: some View, size: CGSize = Screen.size, top: CGFloat = 62, bottom: CGFloat = 34, sides: CGFloat = 0,
         light: Bool = false
     ) throws {
+        Accessibility.turnOn()
         window = try testWindow()
         window.frame = CGRect(origin: .zero, size: size)
         let edges = EdgeInsets(top: top, leading: sides, bottom: bottom, trailing: sides)
