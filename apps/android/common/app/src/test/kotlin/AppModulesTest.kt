@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.android.common.app
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import io.github.kemurixd.lurk.android.common.app.layout.AppLayout
 import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.browse.RefreshStyle
@@ -28,12 +29,12 @@ import kotlin.time.Duration.Companion.seconds
 @Config(sdk = [35], application = Application::class)
 class AppModulesTest {
     private fun withGraph(
-        refresh: RefreshStyle,
+        layout: AppLayout,
         check: Koin.() -> Unit,
     ) {
         val app =
             koinApplication {
-                modules(appModules(ApplicationProvider.getApplicationContext(), refresh))
+                modules(appModules(ApplicationProvider.getApplicationContext(), layout))
             }
         try {
             app.koin.check()
@@ -55,21 +56,23 @@ class AppModulesTest {
 
     @Test
     fun thePhoneGraphResolves() =
-        withGraph(RefreshStyle.NEW_ORDER) {
+        withGraph(AppLayout.PHONE) {
             resolveEverythingAScreenNeeds()
+            assertEquals(AppLayout.PHONE, get())
             assertEquals(RefreshStyle.NEW_ORDER, get())
         }
 
     @Test
     fun theTvGraphResolves() =
-        withGraph(RefreshStyle.SAME_PLACES) {
+        withGraph(AppLayout.TV) {
             resolveEverythingAScreenNeeds()
+            assertEquals(AppLayout.TV, get())
             assertEquals(RefreshStyle.SAME_PLACES, get())
         }
 
     @Test
     fun controlsStayLongerOnTv() {
-        assertEquals(3.seconds, controlsStay(RefreshStyle.NEW_ORDER))
-        assertEquals(5.seconds, controlsStay(RefreshStyle.SAME_PLACES))
+        assertEquals(3.seconds, controlsStay(AppLayout.PHONE))
+        assertEquals(5.seconds, controlsStay(AppLayout.TV))
     }
 }

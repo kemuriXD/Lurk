@@ -177,12 +177,9 @@ class PlaybackService :
             .setSlots(CommandButton.SLOT_FORWARD)
             .build()
 
-    /** Opens the app this runs in, the phone's or the TV's. */
+    /** Opens the app. Its one activity answers the plain launch intent on every device, a TV included. */
     private fun openApp(): PendingIntent? {
-        val open =
-            packageManager.getLaunchIntentForPackage(packageName)
-                ?: packageManager.getLeanbackLaunchIntentForPackage(packageName)
-                ?: return null
+        val open = packageManager.getLaunchIntentForPackage(packageName) ?: return null
         return PendingIntent.getActivity(
             this,
             0,
@@ -348,6 +345,6 @@ class PlaybackService :
  * foreground). Called as the app starts, before any session posts its own: the record would otherwise stay, hidden,
  * with nothing behind it.
  */
-internal fun clearLeftoverMediaNotification(context: Context) {
+fun clearLeftoverMediaNotification(context: Context) {
     NotificationManagerCompat.from(context).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
 }
