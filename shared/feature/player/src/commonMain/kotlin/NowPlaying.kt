@@ -201,18 +201,26 @@ class NowPlaying(
         if (play) startPlaying(playback)
     }
 
-    fun play() = command { coming?.let(::startPlaying) }
+    fun play() = command { playNow() }
 
     /** Also for whatever is still to come: a resolve in flight, a reconnect or a decoder fallback stays paused. */
-    fun pause() =
-        command {
-            val playback = coming ?: return@command
-            setPlay(playback, false)
-            stopWaiting(playback)
-            if (live == null) return@command
-            playback.enginePaused = engine.state.value == EngineState.Paused
-            engine.pause()
-        }
+    fun pause() = command { pauseNow() }
+
+    /** Which of the two it is shows only once the commands before it are done, so two in one moment undo each other. */
+    fun playPause() = command { if (state.value.paused) playNow() else pauseNow() }
+
+    private fun playNow() {
+        coming?.let(::startPlaying)
+    }
+
+    private fun pauseNow() {
+        val playback = coming ?: return
+        setPlay(playback, false)
+        stopWaiting(playback)
+        if (live == null) return
+        playback.enginePaused = engine.state.value == EngineState.Paused
+        engine.pause()
+    }
 
     /** A playback without a session only takes note: it reads [Playback.play] when it starts. */
     private fun startPlaying(playback: Playback) {
