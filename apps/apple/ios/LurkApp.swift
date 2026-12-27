@@ -10,10 +10,9 @@ struct LurkApp: App {
     init() {
         let core = Core(tv: false)
         let live = LiveModel(feed: CoreLiveFeed(list: core.shared.topLive()))
-        // Where the watching screen takes over from a tap on a stream.
-        live.onWatch = { _ in }
+        let watch = WatchModel(feed: CoreWatchFeed(watch: core.shared.watch()), player: core.player)
         self.core = core
-        phone = PhoneModel(live: live)
+        phone = PhoneModel(live: live, watch: watch)
     }
 
     var body: some Scene {
@@ -36,10 +35,14 @@ struct LurkApp: App {
             if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
                 EmptyPage()
             } else {
-                PhoneRoot(model: phone)
+                root
             }
         #else
-            PhoneRoot(model: phone)
+            root
         #endif
+    }
+
+    private var root: some View {
+        PhoneRoot(model: phone).onAppear { [delegate] in phone.onTurn = { delegate.allow($0) } }
     }
 }
