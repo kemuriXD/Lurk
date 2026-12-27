@@ -22,4 +22,21 @@
     <string name="following_title">Your channels, in one place</string>
     <string name="browse_live">Browse live channels</string>
     <string name="loading">Loading</string>
+
+    <!-- So does the watching page. -->
+    <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="back_to_live">Back to live</string>
+    <string name="live">live</string>
+    <string name="behind_live">behind live</string>
+    <string name="chat">Chat</string>
+    <string name="follow">Follow</string>
+    <string name="player_settings">Player settings</string>
+    <string name="reconnecting">Reconnecting</string>
+    <string name="reload">Reload</string>
+    <string name="wont_play">This stream won\'t play</string>
+    <string name="no_picture">%1$s is not sending a picture right now</string>
+    <string name="ended">The stream has ended</string>
+    <string name="go_to_channel">Go to channel</string>
+    <string name="video">Video</string>
 </resources>

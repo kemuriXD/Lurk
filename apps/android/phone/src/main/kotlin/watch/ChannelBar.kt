@@ -38,7 +38,6 @@ import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
-import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.common.Feature
 import io.github.kemurixd.lurk.feature.common.formatViewers
@@ -141,7 +140,7 @@ private fun Avatar(url: String?) {
 
 @Composable
 private fun Follow() {
-    val said = stringResource(R.string.follow)
+    val said = stringResource(CommonR.string.follow)
     Box(
         Modifier
             .size(52.dp, 48.dp)

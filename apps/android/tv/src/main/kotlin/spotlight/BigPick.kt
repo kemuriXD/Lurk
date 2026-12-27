@@ -35,6 +35,7 @@ import io.github.kemurixd.lurk.android.tv.tvSpot
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.common.Feature
 import io.github.kemurixd.lurk.feature.common.formatViewers
+import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private val WIDTH = 460.dp
 private val GAP = 8.dp
@@ -65,7 +66,7 @@ internal fun BigPick(
                 ground = Tokens.color.surfaceHigh,
             )
             TvPill(
-                stringResource(R.string.tv_go_to_channel),
+                stringResource(CommonR.string.go_to_channel),
                 focused = false,
                 Modifier.later(Feature.CHANNEL_PAGE),
                 ground = Tokens.color.surfaceHigh,

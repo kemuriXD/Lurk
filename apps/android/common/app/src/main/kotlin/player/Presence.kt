@@ -1,4 +1,4 @@
-package io.github.kemurixd.lurk.android.phone.watch
+package io.github.kemurixd.lurk.android.common.app.player
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -13,7 +13,7 @@ import io.github.kemurixd.lurk.feature.player.WatchIntent
  * a change of the system's text size, hasn't left; nor has one behind a dialog, which is paused but not stopped.
  */
 @Composable
-internal fun Presence(onIntent: (WatchIntent) -> Unit) {
+fun Presence(onIntent: (WatchIntent) -> Unit) {
     val send by rememberUpdatedState(onIntent)
     val activity = LocalActivity.current
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {

@@ -120,7 +120,7 @@ class WatchViewModel(
     private fun onPlaybackIntent(intent: WatchIntent) {
         if (away) return
         when (intent) {
-            WatchIntent.PlayPause -> if (nowPlaying.state.value.paused) nowPlaying.play() else nowPlaying.pause()
+            WatchIntent.PlayPause -> nowPlaying.playPause()
 
             // For a stream that is over this would start it again.
             WatchIntent.BackToLive -> if (!view.isOver) nowPlaying.resync(play = true)
