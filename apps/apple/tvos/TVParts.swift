@@ -16,9 +16,7 @@ struct TVHeader<Beside: View>: View {
             beside
         }
         .frame(width: Tokens.Space.TV.contentWidth.onTV, height: CGFloat(39).onTV, alignment: .leading)
-        // On tvOS 27 the system otherwise tells no one, VoiceOver included, which of its buttons has the focus.
-        .accessibilityElement(children: .contain)
-        .focusSection()
+        .focusGroup()
         .padding(.top, CGFloat(30).onTV)
         .padding(.leading, Tokens.Space.TV.contentStart.onTV)
     }
@@ -108,7 +106,7 @@ struct TVMessage<Buttons: View>: View {
         .multilineTextAlignment(.center)
         .fixedSize()
         .frame(width: Tokens.Space.TV.contentWidth.onTV, height: CGFloat(540).onTV)
-        .focusSection()
+        .focusGroup()
         .padding(.leading, Tokens.Space.TV.contentStart.onTV)
     }
 }

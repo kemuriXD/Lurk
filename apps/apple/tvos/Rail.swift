@@ -21,7 +21,7 @@ struct Rail: View {
         .padding(.vertical, CGFloat(30).onTV)
         // No wider than what is drawn: the focus only looks to the left of a card for what is wholly there.
         .frame(width: isOpen ? CGFloat(170).onTV : Self.side, height: CGFloat(540).onTV, alignment: .leading)
-        .focusSection()
+        .focusGroup()
         .onMoveCommand { if $0 == .right { focus.model.leaveMenu() } }
         .padding(.leading, CGFloat(40).onTV)
     }

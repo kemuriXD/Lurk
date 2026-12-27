@@ -33,6 +33,7 @@ struct TVBrowse: View {
             }
             .accessibilityLabel("Loading")
             .accessibilityRemoveTraits(.isButton)
+            .focusGroup()
             .padding(.leading, Tokens.Space.TV.contentStart.onTV)
             .padding(.top, Tokens.Space.TV.firstRow.onTV)
         }
@@ -105,7 +106,7 @@ struct TVGrid: View {
         .padding(.leading, Tokens.Space.TV.contentStart.onTV)
         .padding(.top, Tokens.Space.TV.firstRow.onTV)
         .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
-        .focusSection()
+        .focusGroup()
         .overlay(alignment: .top) { edge }
     }
 

@@ -27,6 +27,16 @@ struct TVButton<Label: View>: View {
     }
 }
 
+extension View {
+    /// Controls that belong together: the focus goes to the nearest of them from anywhere beside the group.
+    ///
+    /// On tvOS 27 it has to be an accessibility container too. Otherwise the system may not tell VoiceOver, or
+    /// anyone else, that one of them has the focus.
+    func focusGroup() -> some View {
+        accessibilityElement(children: .contain).focusSection()
+    }
+}
+
 private struct TVPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
