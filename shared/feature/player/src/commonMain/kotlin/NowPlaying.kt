@@ -51,8 +51,9 @@ import kotlin.time.TimeSource
  *   speed, the catch-up cap and the buffer profile are read from settings once per open.
  * - The live target follows the segment length (the session's for Twitch, taken as 2 s until it is known; the
  *   engine's for Kick), the low-latency toggle and a [StallBackoff] that lives as long as one open. After a stall the
- *   back-off steps down one segment per steady period without another. When a target first appears after playback
- *   started (Kick) and the player is more than a segment behind it, it jumps to live once.
+ *   back-off steps down one segment per steady period without another. When a target first appears after the stream
+ *   was prepared (Kick) and the player is more than a segment behind it, it jumps to live once, before the first
+ *   picture if it can.
  * - A decoder failure for AV1 or HEVC turns that codec off for the rest of the process and resolves the stream again.
  *   One for H.264, the last codec, ends in a retryable [Phase.Failed] marked `decoder`.
  * - A network failure shows [Phase.Reconnecting] and resolves the stream again once the network is back, or after a
@@ -186,7 +187,7 @@ class NowPlaying(
         play: Boolean,
     ) {
         if (play && !playback.play) startPlaying(playback)
-        if (live != null && distance.isBehind(playback)) engine.seekToLive()
+        if (live != null && distance.isBehind(playback)) distance.jumpToLive(playback)
         if (network.isOnline.value) retryNow?.invoke()
     }
 
@@ -196,22 +197,30 @@ class NowPlaying(
         play: Boolean,
     ) {
         if (live == null) return
-        if (engine.stats.value?.latency == null || distance.isBehind(playback)) engine.seekToLive()
+        if (engine.stats.value?.latency == null || distance.isBehind(playback)) distance.jumpToLive(playback)
         if (play) startPlaying(playback)
     }
 
-    fun play() = command { coming?.let(::startPlaying) }
+    fun play() = command { playNow() }
 
     /** Also for whatever is still to come: a resolve in flight, a reconnect or a decoder fallback stays paused. */
-    fun pause() =
-        command {
-            val playback = coming ?: return@command
-            setPlay(playback, false)
-            stopWaiting(playback)
-            if (live == null) return@command
-            playback.enginePaused = engine.state.value == EngineState.Paused
-            engine.pause()
-        }
+    fun pause() = command { pauseNow() }
+
+    /** Which of the two it is shows only once the commands before it are done, so two in one moment undo each other. */
+    fun playPause() = command { if (state.value.paused) playNow() else pauseNow() }
+
+    private fun playNow() {
+        coming?.let(::startPlaying)
+    }
+
+    private fun pauseNow() {
+        val playback = coming ?: return
+        setPlay(playback, false)
+        stopWaiting(playback)
+        if (live == null) return
+        playback.enginePaused = engine.state.value == EngineState.Paused
+        engine.pause()
+    }
 
     /** A playback without a session only takes note: it reads [Playback.play] when it starts. */
     private fun startPlaying(playback: Playback) {
@@ -517,9 +526,10 @@ class NowPlaying(
 
     /** Started after [PlayerEngine.prepare], so no state left from the previous stream is read. */
     private fun followEngine(playback: Playback) {
+        distance.onPrepared(playback)
         playback.scope.launch { engine.state.collect { onEngineState(playback, it) } }
         playback.scope.launch { engine.stats.collect { distance.onStats(playback) } }
-        playback.scope.launch { engine.stalls.collect { distance.onStall(playback) } }
+        playback.scope.launch { engine.stalls.collect { onStall(playback) } }
         playback.scope.launch { engine.playhead.collect { playback.resolved?.session?.reportPlayhead(it) } }
     }
 
@@ -551,6 +561,7 @@ class NowPlaying(
             }
 
             EngineState.Buffering -> {
+                if (playback.enginePaused) playback.moving = true
                 onBuffering(playback)
                 if (playback.play) waitForPicture(playback)
             }
@@ -559,6 +570,7 @@ class NowPlaying(
                 playback.onPicture()
                 playback.watched = true
                 playback.reconnecting = false
+                playback.moving = false
                 retries = 0
                 stuckReloads = 0
                 // Started from the system's own controls. Without a pause before it, it may be an old report that
@@ -591,7 +603,8 @@ class NowPlaying(
     /**
      * A rebuffer after playback started shows the spinner. It turns into [Phase.Reconnecting] once it lasts
      * [REBUFFER_GRACE], or at once while the network is down, so a short stall or a reload never says the stream
-     * was interrupted.
+     * was interrupted. Nor does the wait after a jump to live or a pause, which is the app's own doing: a new load
+     * comes to its rescue if it doesn't end (see [waitForPicture]).
      */
     private fun onBuffering(playback: Playback) {
         when {
@@ -610,13 +623,25 @@ class NowPlaying(
             else -> {
                 setPhase(Phase.Buffering)
                 if (playback.rebuffer?.isActive == true) return
+                val grace = if (playback.moving) Duration.INFINITE else REBUFFER_GRACE
                 playback.rebuffer =
                     playback.scope.launch {
-                        withTimeoutOrNull(REBUFFER_GRACE) { network.isOnline.first { !it } }
+                        withTimeoutOrNull(grace) { network.isOnline.first { !it } }
                         setPhase(Phase.Reconnecting)
                     }
             }
         }
+    }
+
+    /** A real one, also when it comes while the player is still on its way to another place. */
+    private fun onStall(playback: Playback) {
+        distance.onStall(playback)
+        if (!playback.moving) return
+        playback.moving = false
+        if (playback.rebuffer?.isActive != true) return
+        playback.rebuffer?.cancel()
+        playback.rebuffer = null
+        onBuffering(playback)
     }
 
     /**

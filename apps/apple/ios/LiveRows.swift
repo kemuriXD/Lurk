@@ -14,13 +14,6 @@ struct LiveRows: View {
     }
 
     var body: some View {
-        if model.isPulled {
-            Spinner()
-                .frame(maxWidth: .infinity)
-                .padding(.bottom, Self.gap)
-                .id("refreshing")
-                .accessibilityLabel("Refreshing")
-        }
         switch model.snapshot.page {
         case let .channels(failed):
             if let failed {

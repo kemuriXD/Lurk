@@ -178,6 +178,38 @@ class WatchViewModelTest {
             assertTrue(screen.ui.live)
         }
 
+    /** A busy main thread hands on several presses at once, before the first of them has been carried out. */
+    @Test
+    fun aPauseAndAPlayInTheSameMomentEndUpPlaying() =
+        runTest {
+            val screen = screen()
+            screen.watch()
+            val calls = screen.player.engine.playCalls
+
+            screen.send(WatchIntent.PlayPause, WatchIntent.PlayPause)
+
+            assertEquals(WatchView.PLAYING, screen.ui.view)
+            assertEquals(calls + 1, screen.player.engine.playCalls)
+
+            screen.send(WatchIntent.PlayPause, WatchIntent.PlayPause, WatchIntent.PlayPause)
+            assertEquals(WatchView.PAUSED, screen.ui.view)
+        }
+
+    /** The player tells of the pause only after the viewer has pressed play again. */
+    @Test
+    fun aLateReportOfThePauseDoesNotUndoThePlayAfterIt() =
+        runTest {
+            val screen = screen()
+            screen.watch()
+
+            screen.send(WatchIntent.PlayPause)
+            screen.player.engine.emit(EngineState.Paused)
+            screen.send(WatchIntent.PlayPause)
+            screen.player.emit(EngineState.Playing)
+
+            assertEquals(WatchView.PLAYING, screen.ui.view)
+        }
+
     @Test
     fun playPauseDoesNothingOnceItIsOver() =
         runTest {

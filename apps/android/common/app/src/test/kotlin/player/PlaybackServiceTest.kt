@@ -24,6 +24,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.kemurixd.lurk.android.common.app.player.PlayerCommands.toBundle
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.feature.player.MediaInfo
+import io.github.kemurixd.lurk.feature.player.PlaybackStats
 import io.github.kemurixd.lurk.playback.BufferProfile
 import io.github.kemurixd.lurk.playback.LiveTuning
 import io.github.kemurixd.lurk.playback.PlaylistFetcher
@@ -36,6 +37,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -51,6 +53,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /** A playlist that never arrives: the player keeps loading. */
 private object NoAnswer : PlaylistFetcher {
@@ -168,6 +171,23 @@ class PlaybackServiceTest {
 
         assertTrue(session.player !== before, "the player was not swapped")
         assertTrue(session.player is LivePlayer, "the session plays through ${session.player::class.simpleName}")
+    }
+
+    @Test
+    fun aNewLoadForgetsTheStatsOfTheStreamBefore() {
+        val service = controller.get()
+        val session = assertNotNull(service.onGetSession(notificationController()))
+        val publisher = GlobalContext.get().get<PlayerStatsPublisher>()
+        publisher.publish(PlaybackStats(852, 480, 30f, null, 1_400_000, 10.seconds, 30.seconds, 0, 2.seconds))
+
+        service.sessionCallback.onCustomCommand(
+            session,
+            notificationController(),
+            PlayerCommands.CONFIGURE,
+            BufferProfile.BALANCED.toBundle(),
+        )
+
+        assertNull(publisher.stats.value)
     }
 
     @Test

@@ -10,17 +10,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.setSingletonImageLoaderFactory
 import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
+import io.github.kemurixd.lurk.android.common.app.player.Presence
+import io.github.kemurixd.lurk.android.common.app.player.isOnItsWay
 import io.github.kemurixd.lurk.android.common.app.player.rememberScreenAwake
+import io.github.kemurixd.lurk.android.common.ui.WithOpening
 import io.github.kemurixd.lurk.android.common.ui.images.lurkImageLoader
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.android.common.ui.video.VideoSurface
 import io.github.kemurixd.lurk.android.common.ui.video.VideoUnderPages
 import io.github.kemurixd.lurk.android.common.ui.video.rememberVideoPlace
 import io.github.kemurixd.lurk.android.common.ui.video.videoHole
-import io.github.kemurixd.lurk.android.phone.watch.Presence
 import io.github.kemurixd.lurk.android.phone.watch.WatchScreen
 import io.github.kemurixd.lurk.android.phone.watch.Way
 import io.github.kemurixd.lurk.android.phone.watch.rememberTurning
@@ -30,19 +33,24 @@ import io.github.kemurixd.lurk.feature.common.key
 import io.github.kemurixd.lurk.feature.player.NowPlaying
 import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchUiState
-import io.github.kemurixd.lurk.feature.player.WatchView
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
 import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 
+/**
+ * How far above the middle of the screen the opening's logo sits, the same as in the system's opening picture. Any
+ * higher and the circle the system cuts its picture to would take the letter's corner off.
+ */
+internal val LOGO_RAISE = 28.5.dp
+
 /** The phone's and tablet's screens: the lists, and the stream that is opened from them. */
 @Composable
 fun PhoneApp(modifier: Modifier = Modifier) {
     setSingletonImageLoaderFactory { lurkImageLoader(it) }
     LurkTheme {
-        WithOpening(modifier.testTag("phone")) {
+        WithOpening(modifier.testTag("phone"), raise = LOGO_RAISE) {
             // The player is built for the first stream, not while the app opens. From then on this window keeps it.
             var watched by rememberSaveable { mutableStateOf(false) }
             var next by remember { mutableStateOf<Stream?>(null) }
@@ -109,10 +117,6 @@ private fun Watching(
         WatchScreen(state, onIntent, onTurn, hasPicture, videoModifier = Modifier.videoHole(place), now = clock::now)
     }
 }
-
-/** Playing or about to, so the screen has to stay on. */
-private val WatchView.isOnItsWay: Boolean
-    get() = this == WatchView.STARTING || this == WatchView.PLAYING || this == WatchView.RECONNECTING
 
 @Composable
 private fun Picture(

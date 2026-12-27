@@ -24,6 +24,8 @@ import kotlinx.coroutines.withContext
  * own job. A result is shown only if its job is still the registered one, so a refresh drops loads it replaced.
  * Pages repeating an item (by [keyOf]) are shown once. Call from the main thread.
  *
+ * Every load asks for its batch when its answer lands, so a slow next page or retry can go below whatever overtook it.
+ *
  * [revalidate] asks for the first page again without showing that it does. Its job is apart from the loads a viewer
  * asks for, so it never gets in the way of [loadMore].
  */
@@ -44,20 +46,27 @@ internal class PagedFeed<T>(
     val busy: Boolean get() = running?.isActive == true
 
     /** Loads the first page unless it already has been, or is on its way. */
-    fun start(batch: Int = 0) {
+    fun start(batch: () -> Int = { 0 }) {
         if (running == null && mutableState.value.slice == PlatformSlice.Loading) {
             launch(cursor = null, first = true, batch = batch)
         }
     }
 
-    /** Fetches the page after the cursor. Does nothing while a load runs or when there is no next page. */
-    fun loadMore(batch: Int = 0) {
+    /**
+     * Fetches the page after the cursor. Does nothing, and returns null, while a load runs or when there is no next
+     * page. [batch] is called when a page has landed, right before it is added.
+     */
+    fun loadMore(batch: () -> Int = { 0 }): Job? {
         val current = mutableState.value
-        if (running == null && current.canLoadMore) launch(current.cursor, first = false, batch = batch)
+        return if (running == null && current.canLoadMore) {
+            launch(current.cursor, first = false, batch = batch)
+        } else {
+            null
+        }
     }
 
     /** Reloads a failed first page, or tries a failed load-more again, keeping the failure on screen meanwhile. */
-    fun retry(batch: Int = 0) {
+    fun retry(batch: () -> Int = { 0 }) {
         if (running != null) return
         val current = mutableState.value
         when {
@@ -74,16 +83,16 @@ internal class PagedFeed<T>(
     /**
      * Asks for the first page again while keeping everything on screen: no skeleton, and a failure stays put, unmarked,
      * until the answer lands. The new first page then replaces all pages. If it fails, the pages stay and the failure
-     * shows as the first page's. Before anything has loaded this is [start].
+     * shows as the first page's. Before anything has loaded this is [start]. Returns the load to wait for.
      */
-    fun reload(batch: Int = 0) {
+    fun reload(batch: () -> Int = { 0 }): Job? {
         if (mutableState.value.slice == PlatformSlice.Loading) {
             start(batch)
-            return
+            return running
         }
         running?.cancel()
         running = null
-        launch(cursor = null, first = true, batch = batch, quiet = true)
+        return launch(cursor = null, first = true, batch = batch, quiet = true)
     }
 
     /**
@@ -93,7 +102,7 @@ internal class PagedFeed<T>(
      * this way without a Retry. [batch] is used only when no page has loaded yet.
      */
     fun revalidate(
-        batch: Int,
+        batch: () -> Int,
         keepPlaces: Boolean,
     ) {
         val current = mutableState.value
@@ -107,7 +116,8 @@ internal class PagedFeed<T>(
         revalidating =
             scope.launch {
                 val result = fetchPage(cursor = null)
-                mutableState.update { it.revalidated(result, batch, keepPlaces, keyOf) }
+                val landed = batch()
+                mutableState.update { it.revalidated(result, landed, keepPlaces, keyOf) }
             }
     }
 
@@ -122,16 +132,16 @@ internal class PagedFeed<T>(
         running?.cancel()
         running = null
         mutableState.value = PagedState()
-        launch(cursor = null, first = true, batch = batch)
+        launch(cursor = null, first = true, batch = { batch })
     }
 
     private fun launch(
         cursor: String?,
         first: Boolean,
-        batch: Int,
+        batch: () -> Int,
         retry: Boolean = false,
         quiet: Boolean = false,
-    ) {
+    ): Job {
         // A first page the viewer asked for replaces whatever a quiet one would bring.
         if (first) revalidating?.cancel()
         mutableState.update {
@@ -146,17 +156,22 @@ internal class PagedFeed<T>(
         val job = scope.launch(start = CoroutineStart.LAZY) { load(cursor, first, batch) }
         running = job
         job.start()
+        return job
     }
 
     private suspend fun load(
         cursor: String?,
         first: Boolean,
-        batch: Int,
+        batch: () -> Int,
     ) {
         val job = currentCoroutineContext().job
         try {
             val result = fetchPage(cursor)
-            if (running === job) mutableState.update { it.settled(result, first, batch, keyOf) }
+            if (running === job) {
+                // A failure adds no page, so it takes no batch.
+                val landed = if (result is PlatformSlice.Loaded) batch() else 0
+                mutableState.update { it.settled(result, first, landed, keyOf) }
+            }
         } finally {
             if (running === job) {
                 running = null

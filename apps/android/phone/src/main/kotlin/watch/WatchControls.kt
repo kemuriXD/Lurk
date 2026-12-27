@@ -46,6 +46,7 @@ import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
 import kotlin.time.Instant
+import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val FADE_MILLIS = 150
 
@@ -175,7 +176,7 @@ internal fun CloseButton(
 internal fun PlayerButtons(modifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(26.dp)) {
         VideoButton(R.drawable.ic_pip, R.string.picture_in_picture, later = Feature.PIP)
-        VideoButton(R.drawable.ic_sliders, R.string.player_settings, later = Feature.PLAYER_MENU)
+        VideoButton(CommonR.drawable.ic_sliders, CommonR.string.player_settings, later = Feature.PLAYER_MENU)
     }
 }
 
@@ -189,7 +190,7 @@ internal fun PlayPause(
     val paused = state.view == WatchView.PAUSED
     VideoButton(
         if (paused) R.drawable.ic_play else R.drawable.ic_pause,
-        if (paused) R.string.play else R.string.pause,
+        if (paused) CommonR.string.play else CommonR.string.pause,
         onClick = { onIntent(WatchIntent.PlayPause) },
         modifier = modifier.semantics { traversalIndex = MIDDLE },
         size = size,

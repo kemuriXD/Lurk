@@ -41,14 +41,21 @@ internal class LiveDistance(
         applyTuning(playback)
     }
 
+    /** The engine has the stream, but its stats may still be the previous one's. */
+    fun onPrepared(playback: Playback) {
+        playback.oldStats = engine.stats.value
+    }
+
     /**
-     * New stats, or a first picture. Until the stream has played, the engine's stats may still be the previous one's,
-     * so they are not taken.
+     * New stats, or a first picture. The first target is best taken before that picture: a jump after it throws away
+     * what has been loaded. The stats from before the stream was prepared are not taken until it has played.
      */
     fun onStats(playback: Playback) {
-        if (!playback.hasPlayed) return
+        val stats = engine.stats.value
+        if (!playback.hasPlayed && stats != null && stats == playback.oldStats) return
+        playback.oldStats = null
         // Kick's segment length is only known to the engine: the session never reads its playlists.
-        val segment = engine.stats.value?.segment
+        val segment = stats?.segment
         if (playback.segment == null && segment != null) {
             playback.segment = segment
             applyTuning(playback)
@@ -64,9 +71,14 @@ internal class LiveDistance(
         playback.applied = tuning
         engine.setLiveTuning(tuning)
         update(playback)
-        // The first target arrives after playback started at the playlist's own offset, which can be far further
-        // back than catch-up at a few percent closes in minutes: jump there once instead.
-        if (!hadTarget && tuning.targetOffset != null && isBehind(playback)) engine.seekToLive()
+        // The first target arrives after the stream was started at the playlist's own offset, which can be far
+        // further back than catch-up at a few percent closes in minutes: jump there once instead.
+        if (!hadTarget && tuning.targetOffset != null && isBehind(playback)) jumpToLive(playback)
+    }
+
+    fun jumpToLive(playback: Playback) {
+        playback.moving = true
+        engine.seekToLive()
     }
 
     fun isBehind(playback: Playback): Boolean =

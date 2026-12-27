@@ -35,6 +35,7 @@ import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
 import kotlin.time.Instant
+import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 /** Room at the sides for the controls, and more where the camera needs it. */
 private val SIDE = 44.dp
@@ -119,7 +120,7 @@ private fun BoxScope.SidewaysRows(
         }
         Spacer(Modifier.weight(1f))
         Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-            VideoButton(R.drawable.ic_chat, R.string.chat, later = Feature.CHAT)
+            VideoButton(R.drawable.ic_chat, CommonR.string.chat, later = Feature.CHAT)
             VideoButton(R.drawable.ic_fullscreen_exit, R.string.full_screen_exit, onClick = onTurn)
         }
     }

@@ -35,11 +35,11 @@ import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
-import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.common.Feature
 import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchView
+import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 /**
  * What there is to say while there is no picture, in the middle of a picture that is dimmed by [dim]. The [gap]s are
@@ -69,9 +69,9 @@ internal fun VideoMessage(
             when (view) {
                 WatchView.RECONNECTING -> {
                     VideoSpinner()
-                    Line(stringResource(R.string.reconnecting), TextTokens.Phone.name)
+                    Line(stringResource(CommonR.string.reconnecting), TextTokens.Phone.name)
                     Pill(
-                        R.string.reload,
+                        CommonR.string.reload,
                         colors.surfaceHigh,
                         colors.text,
                         height = 36.dp,
@@ -80,14 +80,14 @@ internal fun VideoMessage(
                 }
 
                 WatchView.WONT_PLAY -> {
-                    Line(stringResource(R.string.wont_play), TextTokens.Phone.sheet)
+                    Line(stringResource(CommonR.string.wont_play), TextTokens.Phone.sheet)
                     Line(
-                        stringResource(R.string.no_picture, platform.label),
+                        stringResource(CommonR.string.no_picture, platform.label),
                         TextTokens.Phone.detail.copy(fontSize = 13.sp),
                         colors.textQuiet,
                     )
                     Pill(
-                        R.string.try_again,
+                        CommonR.string.try_again,
                         colors.text,
                         colors.onText,
                         height = 38.dp,
@@ -96,9 +96,9 @@ internal fun VideoMessage(
                 }
 
                 WatchView.ENDED -> {
-                    Line(stringResource(R.string.ended), TextTokens.Phone.sheet)
+                    Line(stringResource(CommonR.string.ended), TextTokens.Phone.sheet)
                     Pill(
-                        R.string.go_to_channel,
+                        CommonR.string.go_to_channel,
                         colors.text,
                         colors.onText,
                         height = 38.dp,
@@ -117,7 +117,7 @@ internal fun VideoMessage(
 
 @Composable
 internal fun VideoSpinner(modifier: Modifier = Modifier) {
-    val said = stringResource(R.string.loading)
+    val said = stringResource(CommonR.string.loading)
     Spinner(
         modifier
             .semantics {

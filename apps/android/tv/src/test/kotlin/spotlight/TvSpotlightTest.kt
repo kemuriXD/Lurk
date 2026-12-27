@@ -1,0 +1,178 @@
+package io.github.kemurixd.lurk.android.tv.spotlight
+
+import android.app.Application
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import io.github.kemurixd.lurk.android.tv.SpotlightRows
+import io.github.kemurixd.lurk.android.tv.TV
+import io.github.kemurixd.lurk.android.tv.TvPlace
+import io.github.kemurixd.lurk.android.tv.TvScreen
+import io.github.kemurixd.lurk.android.tv.TvSpot
+import io.github.kemurixd.lurk.android.tv.channel
+import io.github.kemurixd.lurk.android.tv.inRow
+import io.github.kemurixd.lurk.android.tv.noSpotlight
+import io.github.kemurixd.lurk.android.tv.row
+import io.github.kemurixd.lurk.android.tv.spotlight
+import io.github.kemurixd.lurk.android.tv.tag
+import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.model.Stream
+import io.github.kemurixd.lurk.feature.browse.LivePage
+import io.github.kemurixd.lurk.feature.browse.SpotlightIntent
+import io.github.kemurixd.lurk.feature.common.key
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Where the pictures of the row in its place are, and the next one below it. */
+private const val ROW = 331f
+private const val STEP = 206f
+
+/** Spotlight worked by the keys of a remote. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = Application::class, qualifiers = TV)
+class TvSpotlightTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val tv = TvScreen(compose)
+
+    private fun assertBig(index: Int) {
+        val stream = channel(index)
+        compose.onNodeWithTag("pick").assertTextEquals(stream.displayName)
+        compose.onNodeWithTag(TvSpot.Watch.tag).assertExists()
+        compose.onNodeWithContentDescription("Watch ${stream.displayName}").assertExists()
+    }
+
+    private fun drawn(row: Int) =
+        (0 until 20).count {
+            compose
+                .onAllNodesWithTag(inRow(row, it).tag, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+
+    @Test
+    fun itOpensOnWatchAndOnePressPlaysTheBigChannel() {
+        tv.openSpotlight()
+        tv.assertFocused(TvSpot.Watch)
+        assertBig(0)
+        compose.onNodeWithText("Go to channel").assertIsNotEnabled()
+        tv.press(Key.DirectionRight)
+        tv.assertFocused(TvSpot.Watch)
+
+        val watched = mutableListOf<Stream>()
+        tv.model.onWatch = watched::add
+        tv.press(Key.DirectionCenter)
+        assertEquals(listOf(channel(0)), watched)
+    }
+
+    @Test
+    fun aPressOnACardPlaysThatOne() {
+        tv.openSpotlight()
+        tv.press(Key.DirectionDown)
+        tv.press(Key.DirectionRight, times = 2)
+        val watched = mutableListOf<Stream>()
+        tv.model.onWatch = watched::add
+        tv.press(Key.DirectionCenter)
+        assertEquals(listOf(channel(2)), watched)
+    }
+
+    @Test
+    fun everyPressDownIsOneRowAndTheRowWithTheFocusStaysInItsPlace() {
+        tv.openSpotlight()
+        assertEquals(ROW, tv.top(inRow(0, 0)), 0.5f)
+        tv.press(Key.DirectionDown)
+        (0..4).forEach { row ->
+            tv.assertFocused(inRow(row, 0))
+            assertEquals("row $row", ROW, tv.top(inRow(row, 0)), 0.5f)
+            assertEquals("below row $row", ROW + STEP, tv.top(inRow(row + 1, 0)), 0.5f)
+            tv.press(Key.DirectionDown)
+        }
+        tv.press(Key.DirectionUp, times = 3)
+        assertEquals(ROW, tv.top(inRow(2, 0)), 0.5f)
+        tv.press(Key.DirectionUp, times = 3)
+        tv.assertFocused(TvSpot.Watch)
+        assertEquals(ROW, tv.top(inRow(0, 0)), 0.5f)
+    }
+
+    @Test
+    fun aRowIsPassedToItsEndAndOnlyWhatIsNearIsDrawn() {
+        tv.openSpotlight()
+        tv.press(Key.DirectionDown)
+        assertEquals(7, drawn(0))
+        compose.onRoot().performKeyInput {
+            keyDown(Key.DirectionRight)
+            advanceEventTime(2_500)
+            keyUp(Key.DirectionRight)
+        }
+        tv.assertFocused(inRow(0, 19))
+        assertEquals(ROW, tv.top(inRow(0, 19)), 0.5f)
+        assertTrue("${drawn(0)} cards", drawn(0) <= 9)
+        // The last card ends at the margin, beside the three before it.
+        assertEquals(112f + 3 * 204f, tv.left(inRow(0, 19)), 0.5f)
+        assertEquals(112f, tv.left(inRow(0, 16)), 0.5f)
+    }
+
+    /** The core decides after a pause. Until then, and without a press, the big channel is the same. */
+    @Test
+    fun theBigChannelChangesOnlyWhenTheCoreSaysSo() {
+        tv.openSpotlight()
+        tv.press(Key.DirectionDown)
+        tv.press(Key.DirectionRight, times = 3)
+        assertBig(0)
+        assertEquals(SpotlightIntent.Focus("live", channel(3).key), tv.askedOfSpotlight.last())
+        tv.showSpotlight(spotlight(picked = channel(3)))
+        assertBig(3)
+        val asked = tv.askedOfSpotlight.size
+        compose.mainClock.advanceTimeBy(120_000)
+        assertBig(3)
+        assertEquals(asked, tv.askedOfSpotlight.size)
+    }
+
+    @Test
+    fun theRowsAreNamedAndOneOnItsWayHasItsShape() {
+        tv.openSpotlight(spotlight(listOf(SpotlightRows[0], row("Slow Travel", emptyList()))))
+        compose.onNodeWithText("Popular now").assertExists()
+        compose.onNodeWithText("Live now").assertExists()
+        compose.onNodeWithText("Slow Travel").assertExists()
+        tv.press(Key.DirectionDown, times = 2)
+        tv.assertFocused(TvSpot.InRow("category:slow travel", card = null))
+        val streams = SpotlightRows[1].streams
+        tv.showSpotlight(spotlight(listOf(SpotlightRows[0], row("Slow Travel", streams))))
+        tv.assertFocused(TvSpot.InRow("category:slow travel", streams[0].key))
+    }
+
+    @Test
+    fun everyPageHasSomethingFocused() {
+        tv.openSpotlight(noSpotlight(LivePage.Loading))
+        tv.assertFocused(TvSpot.Loading)
+        listOf(LivePage.Offline, LivePage.NotResponding(null), LivePage.Quiet(null, null)).forEach {
+            tv.showSpotlight(noSpotlight(it))
+            tv.assertFocused(TvSpot.Answer)
+        }
+        tv.press(Key.DirectionCenter)
+        assertEquals(listOf<SpotlightIntent>(SpotlightIntent.Refresh), tv.askedOfSpotlight)
+        tv.press(Key.DirectionLeft)
+        tv.assertFocused(TvSpot.Menu(TvPlace.SPOTLIGHT))
+    }
+
+    @Test
+    fun aServiceThatIsDownIsNamedInTheCorner() {
+        tv.openSpotlight(spotlight(page = LivePage.Channels(Platform.KICK)))
+        compose.onNodeWithText("Kick isn't responding. Trying again.").assertExists()
+    }
+}

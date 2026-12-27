@@ -136,9 +136,9 @@ private fun Bottom(
         TabBar(
             tabs =
                 listOf(
-                    TabItem(stringResource(R.string.tab_following), CommonR.drawable.ic_heart),
-                    TabItem(stringResource(R.string.tab_browse), CommonR.drawable.ic_grid),
-                    TabItem(stringResource(R.string.tab_search), CommonR.drawable.ic_search, Feature.SEARCH),
+                    TabItem(stringResource(CommonR.string.tab_following), CommonR.drawable.ic_heart),
+                    TabItem(stringResource(CommonR.string.tab_browse), CommonR.drawable.ic_grid),
+                    TabItem(stringResource(CommonR.string.tab_search), CommonR.drawable.ic_search, Feature.SEARCH),
                 ),
             selected = places.place.ordinal,
             onSelect = { places.place = Place.entries[it] },
@@ -178,7 +178,7 @@ private fun FilterButton(
 @Composable
 private fun PlatformFilter.name(): String =
     when (this) {
-        PlatformFilter.ALL -> stringResource(R.string.filter_all)
+        PlatformFilter.ALL -> stringResource(CommonR.string.filter_all)
         PlatformFilter.TWITCH -> Platform.TWITCH.label
         PlatformFilter.KICK -> Platform.KICK.label
     }

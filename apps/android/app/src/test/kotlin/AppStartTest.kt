@@ -15,8 +15,10 @@ import android.os.Process
 import android.util.TypedValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.core.view.drawToBitmap
 import androidx.media3.session.MediaSession
@@ -92,7 +94,7 @@ class AppStartTest {
     }
 
     /** [across] is where, from the left edge as a share of the width, halfway down. */
-    private fun assertDarkPage(across: Float = 0.5f) {
+    private fun assertDarkPage(across: Float) {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity {
                 shadowOf(Looper.getMainLooper()).idle()
@@ -168,9 +170,21 @@ class AppStartTest {
 
     @Test
     @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
-    fun aTvStartsOnAnEmptyDarkPage() {
+    fun aTvStartsOnADarkPage() {
         startOnATv()
-        assertDarkPage()
+        assertDarkPage(across = 0.02f)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun aTvAsksForTheListsAsItOpensAndTheFirstChannelGetsTheFocus() {
+        startOnATv()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitUntil { compose.onAllNodesWithContentDescription("Mossback", substring = true).isShown() }
+            compose.onNodeWithContentDescription("Mossback", substring = true).assertIsFocused()
+        }
+        assertEquals(1, twitch.topLiveCalls)
+        assertEquals(1, kick.topLiveCalls)
     }
 
     @Test

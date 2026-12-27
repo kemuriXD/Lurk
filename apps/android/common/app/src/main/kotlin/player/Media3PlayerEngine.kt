@@ -86,9 +86,9 @@ class Media3PlayerEngine internal constructor(
     private var media = MediaInfo("", "", null)
 
     /**
-     * Set by a swap that loaded another playlist (audio-only on or off): the next window of the new source goes back
-     * to the tuned target, as a fresh open does once its target is known. Without it the new item starts at the
-     * playlist's own offset, which on Kick sits several seconds further back.
+     * Set by a swap that loaded another playlist (audio-only on or off), and by a jump to live before there is a
+     * window: the next window of the source goes to the tuned target, as a fresh open does once its target is known.
+     * Without it a new item starts at the playlist's own offset, which on Kick sits several seconds further back.
      */
     private var seekOnNextWindow = false
 
@@ -224,10 +224,15 @@ class Media3PlayerEngine internal constructor(
     }
 
     /**
-     * To the current tuning's target behind live. Without a target, or before the window is known, to the window's
-     * default position: the media item's target, or the playlist's own offset.
+     * To the current tuning's target behind live. Without a target, or in a window with an unknown start, to the
+     * window's default position: the media item's target, or the playlist's own offset. Before there is a window it
+     * waits for that.
      */
     override fun seekToLive() {
+        if (tuning.targetOffset != null && connected?.hasWindow() == false) {
+            seekOnNextWindow = true
+            return
+        }
         val segment = publisher.stats.value?.segment
         val target = tuning.targetOffset?.let { nearestToLive(it, segment ?: Duration.ZERO) }
         connected?.seekToLiveTarget(target, segment)
@@ -341,6 +346,12 @@ class Media3PlayerEngine internal constructor(
         }
         return p
     }
+}
+
+/** Whether the source has published a window; until then the player shows a stand-in that has no place to seek to. */
+private fun Player.hasWindow(): Boolean {
+    val timeline = currentTimeline
+    return !timeline.isEmpty && !timeline.getWindow(currentMediaItemIndex, Timeline.Window()).isPlaceholder
 }
 
 /** Not the channel or URL: other apps' controllers can read the media ID. */
