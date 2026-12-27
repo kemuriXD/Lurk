@@ -22,6 +22,8 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
     implementation(libs.koin.core.viewmodel)
+    // Changing the layout starts the whole app again, which the app can't do to itself from its own process.
+    api(libs.process.phoenix)
     // Dispatchers.Main on Android comes from this artifact at runtime.
     runtimeOnly(libs.kotlinx.coroutines.android)
 
