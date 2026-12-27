@@ -50,6 +50,18 @@ struct RowScrollRuleTests {
         #expect(grid.leapt)
     }
 
+    @Test func anotherListStartsAtItsFirstCardUntilTheViewerHasMoved() {
+        var grid = grid(120, on: 81)
+        grid.startOver()
+        grid.update((0..<8).map { "new \($0)" } + ids(120))
+        #expect(grid.focusedID == "new 0")
+        #expect(grid.top == 0)
+        grid.focus("new 0")
+        grid.update(["newer"] + grid.ids)
+        #expect(grid.focusedID == "new 0")
+        #expect(grid.index == 1)
+    }
+
     @Test func whenTheCardHasGoneTheOneInItsPlaceTakesOver() {
         var grid = grid(40, on: 21)
         grid.update(ids(40).filter { $0 != "21" })

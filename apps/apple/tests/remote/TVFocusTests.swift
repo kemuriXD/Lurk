@@ -74,6 +74,27 @@ final class TVFocusTests: XCTestCase {
         remote.press(.left, to: "menu Browse")
     }
 
+    /// The first Kick channel is in the second row of all: the list doesn't open there.
+    func testAnotherFilterOpensAtItsFirstChannel() {
+        let remote = Remote("kickLater", on: card(0))
+        remote.press(.right, times: 3)
+        remote.expect(card(4))
+        remote.press(.up)
+        XCTAssert(remote.wait { remote.focused.hasPrefix("filter") }, remote.focused)
+        while remote.focused != "filter Kick" { remote.press(.right) }
+        remote.press(.select)
+        XCTAssert(remote.wait { remote.spot("filter Kick").isSelected })
+        remote.expectTop(of: card(8), at: 184)
+        remote.press(.left, to: "filter Twitch")
+        remote.press(.left, to: "filter All")
+        remote.press(.select)
+        XCTAssert(remote.wait { remote.spot("filter All").isSelected })
+        remote.expectTop(of: card(0), at: 184)
+        remote.expectTop(of: card(6), at: 184 + 350)
+        remote.press(.menu, to: "menu Browse")
+        remote.press(.right, to: "filter All")
+    }
+
     func testARefreshOfEveryNumberLeavesTheFocusWhereItIs() {
         let remote = Remote("channels", on: card(0))
         remote.press(.down, times: 2)

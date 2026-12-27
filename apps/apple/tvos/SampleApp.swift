@@ -60,6 +60,8 @@
             case leaving
             /// The rows of Spotlight below the first take their time.
             case slowRows
+            /// The first Kick channel is in the second row.
+            case kickLater
         }
 
         private let start: Start
@@ -78,7 +80,7 @@
             case .quiet:
                 filter = .KICK
                 current = Self.state([], filter: .KICK, page: Page.Quiet(on: .KICK, instead: .TWITCH))
-            case .channels, .oneDown, .leaving, .slowRows: current = channels()
+            case .channels, .oneDown, .leaving, .slowRows, .kickLater: current = channels()
             }
         }
 
@@ -114,7 +116,7 @@
         }
 
         private func channels() -> State {
-            let all = (0..<120).map { index in
+            let all = (0..<120).filter { start != .kickLater || $0 > 7 || $0 % 3 != 2 }.map { index in
                 Self.stream(index, viewers: Int64(9000 - index * 50 + minutes * 7), minutes: minutes)
             }
             let shown = all.filter { stream in

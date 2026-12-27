@@ -93,9 +93,10 @@ final class TVModel {
             detours += 1
             return
         }
+        let byViewer = !isWishOpen || spot != wish.spot
         isWishOpen = false
         focused = spot
-        if let spot, !spot.isMenu { page.focusMoved(to: spot) }
+        if let spot, !spot.isMenu { page.focusMoved(to: spot, byViewer: byViewer) }
     }
 
     /// Nothing has the focus, although no stream is open.
@@ -119,6 +120,7 @@ final class TVModel {
     /// A press on a channel. While the app still opens, nothing is seen of the pages.
     func open(_ channel: StreamRowModel) {
         guard !isOpening, !isWatching, let onWatch else { return }
+        if let focused { page.focusMoved(to: focused, byViewer: true) }
         isWatching = true
         onWatch(channel.stream)
     }

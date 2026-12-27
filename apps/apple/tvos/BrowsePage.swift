@@ -26,7 +26,8 @@ final class BrowsePage: TVPage {
     func has(_ spot: TVSpot) -> Bool {
         switch spot {
         case .liveChannels, .filter: true
-        case let .card(id): home.isCard && grid.ids.contains(id)
+        // Until the viewer has moved, the focus belongs to whichever card is the first.
+        case let .card(id): home.isCard && (grid.isFresh ? id == grid.focusedID : grid.ids.contains(id))
         case .loading, .answer: home == spot
         default: false
         }
@@ -37,10 +38,10 @@ final class BrowsePage: TVPage {
         spot.isCard || spot == .loading || grid.isAtFirstRow || focused?.isCard != true
     }
 
-    func focusMoved(to spot: TVSpot) {
+    func focusMoved(to spot: TVSpot, byViewer: Bool) {
         last = spot
         guard case let .card(id) = spot else { return }
-        grid.focus(id)
+        grid.focus(id, byViewer: byViewer)
         loadAhead()
     }
 

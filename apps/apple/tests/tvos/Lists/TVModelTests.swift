@@ -192,6 +192,61 @@ struct TVModelTests {
         }
     }
 
+    /// The core shows the other channels at once, without an empty list in between.
+    @Test func theChannelsOfAnotherFilterStartAtTheirFirst() async {
+        let kick = (0..<8).map { sampleStream("Kick\($0)", kick: true, viewers: Int64(500 - $0)) }
+        let kickOnly = FakeFeed(liveState(kick, filter: .KICK))
+        let model = TVModel(kickOnly)
+        let following = await opened(model)
+        defer { following.cancel() }
+        model.focusMoved(to: .filter(.all))
+        model.browse.choose(.all)
+        kickOnly.push(liveState(sampleStreams(12) + kick))
+        await settle(until: { model.browse.live.snapshot.rows.count == 20 })
+        #expect(model.browse.grid.index == 0)
+        #expect(model.browse.grid.top == 0)
+        #expect(model.onPage == .filter(.all))
+        #expect(model.canFocus(.card(ids[0])))
+    }
+
+    @Test func startedAfreshItIsOnWhicheverChannelIsFirstThen() async {
+        var now = ContinuousClock.now
+        let model = TVModel(feed, now: { now })
+        let following = await opened(model)
+        defer { following.cancel() }
+        model.focusMoved(to: .card(ids[22]))
+        model.wentAway()
+        now += .seconds(31 * 60)
+        model.cameBack()
+        model.focusMoved(to: model.wish.spot)
+        #expect(model.focused == .card(ids[0]))
+        feed.push(liveState(sampleStreams(40).reversed()))
+        await settle(until: { model.wish.spot == .card(ids[39]) })
+        #expect(model.wish.spot == .card(ids[39]))
+        #expect(model.browse.grid.top == 0)
+        // From the first press on, the focus stays on its card again.
+        model.focusMoved(to: model.wish.spot)
+        model.focusMoved(to: .card(ids[38]))
+        feed.push(liveState(sampleStreams(40)))
+        await settle(until: { model.browse.grid.index == 38 })
+        #expect(model.browse.grid.focusedID == ids[38])
+    }
+
+    /// A press is as good as a move: after the stream the focus is on what was watched, wherever that is now.
+    @Test func afterAStreamFromTheFirstCardTheFocusFollowsIt() async throws {
+        let model = TVModel(feed)
+        let following = await opened(model)
+        defer { following.cancel() }
+        model.onWatch = { _ in }
+        model.open(try #require(model.browse.live.snapshot.rows.first))
+        feed.push(liveState(sampleStreams(40).reversed()))
+        await settle(until: { model.browse.live.snapshot.rows.first?.id == ids[39] })
+        model.focusMoved(to: nil)
+        model.streamClosed()
+        #expect(model.wish.spot == .card(ids[0]))
+        #expect(model.browse.grid.index == 39)
+    }
+
     @Test func anotherFilterStartsAtTheTopAndKeepsTheFocus() async {
         let model = TVModel(feed)
         let following = await opened(model)

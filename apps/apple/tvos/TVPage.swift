@@ -15,7 +15,8 @@ protocol TVPage: AnyObject {
     func has(_ spot: TVSpot) -> Bool
     /// Whether the next press may lead there from what has the focus.
     func canFocus(_ spot: TVSpot, from focused: TVSpot?) -> Bool
-    func focusMoved(to spot: TVSpot)
+    /// `byViewer`: with a press, and not because it was put there.
+    func focusMoved(to spot: TVSpot, byViewer: Bool)
     /// Goes up to the first row. The focus is to follow to what `spot` says then.
     func toFirstRow()
     /// As if the page had not been opened yet.
@@ -34,7 +35,7 @@ final class FollowingPage: TVPage {
 
     func has(_ spot: TVSpot) -> Bool { spot == self.spot }
     func canFocus(_ spot: TVSpot, from focused: TVSpot?) -> Bool { true }
-    func focusMoved(to spot: TVSpot) {}
+    func focusMoved(to spot: TVSpot, byViewer: Bool) {}
     func toFirstRow() {}
     func startOver() {}
     func follow() async {}

@@ -54,7 +54,7 @@ final class SpotlightPage: TVPage {
         }
     }
 
-    func focusMoved(to spot: TVSpot) {
+    func focusMoved(to spot: TVSpot, byViewer: Bool) {
         switch spot {
         case let .inRow(row, card):
             isInRows = true
