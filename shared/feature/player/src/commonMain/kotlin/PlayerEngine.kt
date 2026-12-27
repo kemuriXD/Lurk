@@ -70,13 +70,16 @@ interface PlayerEngine {
      */
     val state: StateFlow<EngineState>
 
-    /** One item per rebuffer after playback had started. */
+    /** One item per rebuffer after playback had started, but none for the wait after [seekToLive]. */
     val stalls: Flow<Unit>
 
     /** The program date-time on screen, as it advances. */
     val playhead: Flow<Instant>
 
-    /** What the stats line shows. No URLs or hosts. Null while nothing plays. */
+    /**
+     * What the stats line shows. No URLs or hosts. Null while nothing plays. A stream's segment length comes as soon as
+     * its playlist has been read, before its first picture, with the latency if the player knows it by then.
+     */
     val stats: StateFlow<PlaybackStats?>
 
     /** The playback service asks for playback to stop: the notification was closed or the task removed. */

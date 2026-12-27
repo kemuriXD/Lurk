@@ -67,6 +67,9 @@ private class FakeLivePlayer(
     /** Off while the source hasn't published its window yet: the start time is unknown. */
     var windowKnown = true
 
+    /** On until the source has said anything: the player has only its own guess at the window. */
+    var placeholder = false
+
     /** Media items set so far; each is a new playlist entry. */
     var mediaItems = 0
 
@@ -88,6 +91,7 @@ private class FakeLivePlayer(
                 .setManifest(revision)
                 .setDurationUs(WINDOW_MS * 1_000)
                 .setIsDynamic(live)
+                .setIsPlaceholder(placeholder)
                 .apply {
                     if (live) {
                         setLiveConfiguration(
@@ -246,6 +250,23 @@ class LiveSeekTest {
 
         assertEquals(emptyList(), player.seeks)
     }
+
+    /** The service can know the window a moment before the app's own controller does. */
+    @Test
+    fun seekToLiveBeforeThereIsAWindowWaitsForIt() =
+        runTest {
+            val player = FakeLivePlayer().apply { placeholder = true }
+            val engine = engineOn(player, null)
+            engine.setLiveTuning(TUNING_5S)
+
+            engine.seekToLive()
+            assertEquals(emptyList(), player.seeks)
+
+            player.placeholder = false
+            player.publishWindow()
+            player.publishWindow()
+            assertEquals(listOf(Seek(25_000, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)), player.seeks)
+        }
 
     @Test
     fun seekToLiveWithoutATargetGoesToTheDefaultPosition() =
