@@ -8,7 +8,6 @@ struct LiveScreen: View {
     /// Holds the list at what is being read while a new order comes in.
     @State private var position = ScrollPosition(idType: String.self)
     @State private var place = ReadingPlace()
-    @State private var pulled: CGFloat = 0
     @State private var isPastTitle = false
     @ScaledMetric(relativeTo: .body) private var headerHeight: CGFloat = 60
 
@@ -39,7 +38,11 @@ struct LiveScreen: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 PageHeader(title: "Browse")
-                    .accessibilityAction(named: "Refresh") { model.pull() }
+                    .accessibilityAction(named: "Refresh") {
+                        // Only a pull brings out the system's control, so this is said instead.
+                        AccessibilityNotification.Announcement("Refreshing").post()
+                        model.askAgain()
+                    }
                 PageTabs()
                 LiveRows(model: model, place: place)
             }
@@ -67,7 +70,6 @@ struct LiveScreen: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always)
-        .onScrollGeometryChange(for: CGFloat.self, of: PullToRefresh.pulled) { _, now in pulled = now }
         .onScrollGeometryChange(for: Bool.self) { [headerHeight] in
             $0.contentOffset.y >= headerHeight
         } action: {
@@ -78,22 +80,14 @@ struct LiveScreen: View {
         } action: { _, end in
             if end.isNear, end.rows > 0 { model.nearEnd() }
         }
-        .onScrollPhaseChange { old, new, context in
-            let pulled = PullToRefresh.pulled(context.geometry)
-            if PullToRefresh.releases(from: old, to: new, pulled: pulled) { model.pull() }
+        .refreshable { [model] in
+            // A task of its own: SwiftUI may cancel this one when the view is drawn again, as a new list does.
+            await Task { await model.refresh() }.value
         }
+        .onScrollPhaseChange { _, phase in model.isHeld = phase == .interacting }
         .withoutTopEdgeEffect()
-        .overlay(alignment: .top) { earned }
         .padding(.top, edges.top)
         .clipped()
-    }
-
-    /// The part of a turn that the pull has earned so far, in the gap it opens.
-    @ViewBuilder private var earned: some View {
-        if pulled > 8, !model.isPulled {
-            Spinner(progress: pulled / PullToRefresh.distance * 0.75)
-                .offset(y: max(0, pulled / 2 - 14))
-        }
     }
 }
 
