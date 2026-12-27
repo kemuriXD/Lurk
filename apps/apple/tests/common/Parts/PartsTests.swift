@@ -63,6 +63,33 @@ struct LiveDotTests {
     }
 }
 
+@MainActor
+struct AvatarTests {
+    @Test func aChannelWithoutAPictureShowsAPerson() throws {
+        #expect(try colours(address: nil) > 1)
+    }
+
+    /// Nothing is drawn in its place while a picture is on its way.
+    @Test func aChannelWithAPictureShowsNoPerson() throws {
+        #expect(try colours(address: URL(string: "https://pictures.example/a.png")) == 1)
+    }
+
+    /// How many colours the middle of the circle has.
+    private func colours(address: URL?) throws -> Int {
+        let renderer = ImageRenderer(content: Avatar(address: address, channel: "TWITCH:pixelharbor", side: 44))
+        let picture = try #require(renderer.cgImage?.cropping(to: CGRect(x: 14, y: 11, width: 16, height: 22)))
+        let data = try #require(picture.dataProvider?.data as Data?)
+        let bytes = picture.bitsPerPixel / 8
+        let pixels = (0..<picture.height).flatMap { row in
+            (0..<picture.width).map { column in
+                let start = row * picture.bytesPerRow + column * bytes
+                return data.subdata(in: start..<start + bytes)
+            }
+        }
+        return Set(pixels).count
+    }
+}
+
 struct ComingLaterTests {
     @Test func nothingWhosePageComesLaterIsReady() {
         #expect(ComingLater.allCases.allSatisfy { !$0.isReady })
