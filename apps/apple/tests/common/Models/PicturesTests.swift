@@ -62,6 +62,83 @@ struct PicturesTests {
         #expect(await pictures.load(address, pixels: 100) != nil)
         #expect(await server.asked == 2)
     }
+
+    private let next = URL(fileURLWithPath: "/pictures/a-later.jpg")
+
+    @Test func aChannelKeepsItsPictureUntilTheNextHasArrived() async throws {
+        let pictures = pictures()
+        let first = try #require(await pictures.load(address, for: "a", pixels: 100))
+        #expect(pictures.shown(next, for: "a") === first)
+        await server.goDown(true)
+        _ = await pictures.load(next, for: "a", pixels: 100)
+        #expect(pictures.shown(next, for: "a") === first)
+        await server.goDown(false)
+        let second = try #require(await pictures.load(next, for: "a", pixels: 100))
+        #expect(second !== first)
+        #expect(pictures.shown(next, for: "a") === second)
+    }
+
+    @Test func anotherChannelIsShownNothingOfTheOldOne() async {
+        let pictures = pictures()
+        _ = await pictures.load(address, for: "a", pixels: 100)
+        #expect(pictures.shown(next, for: "b") == nil)
+        #expect(pictures.shown(next, for: nil) == nil)
+    }
+
+    @Test(arguments: [
+        ("static-cdn.jtvnw.net", "/ttv-static/404_preview-440x248.jpg", false),
+        ("static-cdn.jtvnw.net", "/previews-ttv/live_user_a-440x248.jpg", true),
+        ("pictures.example", "/ttv-static/404_preview-440x248.jpg", true),
+    ])
+    func twitchsGreyStandInCountsAsNoPicture(host: String, path: String, isPicture: Bool) async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Redirecting.self]
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        var asked = URLComponents()
+        asked.scheme = "https"
+        asked.host = host
+        asked.path = "/first.jpg"
+        asked.queryItems = [URLQueryItem(name: "to", value: path)]
+        let address = try #require(asked.url)
+        let pictures = Pictures { try await Pictures.download($0, over: session) }
+        let picture = await pictures.load(address, for: "a", pixels: 100)
+        #expect((picture != nil) == isPicture)
+        #expect((pictures.cached(address) != nil) == isPicture)
+    }
+}
+
+/// Sends a first request on to the path it names, as a picture host does for one it hasn't got.
+private final class Redirecting: URLProtocol {
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+        if let path = parts.queryItems?.first?.value {
+            parts.path = path
+            parts.queryItems = nil
+            guard let target = parts.url,
+                let moved = HTTPURLResponse(url: url, statusCode: 302, httpVersion: nil, headerFields: nil)
+            else { return }
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: target), redirectResponse: moved)
+        } else {
+            guard let found = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
+                return
+            }
+            client?.urlProtocol(self, didReceive: found, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Self.dot)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+
+    /// One dot.
+    private static let dot =
+        Data(
+            base64Encoded:
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+        ) ?? Data()
 }
 
 @MainActor

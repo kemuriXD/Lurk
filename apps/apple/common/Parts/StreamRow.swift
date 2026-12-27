@@ -8,7 +8,7 @@ struct StreamRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 16) {
-                Picture(address: row.picture)
+                Picture(address: row.picture, channel: row.id)
                     .frame(width: Tokens.Space.Phone.pictureWidth, height: Tokens.Space.Phone.pictureHeight)
                     .clipShape(RoundedRectangle(cornerRadius: Tokens.Space.Phone.pictureCorner))
                 StreamLines(row: row)

@@ -14,10 +14,12 @@ extension EnvironmentValues {
 /// A channel's picture, filling the space it is given. Until it is there, and without one, the surface shows.
 struct Picture: View {
     let address: URL?
+    /// Whose picture it is.
+    var channel: String?
     @Environment(\.colors) private var colors
     @Environment(\.pictures) private var pictures
     @Environment(\.displayScale) private var scale
-    @State private var loaded: (URL, UIImage)?
+    @State private var loaded: (address: URL, channel: String?, picture: UIImage)?
 
     var body: some View {
         GeometryReader { space in
@@ -34,16 +36,21 @@ struct Picture: View {
             .task(id: address) {
                 guard let address else { return }
                 let pixels = max(space.size.width, space.size.height) * scale
-                if let picture = await pictures.load(address, pixels: pixels) { loaded = (address, picture) }
+                if let picture = await pictures.load(address, for: channel, pixels: pixels) {
+                    loaded = (address, channel, picture)
+                }
             }
         }
         .accessibilityHidden(true)
     }
 
-    /// Only ever the picture of the address in hand: a row can be given another channel.
+    /// The picture of the address in hand, or else the channel's one before it: a preview's address changes every few
+    /// minutes. Never another channel's, which a row can be given.
     private var shown: UIImage? {
         guard let address else { return nil }
-        if let loaded, loaded.0 == address { return loaded.1 }
-        return pictures.cached(address)
+        if let loaded, loaded.address == address { return loaded.picture }
+        if let picture = pictures.shown(address, for: channel) { return picture }
+        guard let loaded, let channel, loaded.channel == channel else { return nil }
+        return loaded.picture
     }
 }

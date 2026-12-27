@@ -13,6 +13,8 @@ final class Pictures {
     private static let fresh = Duration.seconds(5 * 60)
 
     private let kept = NSCache<NSURL, Box>()
+    /// The address each channel's latest picture came from.
+    private var latest: [String: URL] = [:]
     private var running: [URL: Task<UIImage?, Never>] = [:]
     private let now: () -> ContinuousClock.Instant
     private let fetch: @Sendable (URL) async throws -> Data
@@ -39,8 +41,19 @@ final class Pictures {
         kept.object(forKey: address as NSURL)?.kept.picture
     }
 
+    /// What a row of `channel` shows for `address` before anything new has arrived.
+    func shown(_ address: URL, for channel: String?) -> UIImage? {
+        cached(address) ?? channel.flatMap { latest[$0] }.flatMap(cached)
+    }
+
     /// The picture, its longer side no more than `pixels`. An old one stays when a new one can't be had.
-    func load(_ address: URL, pixels: CGFloat) async -> UIImage? {
+    func load(_ address: URL, for channel: String? = nil, pixels: CGFloat) async -> UIImage? {
+        let picture = await load(address, pixels: pixels)
+        if picture != nil, let channel { latest[channel] = address }
+        return picture
+    }
+
+    private func load(_ address: URL, pixels: CGFloat) async -> UIImage? {
         if let held = kept.object(forKey: address as NSURL)?.kept, now() - held.at < Self.fresh {
             return held.picture
         }
@@ -71,11 +84,19 @@ final class Pictures {
         return UIImage(cgImage: small)
     }
 
-    nonisolated static func download(_ address: URL) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(from: address)
+    nonisolated static func download(_ address: URL, over session: URLSession = .shared) async throws -> Data {
+        let (data, response) = try await session.data(from: address)
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw URLError(.badServerResponse)
         }
+        if isStandIn(response.url) { throw URLError(.resourceUnavailable) }
         return data
+    }
+
+    /// Twitch answers for a preview that doesn't exist with a redirect to a grey picture. Seen as a failure instead,
+    /// the row keeps its own surface and nothing grey is cached.
+    private nonisolated static func isStandIn(_ address: URL?) -> Bool {
+        guard let address, address.host() == "static-cdn.jtvnw.net" else { return false }
+        return address.path().contains("404_preview")
     }
 }
