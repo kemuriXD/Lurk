@@ -123,18 +123,29 @@ internal fun Modifier.rowScroll(
     grid: RowScroll,
     step: Dp,
 ): Modifier {
-    val shown = remember { Animatable(grid.top.toFloat()) }
-    LaunchedEffect(grid.top, grid.leapt) {
-        val target = grid.top.toFloat()
-        // A leap may have been followed by a step before it was shown. There is nothing drawn that far away.
-        if (grid.leapt || abs(shown.value - target) > DRAWN_BELOW) {
+    val rows = rememberSlide(grid.top, grid.leapt, within = DRAWN_BELOW)
+    return offset { IntOffset(0, -(rows() * step.toPx()).roundToInt()) }
+}
+
+/**
+ * How many steps something has moved on its way to [to]. The way there is shown unless it [leapt], or has more than
+ * [within] steps to go: there is nothing drawn that far away. To be read while placing or drawing.
+ */
+@Composable
+internal fun rememberSlide(
+    to: Int,
+    leapt: Boolean,
+    within: Int,
+): () -> Float {
+    val target = to.toFloat()
+    val shown = remember { Animatable(target) }
+    LaunchedEffect(target, leapt) {
+        // A leap may have been followed by a step before it was shown.
+        if (leapt || abs(shown.value - target) > within) {
             shown.snapTo(target)
         } else {
             shown.animateTo(target, tween(STEP_MILLIS, easing = LinearOutSlowInEasing))
         }
     }
-    return offset {
-        val rows = if (grid.leapt) grid.top.toFloat() else shown.value
-        IntOffset(0, -(rows * step.toPx()).roundToInt())
-    }
+    return remember(target, leapt) { { if (leapt) target else shown.value } }
 }

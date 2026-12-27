@@ -19,6 +19,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.tv.browse.TvBrowse
 import io.github.kemurixd.lurk.android.tv.following.TvFollowing
+import io.github.kemurixd.lurk.android.tv.spotlight.TvSpotlight
 import io.github.kemurixd.lurk.feature.common.TvBackStep
 
 /**
@@ -49,6 +50,7 @@ internal fun TvFrame(
             .focusTarget(),
     ) {
         when (model.place) {
+            TvPlace.SPOTLIGHT -> TvSpotlight(model, now)
             TvPlace.FOLLOWING -> TvFollowing(model)
             else -> TvBrowse(model, now)
         }

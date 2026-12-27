@@ -98,14 +98,16 @@ class TvFocusTest {
         tv.press(Key.DirectionLeft)
         tv.assertFocused(browse)
         compose.onNodeWithTag(browse.tag).assertIsSelected()
-        listOf(TvPlace.SPOTLIGHT, TvPlace.SEARCH, TvPlace.SETTINGS).forEach {
+        listOf(TvPlace.SEARCH, TvPlace.SETTINGS).forEach {
             compose.onNodeWithTag(TvSpot.Menu(it).tag).assertIsNotEnabled()
         }
 
         tv.press(Key.DirectionDown, times = 3)
         tv.assertFocused(browse)
-        tv.press(Key.DirectionUp, times = 3)
+        tv.press(Key.DirectionUp)
         tv.assertFocused(following)
+        tv.press(Key.DirectionUp, times = 3)
+        tv.assertFocused(TvSpot.Menu(TvPlace.SPOTLIGHT))
 
         tv.press(Key.DirectionRight)
         tv.assertFocused(card(24))

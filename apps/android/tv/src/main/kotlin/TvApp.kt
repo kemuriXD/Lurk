@@ -23,6 +23,8 @@ import io.github.kemurixd.lurk.android.common.ui.WithOpening
 import io.github.kemurixd.lurk.android.common.ui.images.lurkImageLoader
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
+import io.github.kemurixd.lurk.android.tv.spotlight.SpotlightPage
+import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -40,13 +42,26 @@ fun TvApp(modifier: Modifier = Modifier) {
 private fun Screens(
     modifier: Modifier = Modifier,
     lists: TopLiveViewModel = koinViewModel(),
-    model: TvModel = viewModel { TvModel(lists.state.value, lists::onIntent, SystemClock::elapsedRealtime) },
+    spotlight: SpotlightViewModel = koinViewModel(),
+    model: TvModel =
+        viewModel {
+            val page = SpotlightPage(spotlight.state.value, spotlight::onIntent)
+            TvModel(lists.state.value, lists::onIntent, page, SystemClock::elapsedRealtime)
+        },
 ) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     TvRoot(
         model,
-        // Only while the screen is visible, which is also when the list refreshes by itself.
-        follow = { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { lists.state.collect(model::show) } },
+        // Only while the screen is visible, which is also when a list refreshes by itself.
+        follow = { place ->
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                when (place) {
+                    TvPlace.SPOTLIGHT -> spotlight.state.collect(model::showSpotlight)
+                    TvPlace.BROWSE -> lists.state.collect(model::show)
+                    else -> Unit
+                }
+            }
+        },
         now = System::currentTimeMillis,
         modifier,
     ) {}
@@ -54,21 +69,22 @@ private fun Screens(
 
 /**
  * The menu and its pages, [stream] in their place while one is open, and the opening over everything. [stream] takes
- * the focus and Back for itself and ends with [TvModel.streamClosed]. [follow] hands the list on while it runs.
+ * the focus and Back for itself and ends with [TvModel.streamClosed]. [follow] hands on what a place shows while it
+ * runs.
  */
 @Composable
 internal fun TvRoot(
     model: TvModel,
-    follow: suspend () -> Unit,
+    follow: suspend (TvPlace) -> Unit,
     now: () -> Long,
     modifier: Modifier = Modifier,
     stream: @Composable () -> Unit,
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.wentAway() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.cameBack() }
-    val follows = model.followsList
+    val place = model.followed
     val following by rememberUpdatedState(follow)
-    LaunchedEffect(follows) { if (follows) following() }
+    LaunchedEffect(place) { if (place != null) following(place) }
     AtDesignSize {
         WithOpening(modifier.fillMaxSize().background(Tokens.color.background), onEnd = model::openingEnded) {
             // The lists are gone while a stream is open, so that nothing is loaded or drawn behind it.

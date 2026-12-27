@@ -1,9 +1,13 @@
 package io.github.kemurixd.lurk.android.tv
 
+import io.github.kemurixd.lurk.android.tv.spotlight.SpotlightPage
 import io.github.kemurixd.lurk.core.model.Category
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.LivePage
+import io.github.kemurixd.lurk.feature.browse.SpotlightIntent
+import io.github.kemurixd.lurk.feature.browse.SpotlightRow
+import io.github.kemurixd.lurk.feature.browse.SpotlightUiState
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
 import io.github.kemurixd.lurk.feature.common.key
@@ -73,3 +77,39 @@ internal fun noList(
     page: LivePage,
     filter: PlatformFilter = PlatformFilter.ALL,
 ): TopLiveUiState = live(0, filter, page, canLoadMore = false)
+
+/** A row of Spotlight. Without a [category] it is the first one, and with no [streams] it is on its way. */
+internal fun row(
+    category: String?,
+    streams: List<Stream>,
+): SpotlightRow =
+    SpotlightRow(
+        id = category?.let { "category:${it.lowercase()}" } ?: "live",
+        category = category,
+        streams = streams,
+        loading = streams.isEmpty(),
+    )
+
+/** The rows of a Spotlight that has been open for a while: twenty channels each, and different ones in every row. */
+internal val SpotlightRows: List<SpotlightRow> =
+    listOf(null, "Just Chatting", "Chess", "Garden Days", "Star Cartographer", "Lantern Keep")
+        .mapIndexed { index, category -> row(category, List(20) { channel(index * 20 + it) }) }
+
+internal fun spotlight(
+    rows: List<SpotlightRow> = SpotlightRows,
+    picked: Stream? = rows.firstOrNull()?.streams?.firstOrNull(),
+    page: LivePage = LivePage.Channels(notResponding = null),
+): SpotlightUiState = SpotlightUiState(picked, rows, page)
+
+/** Spotlight before anything is known, or with a message instead of its rows. */
+internal fun noSpotlight(page: LivePage): SpotlightUiState = spotlight(rows = emptyList(), page = page)
+
+/** Spotlight as the app starts with it. */
+internal fun noSpotlight(onIntent: (SpotlightIntent) -> Unit = {}): SpotlightPage =
+    SpotlightPage(noSpotlight(LivePage.Loading), onIntent)
+
+/** Card [index] of row [row]. */
+internal fun inRow(
+    row: Int,
+    index: Int,
+): TvSpot = TvSpot.InRow(SpotlightRows[row].id, SpotlightRows[row].streams[index].key)
