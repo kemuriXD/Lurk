@@ -40,6 +40,8 @@ struct MessageButton: View {
         /// The one thing to do.
         case main
         case quiet
+        /// A quiet one over a picture.
+        case raised
         case twitch
         case kick
     }
@@ -50,6 +52,8 @@ struct MessageButton: View {
     var mark: Service?
     /// Buttons that stand under each other are as wide as each other.
     var isWide = false
+    /// How high it is drawn. A finger may land on more than that.
+    var height: CGFloat = 56
     let action: () -> Void
     @Environment(\.colors) private var colors
 
@@ -62,17 +66,20 @@ struct MessageButton: View {
                 Text(title).textStyle(Tokens.Text.Phone.button).foregroundStyle(words)
             }
             .padding(.horizontal, 20)
-            .frame(maxWidth: isWide ? 300 : nil, minHeight: 56)
+            .frame(maxWidth: isWide ? 300 : nil, minHeight: height)
             .background(fill, in: Capsule())
             .contentShape(Capsule())
+            .fingerSized(drawn: CGSize(width: .infinity, height: height))
         }
         .buttonStyle(PressedStyle())
+        .drawn(CGSize(width: .infinity, height: height))
     }
 
     private var fill: Color {
         switch look {
         case .main: colors.text
         case .quiet: colors.surface
+        case .raised: colors.surfaceHigh
         case .twitch: colors.twitch
         case .kick: colors.kick
         }
@@ -81,7 +88,7 @@ struct MessageButton: View {
     private var words: Color {
         switch look {
         case .main: colors.onText
-        case .quiet: colors.text
+        case .quiet, .raised: colors.text
         case .twitch: colors.onTwitch
         case .kick: colors.onKick
         }
