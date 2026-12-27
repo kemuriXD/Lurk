@@ -38,6 +38,8 @@ enum class RefreshStyle {
  * The first page of each platform loads when [state] first has a collector. [TopLiveIntent.LoadMore] fetches the next
  * page of every shown platform that still has a cursor, sorts that batch and appends it below what is already there,
  * so nothing on screen moves. A platform that answers first waits a moment for the others, and a slow one lands below.
+ * [TopLiveIntent.Refresh] starts over from the first pages. They wait for each other too, but a slow one keeps its
+ * place among the others.
  * The platform filter only hides rows; it never reloads, and it is remembered. [state] follows what is loaded whether
  * or not anyone collects it, so a screen that comes back shows it at once. Collecting it ends when the view model is
  * cleared.
@@ -68,9 +70,9 @@ class TopLiveViewModel(
         }
 
     /** The next batch number. A new one puts its rows below all earlier batches. */
-    private var nextBatch = 0
+    private var nextBatch = FIRST_BATCH + 1
 
-    private val held = HeldBatch(viewModelScope) { nextBatch++ }
+    private val held = HeldBatch(viewModelScope, newBatch = { nextBatch++ }, current = ::loaded)
 
     /** Null until the remembered filter has been read, so that no list is shown under the wrong one. */
     private val filter = MutableStateFlow<PlatformFilter?>(null)
@@ -82,15 +84,15 @@ class TopLiveViewModel(
         combine(
             filter.filterNotNull(),
             network.isOnline,
-            combine(feeds.values.map { it.state }) { it.toList() },
-            held.id,
-        ) { selected, online, states, heldBack ->
-            uiState(selected, online, feeds.keys.zip(states).toMap(), heldBack)
+            combine(feeds.values.map { it.state }) {},
+            held.shown,
+        ) { selected, online, _, _ ->
+            // Read here and not taken from the flows, which can be a step apart when a held page is let go.
+            uiState(selected, online, held.shown.value ?: loaded())
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue =
-                uiState(PlatformFilter.ALL, network.isOnline.value, feeds.mapValues { it.value.state.value }, null),
+            initialValue = uiState(PlatformFilter.ALL, network.isOnline.value, loaded()),
         )
 
     val state: StateFlow<TopLiveUiState> = autoRefresh.counting(content).endingWith(viewModelScope)
@@ -122,15 +124,22 @@ class TopLiveViewModel(
             }
 
             TopLiveIntent.Refresh -> {
-                autoRefresh.asked()
-                val batch = nextBatch++
-                feeds.values.forEach { it.reload(batch) }
+                refresh()
             }
 
             is TopLiveIntent.Retry -> {
                 feeds[intent.platform]?.retry { nextBatch++ }
             }
         }
+    }
+
+    /** Every platform starts over at the top of the list. The shown ones do so in one step. */
+    private fun refresh() {
+        autoRefresh.asked()
+        val top = topBatch() ?: FIRST_BATCH
+        val shown = shownFeeds()
+        held.reload(shown, top)
+        (feeds.values - shown).forEach { it.reload { top } }
     }
 
     private fun select(selected: PlatformFilter) {
@@ -146,8 +155,7 @@ class TopLiveViewModel(
     private fun open() {
         val again = opened
         opened = true
-        val batch = nextBatch++
-        feeds.values.forEach { it.start(batch) }
+        feeds.values.forEach { it.start { FIRST_BATCH } }
         if (!again) {
             autoRefresh.asked()
             return
@@ -161,16 +169,24 @@ class TopLiveViewModel(
 
     private fun revalidate(keepPlaces: Boolean) {
         // A platform with nothing loaded yet joins the top of the list, unless that would move what is shown.
-        val top =
-            feeds.values
-                .mapNotNull {
-                    it.state.value.pages
-                        .firstOrNull()
-                        ?.id
-                }.minOrNull()
-        val batch = if (keepPlaces || top == null) nextBatch++ else top
+        val top = topBatch()
+        val batch = if (keepPlaces && top != null) ({ nextBatch++ }) else ({ top ?: FIRST_BATCH })
         feeds.values.forEach { it.revalidate(batch, keepPlaces) }
     }
+
+    /** The batch at the top of the list, or null while nothing is loaded. */
+    private fun topBatch(): Int? =
+        feeds.values
+            .mapNotNull {
+                it.state.value.pages
+                    .firstOrNull()
+                    ?.id
+            }.minOrNull()
+
+    private fun shownFeeds(): List<PagedFeed<Stream>> =
+        feeds.filterKeys((filter.value ?: PlatformFilter.ALL)::includes).values.toList()
+
+    private fun loaded(): Map<Platform, PagedState<Stream>> = feeds.mapValues { it.value.state.value }
 
     /**
      * One load-more for all shown platforms together; while any of them is busy nothing starts. A platform whose next
@@ -178,9 +194,8 @@ class TopLiveViewModel(
      * platforms keep paging.
      */
     private fun loadMore() {
-        val selected = filter.value ?: PlatformFilter.ALL
-        val shown = feeds.filterKeys(selected::includes).values
-        if (held.id.value == null && shown.none { it.busy }) {
+        val shown = shownFeeds()
+        if (held.shown.value == null && shown.none { it.busy }) {
             held.loadMore(shown.filter { it.state.value.canPageOn })
         }
     }
@@ -189,14 +204,12 @@ class TopLiveViewModel(
         selected: PlatformFilter,
         online: Boolean,
         states: Map<Platform, PagedState<Stream>>,
-        heldBack: Int?,
     ): TopLiveUiState {
         val shown = states.filterKeys(selected::includes)
         val placedAs = shown.values.fold(emptyMap<String, Stream>()) { all, s -> all + s.placedAs }
         val streams =
             shown.values
                 .flatMap { it.pages }
-                .filter { it.id != heldBack }
                 .groupBy { it.id }
                 .entries
                 .sortedBy { it.key }
@@ -213,7 +226,7 @@ class TopLiveViewModel(
             streams = streams,
             slices = shown.mapValues { it.value.slice },
             canLoadMore = shown.values.any { it.canPageOn },
-            loadingMore = heldBack != null || shown.values.any { it.loadingMore },
+            loadingMore = shown.values.any { it.loadingMore },
             loadMoreErrors = moreErrors,
             retrying = shown.filterValues { it.retrying }.keys,
             refreshing = shown.values.any { it.refreshing },
@@ -229,6 +242,9 @@ class TopLiveViewModel(
     }
 
     private companion object {
+        /** Where every platform's first page goes, so that they are sorted together. */
+        const val FIRST_BATCH = 0
+
         /** By viewers, where a stream named in [placedAs] counts as it was there. */
         fun List<Stream>.sortedKeepingPlaces(placedAs: Map<String, Stream>): List<Stream> {
             val now = associateBy { it.key }

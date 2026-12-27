@@ -9,6 +9,7 @@ import io.github.kemurixd.lurk.feature.common.PlatformFilter
 import io.github.kemurixd.lurk.feature.common.TvBackStep
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.Duration.Companion.minutes
@@ -17,7 +18,7 @@ import kotlin.time.Duration.Companion.minutes
 class TvModelTest {
     private val asked = mutableListOf<TopLiveIntent>()
     private var now = 1_000L
-    private val model = TvModel(noList(LivePage.Loading), asked::add, now = { now })
+    private val model = TvModel(noList(LivePage.Loading), asked::add, noSpotlight(), now = { now })
 
     private fun opened() {
         model.openingEnded()
@@ -125,8 +126,10 @@ class TvModelTest {
 
         move(TvMove.DOWN, TvMove.LEFT)
         assertEquals(browse, model.focused)
-        move(TvMove.UP, TvMove.UP)
+        move(TvMove.UP)
         assertEquals(following, model.focused)
+        move(TvMove.UP, TvMove.UP)
+        assertEquals(TvSpot.Menu(TvPlace.SPOTLIGHT), model.focused)
         assertEquals(TvPlace.BROWSE, model.place)
 
         move(TvMove.RIGHT)
@@ -142,7 +145,7 @@ class TvModelTest {
         model.press()
         assertEquals(TvPlace.FOLLOWING, model.place)
         assertEquals(TvSpot.BrowseLive, model.focused)
-        assertFalse(model.followsList)
+        assertEquals(TvPlace.FOLLOWING, model.followed)
 
         move(TvMove.UP, TvMove.DOWN, TvMove.RIGHT)
         assertEquals(TvSpot.BrowseLive, model.focused)
@@ -152,13 +155,13 @@ class TvModelTest {
         model.press()
         assertEquals(TvPlace.BROWSE, model.place)
         assertEquals(card(12), model.focused)
-        assertTrue(model.followsList)
+        assertEquals(TvPlace.BROWSE, model.followed)
     }
 
     @Test
     fun whatIsNotReadyCannotGetTheFocusOrBePressed() {
         opened()
-        model.focus(TvSpot.Menu(TvPlace.SPOTLIGHT))
+        model.focus(TvSpot.Menu(TvPlace.SETTINGS))
         model.press(TvSpot.Menu(TvPlace.SEARCH))
         assertEquals(card(0), model.focused)
         assertEquals(TvPlace.BROWSE, model.place)
@@ -296,13 +299,13 @@ class TvModelTest {
         model.press()
         assertEquals(listOf(channel(20)), watched)
         assertTrue(model.isWatching)
-        assertFalse(model.followsList)
+        assertNull(model.followed)
         move(TvMove.DOWN)
         model.focus(card(0))
 
         model.streamClosed()
         assertFalse(model.isWatching)
-        assertTrue(model.followsList)
+        assertEquals(TvPlace.BROWSE, model.followed)
         assertEquals(card(20), model.focused)
         model.show(live(streams = List(40, ::channel) - channel(20)))
         assertEquals(card(21), model.focused)
@@ -330,7 +333,7 @@ class TvModelTest {
 
     private fun awayFor(minutes: Int) {
         model.wentAway()
-        assertFalse(model.followsList)
+        assertNull(model.followed)
         now += minutes.minutes.inWholeMilliseconds
         model.cameBack()
     }
@@ -357,7 +360,7 @@ class TvModelTest {
         assertEquals(TvPlace.BROWSE, model.place)
         assertEquals(card(0), model.focused)
         assertEquals(0, model.grid.top)
-        assertTrue(model.followsList)
+        assertEquals(TvPlace.BROWSE, model.followed)
     }
 
     @Test
@@ -384,5 +387,28 @@ class TvModelTest {
         awayFor(60)
         assertFalse(model.isWatching)
         assertEquals(card(0), model.focused)
+    }
+
+    @Test
+    fun aRowThatIsNotFullYetWaitsForTheNextPage() {
+        model.openingEnded()
+        model.show(live(count = 38))
+        repeat(3) { move(TvMove.RIGHT) }
+        down(20)
+        assertEquals(card(35), model.focused)
+
+        model.show(live(count = 60))
+        down(1)
+        assertEquals(card(39), model.focused)
+    }
+
+    @Test
+    fun atTheEndOfEverythingTheLastRowShowsHoweverShortItIs() {
+        model.openingEnded()
+        model.show(live(count = 38, canLoadMore = false))
+        down(20)
+        assertEquals(card(36), model.focused)
+        model.show(live(count = 3))
+        assertEquals(card(2), model.focused)
     }
 }

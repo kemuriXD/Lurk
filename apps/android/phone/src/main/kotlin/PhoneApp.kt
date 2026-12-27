@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.setSingletonImageLoaderFactory
 import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
+import io.github.kemurixd.lurk.android.common.app.player.Presence
+import io.github.kemurixd.lurk.android.common.app.player.isOnItsWay
 import io.github.kemurixd.lurk.android.common.app.player.rememberScreenAwake
 import io.github.kemurixd.lurk.android.common.ui.WithOpening
 import io.github.kemurixd.lurk.android.common.ui.images.lurkImageLoader
@@ -22,7 +24,6 @@ import io.github.kemurixd.lurk.android.common.ui.video.VideoSurface
 import io.github.kemurixd.lurk.android.common.ui.video.VideoUnderPages
 import io.github.kemurixd.lurk.android.common.ui.video.rememberVideoPlace
 import io.github.kemurixd.lurk.android.common.ui.video.videoHole
-import io.github.kemurixd.lurk.android.phone.watch.Presence
 import io.github.kemurixd.lurk.android.phone.watch.WatchScreen
 import io.github.kemurixd.lurk.android.phone.watch.Way
 import io.github.kemurixd.lurk.android.phone.watch.rememberTurning
@@ -32,7 +33,6 @@ import io.github.kemurixd.lurk.feature.common.key
 import io.github.kemurixd.lurk.feature.player.NowPlaying
 import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchUiState
-import io.github.kemurixd.lurk.feature.player.WatchView
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
 import org.koin.compose.currentKoinScope
 import org.koin.compose.koinInject
@@ -117,10 +117,6 @@ private fun Watching(
         WatchScreen(state, onIntent, onTurn, hasPicture, videoModifier = Modifier.videoHole(place), now = clock::now)
     }
 }
-
-/** Playing or about to, so the screen has to stay on. */
-private val WatchView.isOnItsWay: Boolean
-    get() = this == WatchView.STARTING || this == WatchView.PLAYING || this == WatchView.RECONNECTING
 
 @Composable
 private fun Picture(

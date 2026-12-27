@@ -34,7 +34,7 @@ internal fun Modifier.tvSpot(
             model.focus(spot)
             true
         }
-        if (spot != TvSpot.Loading) {
+        if (!spot.isWaiting) {
             role = if (chosen == null) Role.Button else Role.Tab
             onClick {
                 model.press(spot)
@@ -43,6 +43,10 @@ internal fun Modifier.tvSpot(
         }
         if (chosen != null) selected = chosen
     }
+
+/** Whether something is on its way here, so that there is nothing to press. */
+private val TvSpot.isWaiting: Boolean
+    get() = this == TvSpot.Loading || (this is TvSpot.InRow && card == null)
 
 /** Whether [spot] has the focus, for what is composed differently then. Only a change of that composes it again. */
 @Composable
@@ -56,12 +60,15 @@ internal val TvSpot.tag: String
             TvSpot.LiveChannels -> "live channels"
             is TvSpot.Filter -> "filter ${filter.name}"
             is TvSpot.Card -> "card $id"
+            TvSpot.Watch -> "watch"
+            is TvSpot.InRow -> "$row ${card ?: "loading"}"
             TvSpot.Loading -> "loading"
             TvSpot.Answer -> "answer"
             TvSpot.BrowseLive -> "browse live"
         }
 
-private val Moves =
+/** The arrows of the remote. */
+internal val Moves =
     mapOf(
         Key.DirectionUp to TvMove.UP,
         Key.DirectionDown to TvMove.DOWN,
@@ -69,7 +76,8 @@ private val Moves =
         Key.DirectionRight to TvMove.RIGHT,
     )
 
-private val Presses = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+/** Its middle button, and Enter on a keyboard. */
+internal val Presses = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /** What the remote's keys do. A held arrow goes on moving; a press counts once, when the key comes up again. */
 internal class TvKeys(

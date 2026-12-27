@@ -5,7 +5,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.model.Category
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.LivePage
+import io.github.kemurixd.lurk.feature.browse.SpotlightUiState
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
 import org.junit.Rule
@@ -25,7 +27,7 @@ class TvScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private val model = TvModel(noList(LivePage.Loading), {}, now = { 0 })
+    private val model = TvModel(noList(LivePage.Loading), {}, noSpotlight(), now = { 0 })
 
     private fun shoot(
         name: String,
@@ -101,6 +103,99 @@ class TvScreenshotTest {
             move(TvMove.LEFT, TvMove.UP)
             press()
         }
+
+    private fun shootSpotlight(
+        name: String,
+        state: SpotlightUiState = spotlight(),
+        then: TvModel.() -> Unit = {},
+    ) = shoot(name) {
+        focus(TvSpot.Menu(TvPlace.SPOTLIGHT))
+        press()
+        showSpotlight(state)
+        then()
+    }
+
+    @Test
+    fun s1SpotlightOpensOnWatch() = shootSpotlight("S1_watch")
+
+    @Test
+    fun s2AlongTheRow() =
+        shootSpotlight("S2_along_the_row", spotlight(picked = channel(2))) {
+            move(TvMove.DOWN, TvMove.RIGHT, TvMove.RIGHT)
+        }
+
+    @Test
+    fun s4OneRowDown() =
+        shootSpotlight("S4_one_row_down", spotlight(picked = channel(20))) { move(TvMove.DOWN, TvMove.DOWN) }
+
+    @Test
+    fun s5Loading() = shootSpotlight("S5_loading", noSpotlight(LivePage.Loading))
+
+    @Test
+    fun s6OneServiceDown() = shootSpotlight("S6_one_down", spotlight(page = LivePage.Channels(Platform.KICK)))
+
+    @Test
+    fun s7Offline() = shootSpotlight("S7_offline", noSpotlight(LivePage.Offline))
+
+    @Test
+    fun spotlightFarAlongARow() =
+        shootSpotlight("spotlight_far_along", spotlight(picked = channel(7))) {
+            move(TvMove.DOWN)
+            repeat(7) { move(TvMove.RIGHT) }
+        }
+
+    @Test
+    fun spotlightUnderTheMenu() = shootSpotlight("spotlight_menu") { move(TvMove.LEFT) }
+
+    @Test
+    fun aRowOfSpotlightIsOnItsWay() =
+        shootSpotlight(
+            "spotlight_row_loading",
+            spotlight(listOf(SpotlightRows[0], row("Just Chatting", emptyList()))),
+        ) {
+            move(TvMove.DOWN, TvMove.DOWN)
+        }
+
+    private fun bigChannel(
+        name: String,
+        stream: Stream,
+    ) = shootSpotlight(name, spotlight(listOf(row(null, listOf(stream, channel(1))), SpotlightRows[1])))
+
+    @Test
+    fun aBigChannelWithLongNames() =
+        bigChannel(
+            "spotlight_long_names",
+            channel(0).copy(
+                displayName = "Extraordinarily_Long_Name",
+                title = "A title that says all there is to say about this stream and then a little more",
+                viewers = 1_500_000,
+                category =
+                    Category(
+                        Platform.TWITCH,
+                        "x",
+                        "A category that goes on for as long as anyone can bear",
+                        null,
+                    ),
+            ),
+        )
+
+    @Test
+    fun aBigChannelInOtherScripts() =
+        bigChannel(
+            "spotlight_other_scripts",
+            channel(0).copy(
+                displayName = "قناة الألعاب 🎮",
+                title = "ゲーム実況 🔥🔥🔥 gyjpq",
+                category = Category(Platform.TWITCH, "x", "雑談", null),
+            ),
+        )
+
+    @Test
+    fun aBigChannelWithNothingButItsName() =
+        bigChannel(
+            "spotlight_bare",
+            channel(0).copy(title = "", category = null, thumbnailUrl = null, avatarUrl = null, startedAt = null),
+        )
 
     @Test
     fun aFilterHasTheFocus() = shoot("filter_focused") { move(TvMove.UP, TvMove.RIGHT, TvMove.RIGHT) }

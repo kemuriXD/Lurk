@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -19,12 +18,10 @@ import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.tv.R
 import io.github.kemurixd.lurk.android.tv.TvChip
 import io.github.kemurixd.lurk.android.tv.TvHeader
-import io.github.kemurixd.lurk.android.tv.TvMessage
 import io.github.kemurixd.lurk.android.tv.TvModel
 import io.github.kemurixd.lurk.android.tv.TvNotice
-import io.github.kemurixd.lurk.android.tv.TvPill
+import io.github.kemurixd.lurk.android.tv.TvPageMessage
 import io.github.kemurixd.lurk.android.tv.TvSpot
-import io.github.kemurixd.lurk.android.tv.rememberFocused
 import io.github.kemurixd.lurk.android.tv.tvSpot
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.browse.LivePage
@@ -43,9 +40,7 @@ internal fun TvBrowse(
         when (val page = model.live.page) {
             is LivePage.Channels -> TvGrid(model, now)
             LivePage.Loading -> TvLoading(Modifier.tvSpot(TvSpot.Loading, model))
-            LivePage.Offline -> Offline(model)
-            is LivePage.NotResponding -> NotResponding(page, model)
-            is LivePage.Quiet -> Quiet(page, model)
+            else -> TvPageMessage(page, model)
         }
         Header(model)
         model.notResponding?.let { Notice(it) }
@@ -89,57 +84,4 @@ private fun BoxScope.Notice(platform: Platform) {
         stringResource(R.string.tv_not_responding, platform.label),
         Modifier.align(Alignment.BottomEnd).padding(end = SpaceTokens.Tv.margin, bottom = 30.dp),
     )
-}
-
-@Composable
-private fun Offline(model: TvModel) {
-    TvMessage(
-        stringResource(CommonR.string.offline_title),
-        stringResource(CommonR.string.offline_text),
-        icon = CommonR.drawable.ic_wifi_off,
-    ) { Answer(stringResource(CommonR.string.try_again), model) }
-}
-
-@Composable
-private fun NotResponding(
-    page: LivePage.NotResponding,
-    model: TvModel,
-) {
-    val title =
-        page.platform?.let { stringResource(CommonR.string.not_responding, it.label) }
-            ?: stringResource(CommonR.string.neither_responding)
-    TvMessage(title, text = null, icon = CommonR.drawable.ic_alert) {
-        Answer(stringResource(CommonR.string.try_again), model)
-    }
-}
-
-@Composable
-private fun Quiet(
-    page: LivePage.Quiet,
-    model: TvModel,
-) {
-    val title =
-        page.on?.let { stringResource(CommonR.string.quiet_on, it.label) } ?: stringResource(CommonR.string.quiet)
-    val other = page.instead
-    TvMessage(
-        title,
-        other?.let { stringResource(CommonR.string.quiet_instead, it.label) },
-        icon = CommonR.drawable.ic_moon,
-    ) {
-        if (other == null) {
-            Answer(stringResource(CommonR.string.try_again), model)
-        } else {
-            Answer(stringResource(CommonR.string.watch_instead, other.label), model, listOf(other))
-        }
-    }
-}
-
-@Composable
-private fun Answer(
-    title: String,
-    model: TvModel,
-    marks: List<Platform> = emptyList(),
-) {
-    val focused by model.rememberFocused(TvSpot.Answer)
-    TvPill(title, focused, Modifier.tvSpot(TvSpot.Answer, model), marks)
 }

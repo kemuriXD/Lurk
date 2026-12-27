@@ -13,9 +13,12 @@ internal fun TvModel.next(way: TvMove): TvSpot? =
         is TvSpot.Menu -> inMenu(from.place, way)
         TvSpot.LiveChannels, is TvSpot.Filter -> inHeader(from, way)
         is TvSpot.Card -> grid.neighbour(way)?.let(TvSpot::Card) ?: beyondGrid(way)
-        TvSpot.Loading, TvSpot.Answer -> if (way == TvMove.UP) TvSpot.LiveChannels else toMenu(way)
+        TvSpot.Watch, is TvSpot.InRow -> spotlight.next(way) ?: toMenu(way)
+        TvSpot.Loading, TvSpot.Answer -> if (hasHeader && way == TvMove.UP) TvSpot.LiveChannels else toMenu(way)
         TvSpot.BrowseLive -> toMenu(way)
     }
+
+private val TvModel.hasHeader: Boolean get() = place == TvPlace.BROWSE
 
 private fun TvModel.inMenu(
     at: TvPlace,

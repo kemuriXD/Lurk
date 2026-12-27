@@ -10,25 +10,10 @@
     <string name="following_text">Sign in to see who you follow on Twitch and Kick. You can watch without an account.</string>
     <string name="sign_in_with">Sign in with %1$s</string>
 
-    <string name="video">Video</string>
     <string name="controls_show">show the controls</string>
     <string name="controls_hide">hide the controls</string>
     <string name="close_stream">Close stream</string>
     <string name="picture_in_picture">Picture in picture</string>
-    <string name="player_settings">Player settings</string>
-    <string name="pause">Pause</string>
-    <string name="play">Play</string>
-    <string name="back_to_live">Back to live</string>
-    <string name="live">live</string>
-    <string name="behind_live">behind live</string>
     <string name="full_screen">Full screen</string>
     <string name="full_screen_exit">Exit full screen</string>
-    <string name="chat">Chat</string>
-    <string name="follow">Follow</string>
-    <string name="reconnecting">Reconnecting</string>
-    <string name="reload">Reload</string>
-    <string name="wont_play">This stream won\'t play</string>
-    <string name="no_picture">%1$s is not sending a picture right now</string>
-    <string name="ended">The stream has ended</string>
-    <string name="go_to_channel">Go to channel</string>
 </resources>
