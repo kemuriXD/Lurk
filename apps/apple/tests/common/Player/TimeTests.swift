@@ -8,16 +8,27 @@ extension LurkPlayerTests {
     @MainActor
     final class Time: PlayerStage {
         @Test func theDelayIsTheClockMinusTheDateOnScreen() async throws {
+            var readings: [Date] = []
+            clock = {
+                readings.append(Date())
+                return readings[readings.count - 1]
+            }
+            let goesOnAir = Date().timeIntervalSince1970
             try await loadAndPlay(1)
-            try await until("a delay") { self.engine.delays.count > 1 && self.engine.playheads.count > 1 }
-            // It starts three pieces from the end of a playlist that ends now, and falls behind by what loading takes.
-            let delay = try #require(engine.delays.last)
-            #expect(delay.id == 1)
-            #expect((5.5...9).contains(delay.seconds), "\(delay.seconds)")
-            let playhead = try #require(engine.playheads.last)
-            let behind = Date().timeIntervalSince1970 - Double(playhead.epochMillis) / 1000
-            #expect(abs(behind - delay.seconds) < 1.5)
+            try await until("a delay") { self.engine.delays.count > 1 }
             player.unload()
+
+            #expect(engine.delays.count == readings.count && engine.playheads.count == readings.count)
+            for ((delay, playhead), reading) in zip(zip(engine.delays, engine.playheads), readings) {
+                #expect(delay.id == 1 && playhead.id == 1)
+                let shown = Double(playhead.epochMillis) / 1000
+                // A playhead is told in whole milliseconds.
+                #expect(abs(reading.timeIntervalSince1970 - shown - delay.seconds) < 0.002)
+                // It starts three pieces, six seconds, from the end of a playlist that ends now. However long loading
+                // takes, it is never nearer to live than that, nor at a piece from before.
+                #expect(delay.seconds > 5.5)
+                #expect(shown > goesOnAir - 6.5)
+            }
         }
 
         @Test func aJumpToLiveGivesNoDelayUntilItIsThere() async throws {

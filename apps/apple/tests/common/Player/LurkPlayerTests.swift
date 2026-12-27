@@ -13,7 +13,10 @@ enum LurkPlayerTests {}
 class PlayerStage {
     let engine = FakeEngine()
     var lines: [String] = []
-    private(set) lazy var player = LurkPlayer(engine: engine, log: { [weak self] in self?.lines.append($0) })
+    /// What the player takes for the time. To be set before its first use.
+    var clock: () -> Date = Date.init
+    private(set) lazy var player = LurkPlayer(
+        engine: engine, now: clock, log: { [weak self] in self?.lines.append($0) })
 
     func load(_ id: Int32, _ mood: Broadcast.Mood = .onAir, play: Bool = true) async {
         engine.channels[id] = await Broadcast(mood)
