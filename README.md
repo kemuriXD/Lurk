@@ -2,24 +2,39 @@
 
 Twitch and Kick in one app.
 
-Lurk is in early development. There are no releases yet.
+Lurk is a free, open source app for watching Twitch and Kick on Android phones, Android TV, iPhone and Apple TV. It is in early development and there is nothing to install yet.
 
-## What it will do
+## Progress
 
-- One Following list for your Twitch and Kick channels, with live channels on top
-- Browse and search both platforms at once, signed in or not
-- A player with a mini-player, picture-in-picture, background audio and an audio-only mode
-- Chat with 7TV emotes on both platforms (plus BTTV and FFZ on Twitch), including zero-width emotes and 7TV paints
-- Optional proxy support for Twitch, using proxies you add yourself
-- Light, dark and AMOLED themes, with Material You colours
+The four apps are built together from one shared core, each with its own native screens. The first alpha comes out when all seven steps are finished.
+
+| Step | What it adds | Status |
+|---|---|---|
+| 1. Watch | See who is live on Twitch and Kick, and watch without signing in | In progress |
+| 2. Read chat | Twitch and Kick chat with 7TV, BTTV and FFZ emotes | Planned |
+| 3. Sign in | Your accounts, one Following list, and signing in on a TV from your phone | Planned |
+| 4. Full player | Quality, mini-player, picture-in-picture, background audio, audio-only mode, and your own proxies for Twitch | Planned |
+| 5. Discover | Categories, search and channel pages | Planned |
+| 6. Send chat | Messages, replies and an emote picker, on phones | Planned |
+| 7. Alpha | Settings, themes, updates and the first release | Planned |
+
+The shared core for step 1 is done, and so are the live channel lists on Android phones and iPhone. The watching screens on phones are being built now. The TV screens come next.
+
+Mini-player, picture-in-picture and background audio are for phones only. Notifications, clips and designed tablet layouts come after the alpha.
 
 ## Platforms
 
-Android comes first. An iOS version is planned after the Android app reaches 1.0.
+| | Oldest version |
+|---|---|
+| Android phone and Android TV | Android 8 |
+| iPhone | iOS 18 |
+| Apple TV | tvOS 18 |
+
+Android phones and TVs use the same app, which shows the right layout for the screen.
 
 ## Install
 
-Builds will be published on [GitHub Releases](https://github.com/kemuriXD/Lurk/releases) once the first version is ready. There is no Play Store or App Store listing, and none is planned.
+Builds will be published on [GitHub Releases](https://github.com/kemuriXD/Lurk/releases), starting with the alpha. No app store listing is planned. The iPhone and Apple TV builds will be unsigned, so you will have to sign them yourself with a sideloading tool.
 
 ## Community
 
@@ -27,7 +42,7 @@ Join the [Lurk Discord](https://discord.gg/xGkSXG92sQ) for project updates, ques
 
 ## Building
 
-Build instructions will be added once the project has code to build.
+The apps are being built on the [`feat/slice-1`](https://github.com/kemuriXD/Lurk/tree/feat/slice-1) branch. Build instructions will be added here once that work is in `main`.
 
 ## Disclaimer
 
