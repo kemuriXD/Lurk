@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.android.common.app.player
 
 import android.app.Application
 import android.os.Looper
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -13,6 +14,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
 
 @UnstableApi
@@ -39,6 +42,23 @@ class PlaybackWatcherTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals(listOf(true to Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST), plays)
+        watcher.release()
+    }
+
+    /** The core takes the live target from them, and later than this it would throw away what has loaded. */
+    @Test
+    fun theFirstWindowIsPublishedAtOnce() {
+        val publisher = PlayerStatsPublisher()
+        val watcher = PlaybackWatcher(publisher)
+        watcher.watch(player)
+        shadowOf(Looper.getMainLooper()).idle()
+        player.setMediaItem(MediaItem.fromUri("https://cdn.example.net/media.m3u8"))
+        player.prepare()
+        assertNull(publisher.stats.value)
+
+        watcher.onTimelineChanged(player.currentTimeline, Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
+
+        assertNotNull(publisher.stats.value)
         watcher.release()
     }
 

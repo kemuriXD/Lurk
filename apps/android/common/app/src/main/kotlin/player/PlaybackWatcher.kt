@@ -20,11 +20,12 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
- * Watches [PlaybackService]'s current player and publishes what a `MediaController` doesn't carry: the stats line
- * and the playhead once a second, each rebuffer, and the format a renderer failed on. It also recovers from falling
- * behind the live window by jumping back to the tuned live target ([BehindLiveRecovery]), and from a play that would
- * resume far behind live ([ResumeAtLive]). It watches the service's player itself, so every play counts: the app's
- * own button, the notification, a headset key and another app's controller.
+ * Watches [PlaybackService]'s current player and publishes what a `MediaController` doesn't carry: the stats line and
+ * the playhead once a second and with a new stream's first window, each rebuffer, and the format a renderer failed on.
+ * It also recovers from falling behind the live window by jumping back to the tuned live target
+ * ([BehindLiveRecovery]), and from a play that would resume far behind live ([ResumeAtLive]). It watches the service's
+ * player itself, so every play counts: the app's own button, the notification, a headset key and another app's
+ * controller.
  *
  * It also pauses when another app takes the sound for a while, such as a phone call. Media3 only holds playback back
  * then and carries on by itself afterwards, but a stream starts again only when the viewer says so.
@@ -122,6 +123,8 @@ internal class PlaybackWatcher(
             // First, because the recovery aims at a target this can move.
             if (reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE) measureEdge(it)
             recovery.onTimelineChanged(it, reason)
+            // Before anything has played, the target depends on this. A tick later, what has loaded by then is wasted.
+            if (reason == Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE && !wasReady) publish(it)
         }
     }
 
