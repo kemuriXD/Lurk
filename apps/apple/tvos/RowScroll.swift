@@ -4,7 +4,7 @@ import CoreGraphics
 /// row down moves the grid by the same step. At its end the grid stops while the last row still has one above it.
 struct RowScroll: Equatable {
     static let columns = 4
-    static let step = Tokens.Space.TV.browseStep.onTV
+    static let step = Tokens.Space.TV.channelStep.onTV
 
     private(set) var ids: [String] = []
     /// The place of the card that has the focus, or had it last.

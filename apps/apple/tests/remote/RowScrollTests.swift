@@ -1,10 +1,10 @@
 import XCTest
 
-/// One press down is one row: 386 further, and the card with the focus at 184.
+/// One press down is one row: 350 further, and the card with the focus at 184.
 @MainActor
 final class RowScrollTests: XCTestCase {
     private let top: CGFloat = 184
-    private let step: CGFloat = 386
+    private let step: CGFloat = 350
 
     override func setUp() async throws { continueAfterFailure = false }
 

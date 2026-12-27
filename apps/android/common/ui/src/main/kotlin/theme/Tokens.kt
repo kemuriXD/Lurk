@@ -122,7 +122,8 @@ object SpaceTokens {
         val contentStart = 112.dp
         val contentWidth = 800.dp
         val firstRow = 92.dp
-        val browseStep = 193.dp
+        val channelStep = 175.dp
+        val categoryStep = 193.dp
         val spotlightStep = 206.dp
         val pictureWidth = 188.dp
         val pictureHeight = 106.dp

@@ -13,7 +13,7 @@ struct RowScrollRuleTests {
     private func ids(_ count: Int) -> [String] { (0..<count).map(String.init) }
 
     @Test func oneStepIsOneRowOfTheDrawing() {
-        #expect(RowScroll.step == 386)
+        #expect(RowScroll.step == 350)
     }
 
     @Test func theRowWithTheFocusIsUnderTheHeader() {
