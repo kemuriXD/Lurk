@@ -1,0 +1,17 @@
+// Both apps are Lurk.app with one ID: the installers people use tell them apart by platform.
+PRODUCT_NAME = Lurk
+PRODUCT_BUNDLE_IDENTIFIER = io.github.kemurixd.lurk
+// Not Lurk, which is the short name for the core's own types.
+PRODUCT_MODULE_NAME = LurkApple
+INFOPLIST_FILE = Config/App-Info.plist
+INFOPLIST_KEY_UIUserInterfaceStyle = Dark
+
+// The build phase leaves the shared core and its Swift modules among the products.
+LIBRARY_SEARCH_PATHS = $(inherited) $(BUILT_PRODUCTS_DIR)
+SWIFT_INCLUDE_PATHS = $(inherited) $(BUILT_PRODUCTS_DIR)
+LURK_CORE_FLAGS = -lLurkShared -lsqlite3
+// The storage driver mentions two SQLite calls that Apple leaves out. They are never used, so they are stripped.
+DEAD_CODE_STRIPPING = YES
+OTHER_LDFLAGS = $(inherited) $(LURK_CORE_FLAGS)
+// AVKit adds the display manager to windows, and nothing else names it at link time.
+OTHER_LDFLAGS[sdk=appletv*] = $(inherited) $(LURK_CORE_FLAGS) -Wl,-needed_framework,AVKit
