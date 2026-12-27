@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The letter of the logo for the system's opening picture, placed as the app's own opening draws it right after. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <group
+        android:translateX="-62"
+        android:translateY="-313.5">
+        <path
+            android:fillColor="#FFF4F5F7"
+            android:pathData="M155.287 379.739C155.287 370.4 162.852 362.835 172.191 362.835H177.826C187.165 362.835 194.73 370.4 194.73 379.739V433.27C194.73 437.939 198.513 441.722 203.183 441.722H239.809C249.148 441.722 256.713 449.287 256.713 458.626V464.261C256.713 473.6 249.148 481.165 239.809 481.165H172.191C162.852 481.165 155.287 473.6 155.287 464.261V379.739Z" />
+    </group>
+</vector>
