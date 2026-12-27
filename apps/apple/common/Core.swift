@@ -7,9 +7,13 @@ typealias Lurk = ExportedKotlinPackages.io.github.kemurixd.lurk
 @MainActor
 final class Core {
     let shared: apple.LurkCore
+    /// Shows what `shared.watch()` opens. A page only places its `PlayerSurface`.
+    let player: LurkPlayer
 
     /// `tv` is true on Apple TV: channels keep their places there, and the controls stay longer.
     init(tv: Bool) {
         shared = apple.LurkCore(tv: tv, secureStore: nil)
+        player = LurkPlayer(engine: shared.player)
+        shared.player.attach(player: player)
     }
 }
