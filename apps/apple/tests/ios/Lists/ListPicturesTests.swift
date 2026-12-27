@@ -53,12 +53,6 @@ struct ListPictures {
         }
     }
 
-    @Test func pulledToRefresh() async throws {
-        try await page(liveState(channels), "I5-refresh") { _, phone in
-            phone.live.pull()
-        }
-    }
-
     @Test func filterOpen() async throws {
         try await page(liveState(channels), "I6-filter") { _, phone in
             phone.live.isChoosingFilter = true

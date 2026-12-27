@@ -144,12 +144,24 @@ struct LiveScreenTests {
         #expect(copies == 1)
     }
 
-    @Test func onlyAPullLetGoFarEnoughRefreshes() {
-        #expect(PullToRefresh.releases(from: .interacting, to: .decelerating, pulled: 90))
-        #expect(PullToRefresh.releases(from: .interacting, to: .idle, pulled: 70))
-        #expect(!PullToRefresh.releases(from: .interacting, to: .decelerating, pulled: 40))
-        #expect(!PullToRefresh.releases(from: .decelerating, to: .idle, pulled: 90))
-        #expect(!PullToRefresh.releases(from: .idle, to: .interacting, pulled: 90))
+    @Test func theSystemsControlStaysFromThePullUntilTheAnswerIsIn() async throws {
+        let live = LiveModel(feed: feed, patience: .seconds(60))
+        let screen = try await shown(phone(live))
+        defer { screen.close() }
+        let control = try #require(try screen.list().refreshControl)
+        control.beginRefreshing()
+        control.sendActions(for: .valueChanged)
+        await settle(until: { !feed.asked.isEmpty })
+        #expect(feed.asked == ["refresh"])
+
+        // A new list on the way in must not end it.
+        feed.push(liveState(sampleStreams(31), refreshing: true))
+        await settle(until: { live.snapshot.rows.count == 31 })
+        await settle(for: 0.5)
+        #expect(control.isRefreshing)
+        feed.push(liveState(sampleStreams(32)))
+        await settle(until: { !control.isRefreshing })
+        #expect(!control.isRefreshing)
     }
 
     @Test func theScreenLeavesTheTopAndBottomAsDrawn() {

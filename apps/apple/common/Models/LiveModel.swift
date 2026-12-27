@@ -9,8 +9,8 @@ final class LiveModel {
     /// Goes up each time the list is to go back to its top.
     private(set) var returnsToTop = 0
     var isChoosingFilter = false
-    /// Set from a pull until the answer is in.
-    private(set) var isPulled = false
+    /// Set while a finger moves the list.
+    @ObservationIgnored var isHeld = false
     var onWatch: (Lurk.core.model.Stream) -> Void = { _ in }
     /// Told the rows of a new list before it is shown.
     @ObservationIgnored var willShow: ([StreamRowModel]) -> Void = { _ in }
@@ -27,7 +27,7 @@ final class LiveModel {
     /// A second tap this soon after a first one is the same wish.
     private static let again = Duration.milliseconds(700)
 
-    /// `patience` is how long a pull waits for a refresh to show before it gives up on seeing one.
+    /// `patience` is how long `refresh` waits for a refresh to show before it gives up on seeing one.
     init(
         feed: any LiveFeed, patience: Duration = .seconds(1),
         now: @escaping () -> ContinuousClock.Instant = { .now },
@@ -45,7 +45,6 @@ final class LiveModel {
             let next = copy(state)
             willShow(next.rows)
             snapshot = next
-            if !snapshot.refreshing { isPulled = false }
             didShow()
         }
     }
@@ -68,15 +67,27 @@ final class LiveModel {
         feed.send(Lurk.feature.browse.TopLiveIntent.SelectFilter(filter: filter.filter))
     }
 
-    func pull() {
-        isPulled = true
-        refresh()
-        // A state equal to the last one is not handed over, so an answer can go unheard.
-        Task { [weak self, patience] in
-            try? await Task.sleep(for: patience)
-            guard let self, !self.feed.current.refreshing else { return }
-            self.isPulled = false
+    /// Asks for the list again, and returns when the answer is in and the list is let go, or the task is cancelled.
+    /// The system's control makes the list jump when it ends under a finger.
+    func refresh() async {
+        askAgain()
+        // An answer that changes nothing may never be seen. After a while, not refreshing is taken as answered.
+        let unseen = ContinuousClock.now + patience
+        var wasSeen = false
+        while !Task.isCancelled {
+            // The core is asked, not the copy, which stands still while the list isn't followed.
+            if feed.current.refreshing {
+                wasSeen = true
+            } else if !isHeld, wasSeen || ContinuousClock.now >= unseen {
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(50))
         }
+    }
+
+    /// Asks for the list again without waiting for it.
+    func askAgain() {
+        feed.send(Lurk.feature.browse.TopLiveIntent.Refresh.shared)
     }
 
     /// Asks the service that failed, or everything again when no single one is to blame.
@@ -85,7 +96,7 @@ final class LiveModel {
         case let .channels(failed?), let .notResponding(failed?):
             retry(failed)
         default:
-            refresh()
+            askAgain()
         }
     }
 
@@ -96,9 +107,5 @@ final class LiveModel {
 
     func toTop() {
         returnsToTop += 1
-    }
-
-    private func refresh() {
-        feed.send(Lurk.feature.browse.TopLiveIntent.Refresh.shared)
     }
 }
