@@ -102,9 +102,11 @@ private fun Watching(
 ) {
     val place = rememberVideoPlace()
     val clock = koinInject<Clock>()
+    val stream = state.stream?.key
+    var hasPicture by remember(stream) { mutableStateOf(false) }
     rememberScreenAwake(playing = state.view.isOnItsWay)
-    VideoUnderPages(place, video = { Picture(state.stream?.key) }) {
-        WatchScreen(state, onIntent, onTurn, videoModifier = Modifier.videoHole(place), now = clock::now)
+    VideoUnderPages(place, video = { Picture(stream, onPicture = { hasPicture = it }) }) {
+        WatchScreen(state, onIntent, onTurn, hasPicture, videoModifier = Modifier.videoHole(place), now = clock::now)
     }
 }
 
@@ -113,7 +115,10 @@ private val WatchView.isOnItsWay: Boolean
     get() = this == WatchView.STARTING || this == WatchView.PLAYING || this == WatchView.RECONNECTING
 
 @Composable
-private fun Picture(stream: String?) {
+private fun Picture(
+    stream: String?,
+    onPicture: (Boolean) -> Unit,
+) {
     val player by koinInject<Media3PlayerEngine>().player.collectAsStateWithLifecycle()
-    VideoSurface(player, stream)
+    VideoSurface(player, stream, onPicture)
 }

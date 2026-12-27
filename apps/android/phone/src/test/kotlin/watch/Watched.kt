@@ -20,7 +20,11 @@ internal fun watched(platform: Platform = Platform.TWITCH): Stream =
         displayName = "Mossback",
         viewers = 4_200,
         title = "Winter giveaway stream! !tactics !giveaway",
-    ).copy(startedAt = NOW - (3.hours + 46.minutes + 12.seconds), avatarUrl = "https://pictures.invalid/1.jpg")
+    ).copy(
+        startedAt = NOW - (3.hours + 46.minutes + 12.seconds),
+        avatarUrl = "https://pictures.invalid/1.jpg",
+        thumbnailUrl = "https://pictures.invalid/2.jpg",
+    )
 
 /** What the core says in [view]. */
 internal fun watching(

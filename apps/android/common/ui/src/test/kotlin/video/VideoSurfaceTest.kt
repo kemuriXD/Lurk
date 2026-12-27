@@ -12,9 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -55,10 +53,18 @@ class VideoSurfaceTest {
     private var width by mutableStateOf(320.dp)
     private var stream by mutableStateOf("one")
     private var shown by mutableStateOf<Player?>(null)
+    private var hasPicture: Boolean? = null
 
     private fun show(player: Player?) {
         shown = player
-        compose.setContent { Box(Modifier.size(width, width * 9 / 16)) { VideoSurface(shown, stream) } }
+        compose.setContent {
+            Box(Modifier.size(width, width * 9 / 16)) {
+                VideoSurface(shown, stream, onPicture = {
+                    hasPicture =
+                        it
+                })
+            }
+        }
         idle()
     }
 
@@ -105,8 +111,7 @@ class VideoSurfaceTest {
         assertEquals(height.toPx(), view.height.toFloat(), 1f)
     }
 
-    private fun assertCovered(covered: Boolean) =
-        compose.onAllNodesWithTag(VideoTags.COVER).assertCountEquals(if (covered) 1 else 0)
+    private fun assertPicture(shown: Boolean) = assertEquals(shown, hasPicture)
 
     @Test
     fun theBufferIsTheVideosSizeAndFollowsItsChanges() {
@@ -180,14 +185,14 @@ class VideoSurfaceTest {
     }
 
     @Test
-    fun itIsBlackUntilTheFirstPicture() {
+    fun itSaysWhenTheFirstPictureIsThere() {
         val player = OnePicturePlayer()
         show(player)
-        assertCovered(true)
+        assertPicture(false)
 
         change { player.draw() }
 
-        assertCovered(false)
+        assertPicture(true)
     }
 
     @Test
@@ -198,11 +203,11 @@ class VideoSurfaceTest {
 
         change { player.hasTracks = false }
 
-        assertCovered(false)
+        assertPicture(true)
     }
 
     @Test
-    fun anotherStreamStartsBlackAgain() {
+    fun anotherStreamStartsWithoutAPictureAgain() {
         val player = OnePicturePlayer()
         show(player)
         change { player.draw() }
@@ -211,10 +216,10 @@ class VideoSurfaceTest {
             stream = "two"
             player.hasTracks = false
         }
-        assertCovered(true)
+        assertPicture(false)
         change { player.draw() }
 
-        assertCovered(false)
+        assertPicture(true)
     }
 
     @Test

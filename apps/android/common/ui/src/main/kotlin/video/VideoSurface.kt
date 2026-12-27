@@ -6,17 +6,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
@@ -27,15 +28,17 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * What [player] shows, in its own shape in the middle of the space given, on black. A [stream] is black until its
- * first picture; after that its last one stays, also while it is loaded again. The surface is made once and kept
- * through every change of stream, player and size.
+ * What [player] shows, in its own shape in the middle of the space given, on black. [onPicture] is told whether the
+ * [stream] has shown a picture: not until its first one, and from then on its last one stays, also while it is loaded
+ * again. Until then something has to lie over the surface, which may still hold the stream before. The surface is made
+ * once and kept through every change of stream, player and size.
  */
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoSurface(
     player: Player?,
     stream: Any?,
+    onPicture: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var surface by remember { mutableStateOf<VideoSurfaceView?>(null) }
@@ -47,8 +50,9 @@ fun VideoSurface(
             modifier = Modifier.fitVideo(presentation.videoSizeDp),
             update = { surface = it },
         )
-        if (presentation.coverSurface) Box(Modifier.fillMaxSize().testTag(VideoTags.COVER).background(Color.Black))
     }
+    val tell by rememberUpdatedState(onPicture)
+    LaunchedEffect(stream, presentation.coverSurface) { tell(!presentation.coverSurface) }
     val view = surface ?: return
     val frame = presentation.videoSizeDp?.let { player?.frameSize() }
     SideEffect { view.showVideo(frame) }

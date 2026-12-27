@@ -22,7 +22,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -30,6 +33,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.common.ui.images.Preview
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.feature.player.WatchIntent
@@ -44,9 +48,9 @@ private val SWIPE = 40.dp
 
 /**
  * One stream: the picture with the channel under it, or the picture alone once the phone is turned. [onTurn]
- * asks for the phone to be turned. [videoModifier] goes on the place for the picture. [insets] are the parts at the top
- * of an upright phone that the system draws on, also while it has hidden what it draws there, so that nothing moves as
- * the phone turns.
+ * asks for the phone to be turned. [hasPicture] says whether the stream has shown one since it was opened.
+ * [videoModifier] goes on the place for the picture. [insets] are the parts at the top of an upright phone that the
+ * system draws on, also while it has hidden what it draws there, so that nothing moves as the phone turns.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -54,6 +58,7 @@ internal fun WatchScreen(
     state: WatchUiState,
     onIntent: (WatchIntent) -> Unit,
     onTurn: (Way) -> Unit,
+    hasPicture: Boolean,
     now: () -> Instant,
     modifier: Modifier = Modifier,
     videoModifier: Modifier = Modifier,
@@ -65,13 +70,13 @@ internal fun WatchScreen(
         // From the size of the page itself, so that everything turns in the same frame as the window.
         if (constraints.maxWidth > constraints.maxHeight) {
             FullScreen()
-            Picture(state, onIntent, Modifier.fillMaxSize().then(videoModifier)) {
+            Picture(state, onIntent, hasPicture, Modifier.fillMaxSize().then(videoModifier)) {
                 SidewaysPicture(stream, state, onIntent, onTurn = { onTurn(Way.UPRIGHT) }, now)
             }
         } else {
             Column {
                 Box(Modifier.windowInsetsTopHeight(insets))
-                Picture(state, onIntent, Modifier.fillMaxWidth().aspectRatio(WIDE).then(videoModifier)) {
+                Picture(state, onIntent, hasPicture, Modifier.fillMaxWidth().aspectRatio(WIDE).then(videoModifier)) {
                     UprightPicture(stream, state, onIntent, onTurn = { onTurn(Way.SIDEWAYS) }, now)
                 }
                 ChannelBar(stream, live = state.view != WatchView.WONT_PLAY && state.view != WatchView.ENDED)
@@ -81,11 +86,18 @@ internal fun WatchScreen(
     }
 }
 
+/** Names for tests to find parts of the page by. */
+internal object WatchTags {
+    const val BLANK = "blank"
+    const val PREVIEW = "preview"
+}
+
 /** The place of the picture with [over] on it. A tap shows or hides the controls, a swipe down leaves. */
 @Composable
 private fun Picture(
     state: WatchUiState,
     onIntent: (WatchIntent) -> Unit,
+    hasPicture: Boolean,
     modifier: Modifier = Modifier,
     over: @Composable BoxScope.() -> Unit,
 ) {
@@ -117,6 +129,25 @@ private fun Picture(
                 }
             },
         )
+        Backdrop(state, hasPicture)
         over()
+    }
+}
+
+/**
+ * What stands in for the video: black until its first picture, and on that the preview the list showed. It is back for
+ * a stream that won't play or is over. While reconnecting the last picture stays. Without a preview, or while there is
+ * none yet, whatever was here before is seen.
+ */
+@Composable
+private fun BoxScope.Backdrop(
+    state: WatchUiState,
+    hasPicture: Boolean,
+) {
+    if (!hasPicture) Box(Modifier.matchParentSize().testTag(WatchTags.BLANK).background(Color.Black))
+    val over = state.view == WatchView.WONT_PLAY || state.view == WatchView.ENDED
+    val stream = state.stream?.takeIf { over || !hasPicture }
+    stream?.thumbnailUrl?.let {
+        Preview(it, stream.channel, Modifier.matchParentSize().testTag(WatchTags.PREVIEW), ContentScale.Fit)
     }
 }

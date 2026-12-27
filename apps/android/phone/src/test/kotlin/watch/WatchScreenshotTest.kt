@@ -63,6 +63,8 @@ class WatchScreenshotTest {
                     state,
                     onIntent = {},
                     onTurn = {},
+                    // Only a stream on its way has shown nothing yet.
+                    hasPicture = state.view != WatchView.STARTING,
                     videoModifier = MadeUpVideo,
                     now = { NOW },
                     insets = WindowInsets(top = 50.dp),

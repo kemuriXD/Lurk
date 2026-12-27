@@ -22,6 +22,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -61,6 +62,7 @@ class WatchScreenTest {
 
     private val sent = mutableListOf<WatchIntent>()
     private val turns = mutableListOf<Way>()
+    private var hasPicture by mutableStateOf(true)
     private var now = NOW
     private var state by mutableStateOf(watching(WatchView.PLAYING))
 
@@ -78,6 +80,7 @@ class WatchScreenTest {
                         state,
                         onIntent = { sent += it },
                         onTurn = { turns += it },
+                        hasPicture = hasPicture,
                         videoModifier = Modifier.testTag("picture"),
                         now = { now },
                         insets = WindowInsets(top = 50.dp),
@@ -363,5 +366,53 @@ class WatchScreenTest {
                 .sortedBy { it.config.getOrNull(SemanticsProperties.TraversalIndex) ?: 0f }
                 .flatMap { it.inOrder() }
         return listOfNotNull(own) + inside
+    }
+
+    private fun assertPreview(shown: Boolean) =
+        compose.onAllNodesWithTag(WatchTags.PREVIEW).assertCountEquals(if (shown) 1 else 0)
+
+    @Test
+    fun thePreviewIsThereUntilTheFirstPicture() {
+        hasPicture = false
+        show(watching(WatchView.STARTING))
+        assertPreview(true)
+
+        state = watching(WatchView.PLAYING)
+        settle()
+        assertPreview(true)
+
+        hasPicture = true
+        settle()
+        assertPreview(false)
+    }
+
+    @Test
+    fun aStreamThatWontPlayOrIsOverShowsThePreviewAgain() {
+        show(watching(WatchView.WONT_PLAY))
+        assertPreview(true)
+
+        state = watching(WatchView.ENDED)
+        settle()
+        assertPreview(true)
+    }
+
+    @Test
+    fun reconnectingAndPausingKeepTheLastPicture() {
+        show(watching(WatchView.RECONNECTING))
+        assertPreview(false)
+
+        state = watching(WatchView.PAUSED)
+        settle()
+        assertPreview(false)
+    }
+
+    @Test
+    fun aStreamWithoutAPreviewStartsOnBlack() {
+        hasPicture = false
+        val starting = watching(WatchView.STARTING)
+        show(starting.copy(stream = starting.stream?.copy(thumbnailUrl = null)))
+
+        assertPreview(false)
+        compose.onNodeWithTag(WatchTags.BLANK).assertExists()
     }
 }
