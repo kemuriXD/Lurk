@@ -40,6 +40,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.common.Feature
 import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchView
+import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 /**
  * What there is to say while there is no picture, in the middle of a picture that is dimmed by [dim]. The [gap]s are
@@ -87,7 +88,7 @@ internal fun VideoMessage(
                         colors.textQuiet,
                     )
                     Pill(
-                        R.string.try_again,
+                        CommonR.string.try_again,
                         colors.text,
                         colors.onText,
                         height = 38.dp,
@@ -117,7 +118,7 @@ internal fun VideoMessage(
 
 @Composable
 internal fun VideoSpinner(modifier: Modifier = Modifier) {
-    val said = stringResource(R.string.loading)
+    val said = stringResource(CommonR.string.loading)
     Spinner(
         modifier
             .semantics {

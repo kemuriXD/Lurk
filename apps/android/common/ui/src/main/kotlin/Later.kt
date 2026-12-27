@@ -24,24 +24,23 @@ private const val LATER_ALPHA = 0.4f
  * For a control that is drawn before the page behind it exists: dimmed, read out as not available, and no press
  * reaches it. The control itself should have nothing to do when pressed, since a screen reader doesn't touch.
  */
-fun Modifier.later(feature: Feature): Modifier =
-    if (Features.ready(feature)) {
-        this
-    } else {
-        alpha(LATER_ALPHA)
-            .then(NotYetElement)
-            // Presses only, so that a swipe starting here still scrolls.
-            .pointerInput(Unit) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent(PointerEventPass.Initial)
-                            .changes
-                            .filter { it.changedToDown() || it.changedToUp() }
-                            .forEach { it.consume() }
-                    }
+fun Modifier.later(feature: Feature): Modifier = if (Features.ready(feature)) this else notYet()
+
+/** The same for a control that has no [Feature] of its own. */
+fun Modifier.notYet(): Modifier =
+    alpha(LATER_ALPHA)
+        .then(NotYetElement)
+        // Presses only, so that a swipe starting here still scrolls.
+        .pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                        .changes
+                        .filter { it.changedToDown() || it.changedToUp() }
+                        .forEach { it.consume() }
                 }
             }
-    }
+        }
 
 private data object NotYetElement : ModifierNodeElement<NotYetNode>() {
     override fun create() = NotYetNode()

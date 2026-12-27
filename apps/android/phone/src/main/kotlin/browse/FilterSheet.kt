@@ -79,7 +79,7 @@ internal fun FilterSheet(
                 color = Tokens.color.text,
                 style = TextTokens.Phone.sheet,
             )
-            val both = stringResource(R.string.filter_both)
+            val both = stringResource(CommonR.string.filter_both)
             Choice(both, selected == PlatformFilter.ALL, { onSelect(PlatformFilter.ALL) }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(BADGE_OVERLAP)) {
                     Platform.entries.forEach { PlatformBadge(it, size = 20.dp) }

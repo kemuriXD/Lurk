@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone and TV are one app, where two texts with the same name would become one. So these all start with "tv_". -->
+<resources>
+    <string name="tv_spotlight">Spotlight</string>
+    <string name="tv_settings">Settings</string>
+    <string name="tv_sign_in">Sign in</string>
+    <string name="tv_not_responding">%1$s isn\'t responding. Trying again.</string>
+    <string name="tv_following_text">Sign in with your phone to see who you follow on Twitch and Kick. No typing on the remote.</string>
+    <string name="tv_sign_in_phone">Sign in with your phone</string>
+</resources>

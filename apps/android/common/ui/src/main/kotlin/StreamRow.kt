@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +34,6 @@ import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.common.formatViewers
-import io.github.kemurixd.lurk.feature.common.spokenViewers
 
 /**
  * One live channel in a list: its picture, then name, title, viewers and category on one line each. The row is as high
@@ -45,14 +45,7 @@ fun StreamRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val said =
-        listOfNotNull(
-            stream.displayName,
-            stream.channel.platform.label,
-            stream.category?.name,
-            spokenViewers(stream.viewers),
-            stream.title,
-        ).filter { it.isNotBlank() }.joinToString()
+    val said = remember(stream) { stream.spoken }
     val space = SpaceTokens.Phone
     Row(
         modifier
