@@ -7,6 +7,18 @@ final class Pictures {
     private struct Kept {
         let picture: UIImage
         let at: ContinuousClock.Instant
+        /// How big it was asked for.
+        let pixels: CGFloat
+
+        /// Whether it needn't be made again for this size: it is as big, or there is none bigger.
+        func serves(_ wanted: CGFloat) -> Bool {
+            wanted <= pixels || max(picture.size.width, picture.size.height) * picture.scale < pixels
+        }
+    }
+
+    private struct Request: Hashable {
+        let address: URL
+        let pixels: CGFloat
     }
 
     /// The services change a live picture about this often.
@@ -15,7 +27,7 @@ final class Pictures {
     private let kept = NSCache<NSURL, Box>()
     /// The address each channel's latest picture came from.
     private var latest: [String: URL] = [:]
-    private var running: [URL: Task<UIImage?, Never>] = [:]
+    private var running: [Request: Task<UIImage?, Never>] = [:]
     private let now: () -> ContinuousClock.Instant
     private let fetch: @Sendable (URL) async throws -> Data
 
@@ -54,21 +66,30 @@ final class Pictures {
     }
 
     private func load(_ address: URL, pixels: CGFloat) async -> UIImage? {
-        if let held = kept.object(forKey: address as NSURL)?.kept, now() - held.at < Self.fresh {
-            return held.picture
-        }
-        if let task = running[address] { return await task.value }
+        if let held = held(address, pixels: pixels) { return held }
+        let request = Request(address: address, pixels: pixels)
+        if let task = running[request] { return await task.value }
         let task = Task { [fetch] in
             guard let data = try? await fetch(address) else { return UIImage?.none }
             return await Self.decode(data, pixels: pixels)
         }
-        running[address] = task
+        running[request] = task
         let picture = await task.value
-        running[address] = nil
+        running[request] = nil
         guard let picture else { return cached(address) }
+        // A bigger one may have arrived first.
+        if let held = held(address, pixels: pixels) { return held }
         let cost = Int(picture.size.width * picture.size.height * picture.scale * picture.scale) * 4
-        kept.setObject(Box(Kept(picture: picture, at: now())), forKey: address as NSURL, cost: cost)
+        kept.setObject(Box(Kept(picture: picture, at: now(), pixels: pixels)), forKey: address as NSURL, cost: cost)
         return picture
+    }
+
+    /// The picture, if it is fresh and big enough.
+    private func held(_ address: URL, pixels: CGFloat) -> UIImage? {
+        guard let held = kept.object(forKey: address as NSURL)?.kept, now() - held.at < Self.fresh,
+            held.serves(pixels)
+        else { return nil }
+        return held.picture
     }
 
     nonisolated private static func decode(_ data: Data, pixels: CGFloat) async -> UIImage? {

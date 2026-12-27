@@ -43,6 +43,25 @@ struct PicturesTests {
         #expect(max(picture.size.width, picture.size.height) * picture.scale <= 100)
     }
 
+    /// A card's picture is too small for the top of Spotlight. The bigger one then serves both.
+    @Test func isMadeAgainWhereItIsShownBigger() async throws {
+        let pictures = pictures()
+        let small = try #require(await pictures.load(address, for: "a", pixels: 100))
+        async let bigger = pictures.load(address, for: "a", pixels: 300)
+        #expect(pictures.shown(address, for: "a") === small)
+        #expect(try #require(await bigger).size.width == 300)
+        #expect(await pictures.load(address, for: "a", pixels: 100)?.size.width == 300)
+        #expect(await server.asked == 2)
+    }
+
+    /// The server has none bigger than 400.
+    @Test func isNotAskedForAgainWhenThereIsNoneBigger() async throws {
+        let pictures = pictures()
+        #expect(try #require(await pictures.load(address, pixels: 1000)).size.width == 400)
+        _ = await pictures.load(address, pixels: 2000)
+        #expect(await server.asked == 1)
+    }
+
     @Test func aFailedPictureIsAskedForAgain() async {
         let pictures = pictures()
         await server.goDown(true)

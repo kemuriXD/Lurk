@@ -18,8 +18,8 @@ struct TVRoot<Stream: View>: View {
             }
         }
         .ignoresSafeArea()
-        .task(id: model.followsList) {
-            if model.followsList { await model.live.follow() }
+        .task(id: model.followed) {
+            if let place = model.followed { await model.page(of: place).follow() }
         }
         .onChange(of: phase) { _, now in
             if now == .background { model.wentAway() }
@@ -40,14 +40,16 @@ struct TVFrame: View {
         ZStack(alignment: .topLeading) {
             colors.background
             switch model.place {
+            case .spotlight: TVSpotlight(focus: focus)
             case .following: TVFollowing(focus: focus)
             default: TVBrowse(focus: focus)
             }
-            RailShade().opacity(model.isMenuOpen ? 1 : 0)
+            RailShade()
+                .opacity(model.isMenuOpen ? 1 : 0)
+                .animation(reduceMotion ? nil : Rail.fade, value: model.isMenuOpen)
             Rail(focus: focus)
         }
         .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.isMenuOpen)
         .onExitCommand(perform: model.back)
         .onChange(of: focused) { _, spot in moved(to: spot) }
         .onChange(of: model.wish, initial: true) { _, wish in follow(wish) }
@@ -65,7 +67,14 @@ struct TVFrame: View {
     }
 
     /// What is wished for may only be drawn, or let in, with the change that led to the wish.
+    /// Until then the system refuses it without a word, so it is asked again.
     private func follow(_ wish: TVModel.Wish) {
-        Task { focused = wish.spot }
+        Task {
+            for _ in 0..<20 {
+                focused = wish.spot
+                try? await Task.sleep(for: .milliseconds(100))
+                guard model.isWishOpen, model.wish == wish else { return }
+            }
+        }
     }
 }

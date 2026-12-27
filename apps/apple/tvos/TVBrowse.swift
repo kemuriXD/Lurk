@@ -4,8 +4,8 @@ import SwiftUI
 struct TVBrowse: View {
     let focus: TVFocus
 
-    private var model: TVModel { focus.model }
-    private var live: LiveModel { focus.model.live }
+    private var page: BrowsePage { focus.model.browse }
+    private var live: LiveModel { page.live }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -21,7 +21,7 @@ struct TVBrowse: View {
         } else if let message = ListMessage(live.snapshot.page) {
             TVMessage(icon: message.icon, title: message.title, text: message.text) {
                 TVButton(spot: .answer, focus: focus) {
-                    model.answer(message)
+                    page.answer(message)
                 } label: {
                     TVPill(title: message.button, marks: message.mark.map { [$0] } ?? [], isFocused: $0)
                 }
@@ -54,7 +54,7 @@ struct TVBrowse: View {
                 ForEach(ChannelFilter.allCases, id: \.self) { filter in
                     let isChosen = filter == live.snapshot.filter
                     TVButton(spot: .filter(filter), focus: focus) {
-                        model.choose(filter)
+                        page.choose(filter)
                     } label: {
                         TVChip(title: filter.shortName, isChosen: isChosen, isFocused: $0)
                     }
@@ -86,32 +86,25 @@ struct TVBrowse: View {
 struct TVGrid: View {
     let focus: TVFocus
     @Environment(\.colors) private var colors
-    @Environment(\.holdsStill) private var holdsStill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let column = (Tokens.Space.TV.pictureWidth + 16).onTV
 
-    private var grid: RowScroll { focus.model.grid }
+    private var grid: RowScroll { focus.model.browse.grid }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            if holdsStill {
-                cards(at: RunningTime.stillAt)
-            } else {
-                TimelineView(.everyMinute) { cards(at: $0.date) }
-            }
-        }
-        .offset(y: -CGFloat(grid.top) * RowScroll.step)
-        .animation(grid.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: grid.top)
-        .padding(.leading, Tokens.Space.TV.contentStart.onTV)
-        .padding(.top, Tokens.Space.TV.firstRow.onTV)
-        .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
-        .focusGroup()
-        .overlay(alignment: .top) { edge }
+        EveryMinute { cards(at: $0) }
+            .offset(y: -CGFloat(grid.top) * RowScroll.step)
+            .animation(grid.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: grid.top)
+            .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+            .padding(.top, Tokens.Space.TV.firstRow.onTV)
+            .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
+            .focusGroup()
+            .overlay(alignment: .top) { edge }
     }
 
     private func cards(at now: Date) -> some View {
-        let rows = focus.model.live.snapshot.rows
+        let rows = focus.model.browse.live.snapshot.rows
         let drawn = grid.drawn.filter(rows.indices.contains).map { Drawn(index: $0, row: rows[$0]) }
         return ZStack(alignment: .topLeading) {
             ForEach(drawn) { card in

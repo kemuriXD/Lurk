@@ -27,8 +27,7 @@ enum TVPlace: CaseIterable, Hashable {
     /// Whether its page exists. The focus skips the others.
     var isReady: Bool {
         switch self {
-        case .following, .browse: true
-        case .spotlight: false
+        case .spotlight, .following, .browse: true
         case .search: ComingLater.search.isReady
         case .settings: ComingLater.settings.isReady
         }
@@ -41,6 +40,10 @@ enum TVSpot: Hashable {
     case liveChannels
     case filter(ChannelFilter)
     case card(String)
+    /// The big channel's button in Spotlight.
+    case watch
+    /// A channel in a row of Spotlight. nil: the row itself, while it is on its way.
+    case inRow(String, String?)
     /// The page while its list is on the way. Nothing shows that it has the focus.
     case loading
     /// The button of a message that stands instead of a list.

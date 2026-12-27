@@ -1,11 +1,15 @@
 import SwiftUI
 
 /// The menu on the left: a slim column of icons, which opens over the page while it has the focus.
+///
+/// Its names fade in and out, but what can have the focus is as wide as it is to be at once: while a menu that closes
+/// still lies over a card, a press to the left finds nothing.
 struct Rail: View {
     let focus: TVFocus
     @Environment(\.colors) private var colors
 
     static let side = CGFloat(44).onTV
+    static let fade = Animation.easeOut(duration: 0.2)
     private static let gap = CGFloat(10).onTV
 
     var body: some View {
@@ -23,7 +27,8 @@ struct Rail: View {
         .frame(width: isOpen ? CGFloat(170).onTV : Self.side, height: CGFloat(540).onTV, alignment: .leading)
         .focusGroup()
         .onMoveCommand { if $0 == .right { focus.model.leaveMenu() } }
-        .padding(.leading, CGFloat(40).onTV)
+        // The bare icons, and not the boxes around them, stand 40 from the edge.
+        .padding(.leading, CGFloat(29).onTV)
     }
 
     private var isOpen: Bool { focus.model.isMenuOpen }
@@ -69,6 +74,7 @@ private struct RailLine<Icon: View>: View {
     let isOpen: Bool
     let colour: Color
     @ViewBuilder let icon: Icon
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: CGFloat(12).onTV) {
@@ -81,6 +87,7 @@ private struct RailLine<Icon: View>: View {
                     .transition(.opacity)
             }
         }
+        .animation(reduceMotion ? nil : Rail.fade, value: isOpen)
         .frame(width: isOpen ? CGFloat(170).onTV : Rail.side, alignment: .leading)
     }
 }
