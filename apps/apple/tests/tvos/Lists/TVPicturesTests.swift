@@ -22,7 +22,7 @@ struct TVPictures {
     }
 
     @Test func scrolledOneRow() async throws {
-        try await page(liveState(channels), "T4-scrolled") { $0.focusMoved(to: .card($0.grid.ids[4])) }
+        try await page(liveState(channels), "T4-scrolled") { $0.focusMoved(to: .card($0.browse.grid.ids[4])) }
     }
 
     @Test func menuOpen() async throws {
@@ -143,7 +143,7 @@ struct TVPictures {
         let feed = FakeFeed(state)
         let model = TVModel(feed)
         model.openingEnded()
-        let following = Task { await model.live.follow() }
+        let following = Task { await model.browse.live.follow() }
         defer { following.cancel() }
         await settle(until: { model.wish.number > 0 })
         model.focusMoved(to: model.wish.spot)

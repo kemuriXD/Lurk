@@ -19,7 +19,7 @@ struct TVModelTests {
     /// A model that follows its list, with the focus where it asked for it.
     private func opened(_ model: TVModel) async -> Task<Void, Never> {
         model.openingEnded()
-        let following = Task { await model.live.follow() }
+        let following = Task { await model.browse.live.follow() }
         await settle(until: { model.wish.number > 0 })
         model.focusMoved(to: model.wish.spot)
         return following
@@ -39,10 +39,10 @@ struct TVModelTests {
         model.focusMoved(to: .card(ids[9]))
         let asked = model.wish
         feed.push(liveState((0..<40).map { sampleStream("Channel\($0)", kick: $0 % 3 == 0, viewers: 7) }))
-        await settle(until: { model.live.snapshot.rows.first?.viewers == "7" })
-        #expect(model.live.snapshot.rows.first?.viewers == "7")
+        await settle(until: { model.browse.live.snapshot.rows.first?.viewers == "7" })
+        #expect(model.browse.live.snapshot.rows.first?.viewers == "7")
         #expect(model.wish == asked)
-        #expect(model.grid.focusedID == ids[9])
+        #expect(model.browse.grid.focusedID == ids[9])
     }
 
     @Test func nearTheEndItAsksForMoreAndAFailedPageAgain() async {
@@ -61,7 +61,7 @@ struct TVModelTests {
         #expect(feed.asked == ["more"])
         failed = [.kick]
         feed.push(feed.current)
-        await settle(until: { !model.live.snapshot.failedMore.isEmpty })
+        await settle(until: { !model.browse.live.snapshot.failedMore.isEmpty })
         model.focusMoved(to: .card(ids[29]))
         #expect(feed.asked == ["more", "retry KICK"])
     }
@@ -92,7 +92,7 @@ struct TVModelTests {
         let model = TVModel(feed)
         let following = await opened(model)
         defer { following.cancel() }
-        let row = try #require(model.live.snapshot.rows.dropFirst(5).first)
+        let row = try #require(model.browse.live.snapshot.rows.dropFirst(5).first)
         model.focusMoved(to: .card(row.id))
         model.open(row)
         // Nothing opens streams yet.
@@ -100,25 +100,25 @@ struct TVModelTests {
 
         var opened: [String] = []
         model.onWatch = { opened.append($0.displayName) }
-        model.live.onWatch(row.stream)
+        model.open(row)
         #expect(opened == [row.name])
-        #expect(!model.followsList)
+        #expect(model.followed == nil)
         #expect(!model.canFocus(.card(row.id)))
         #expect(!model.canFocus(.menu(.browse)))
 
         model.focusMoved(to: nil)
         model.streamClosed()
-        #expect(model.followsList)
+        #expect(model.followed == .browse)
         #expect(model.wish.spot == .card(row.id))
     }
 
     @Test func aPressDuringTheOpeningOpensNothing() async throws {
         let model = TVModel(feed)
-        let following = Task { await model.live.follow() }
+        let following = Task { await model.browse.live.follow() }
         defer { following.cancel() }
         await settle(until: { model.wish.number > 0 })
         model.onWatch = { _ in }
-        model.open(try #require(model.live.snapshot.rows.first))
+        model.open(try #require(model.browse.live.snapshot.rows.first))
         #expect(!model.isWatching)
     }
 
@@ -133,11 +133,11 @@ struct TVModelTests {
         #expect(model.isWishOpen)
         model.focusMoved(to: nil)
         model.focusMoved(to: .card(ids[8]))
-        #expect(model.grid.focusedID == ids[22])
+        #expect(model.browse.grid.focusedID == ids[22])
         model.focusMoved(to: .card(ids[22]))
         #expect(!model.isWishOpen)
         model.focusMoved(to: .card(ids[23]))
-        #expect(model.grid.focusedID == ids[23])
+        #expect(model.browse.grid.focusedID == ids[23])
     }
 
     @Test func backIsLeftToTheSystemOnlyInTheMenu() async {
@@ -147,7 +147,7 @@ struct TVModelTests {
         model.focusMoved(to: .card(ids[22]))
         model.back?()
         #expect(model.wish.spot == .card(ids[2]))
-        #expect(model.grid.top == 0)
+        #expect(model.browse.grid.top == 0)
         model.focusMoved(to: model.wish.spot)
         model.back?()
         #expect(model.wish.spot == .menu(.browse))
@@ -168,11 +168,11 @@ struct TVModelTests {
         model.focusMoved(to: .card(ids[22]))
         model.open(.following)
         model.wentAway()
-        #expect(!model.followsList)
+        #expect(model.followed == nil)
         now += .seconds(minutes * 60)
         model.cameBack()
         #expect(model.place == place)
-        #expect(model.grid.top == (place == .browse ? 0 : 5))
+        #expect(model.browse.grid.top == (place == .browse ? 0 : 5))
     }
 
     @Test func aStreamThatStoppedIsClosedAfterHalfAnHourAndOneThatPlaysIsNot() async {
@@ -184,7 +184,7 @@ struct TVModelTests {
             model.onWatch = { _ in }
             model.onLeaveStream = { [weak model] in model?.streamClosed() }
             model.isPlaying = { isPlaying }
-            model.live.onWatch(sampleStream())
+            model.open(StreamRowModel(sampleStream()))
             model.wentAway()
             now += .seconds(3600)
             model.cameBack()
@@ -199,11 +199,11 @@ struct TVModelTests {
         model.focusMoved(to: .card(ids[3]))
         model.focusMoved(to: .filter(.kick))
         let asked = model.wish
-        model.choose(.kick)
+        model.browse.choose(.kick)
         #expect(feed.asked == ["filter KICK"])
         feed.push(liveState(page: Browse.LivePage.Loading.shared))
-        await settle(until: { model.live.snapshot.page == .loading })
+        await settle(until: { model.browse.live.snapshot.page == .loading })
         #expect(model.wish == asked)
-        #expect(model.grid.index == 0)
+        #expect(model.browse.grid.index == 0)
     }
 }

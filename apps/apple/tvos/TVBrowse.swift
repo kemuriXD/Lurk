@@ -4,8 +4,8 @@ import SwiftUI
 struct TVBrowse: View {
     let focus: TVFocus
 
-    private var model: TVModel { focus.model }
-    private var live: LiveModel { focus.model.live }
+    private var page: BrowsePage { focus.model.browse }
+    private var live: LiveModel { page.live }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -21,7 +21,7 @@ struct TVBrowse: View {
         } else if let message = ListMessage(live.snapshot.page) {
             TVMessage(icon: message.icon, title: message.title, text: message.text) {
                 TVButton(spot: .answer, focus: focus) {
-                    model.answer(message)
+                    page.answer(message)
                 } label: {
                     TVPill(title: message.button, marks: message.mark.map { [$0] } ?? [], isFocused: $0)
                 }
@@ -54,7 +54,7 @@ struct TVBrowse: View {
                 ForEach(ChannelFilter.allCases, id: \.self) { filter in
                     let isChosen = filter == live.snapshot.filter
                     TVButton(spot: .filter(filter), focus: focus) {
-                        model.choose(filter)
+                        page.choose(filter)
                     } label: {
                         TVChip(title: filter.shortName, isChosen: isChosen, isFocused: $0)
                     }
@@ -91,7 +91,7 @@ struct TVGrid: View {
 
     private static let column = (Tokens.Space.TV.pictureWidth + 16).onTV
 
-    private var grid: RowScroll { focus.model.grid }
+    private var grid: RowScroll { focus.model.browse.grid }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -111,7 +111,7 @@ struct TVGrid: View {
     }
 
     private func cards(at now: Date) -> some View {
-        let rows = focus.model.live.snapshot.rows
+        let rows = focus.model.browse.live.snapshot.rows
         let drawn = grid.drawn.filter(rows.indices.contains).map { Drawn(index: $0, row: rows[$0]) }
         return ZStack(alignment: .topLeading) {
             ForEach(drawn) { card in

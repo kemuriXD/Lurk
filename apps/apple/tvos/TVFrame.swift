@@ -18,8 +18,8 @@ struct TVRoot<Stream: View>: View {
             }
         }
         .ignoresSafeArea()
-        .task(id: model.followsList) {
-            if model.followsList { await model.live.follow() }
+        .task(id: model.followed) {
+            if let place = model.followed { await model.page(of: place).follow() }
         }
         .onChange(of: phase) { _, now in
             if now == .background { model.wentAway() }
