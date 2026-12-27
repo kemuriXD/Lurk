@@ -206,6 +206,14 @@ class PhoneScreenshotTest {
     }
 
     @Test
+    fun a11FollowingWithTextTwiceAsLarge() {
+        show(live(), fontScale = 2f)
+        compose.onNodeWithText("Following").performClick()
+        settle()
+        capture("A11_following_large_text")
+    }
+
+    @Test
     fun a19LiveInTheLightTheme() = shoot("A19_live_light", live(), light = true)
 
     private companion object {

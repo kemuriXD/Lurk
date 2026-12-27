@@ -101,13 +101,14 @@ internal fun Refreshing(
     Box(
         modifier
             .fillMaxWidth()
+            // Outside the change of height, so that the spinner stays within the room that has opened.
+            .clipToBounds()
             // Read while laying out, so that a pull doesn't compose the list again for every pixel.
             .layout { measurable, constraints ->
                 val whole = measurable.measure(constraints)
                 val height = (whole.height * shown().coerceIn(0f, 1f)).roundToInt()
                 layout(whole.width, height) { whole.place(0, height - whole.height) }
-            }.clipToBounds()
-            .height(50.dp),
+            }.height(50.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Spinner(Modifier.padding(top = 3.dp).size(21.dp))

@@ -130,7 +130,8 @@ fun PageButton(
             .clip(CircleShape)
             .background(container)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp),
+            // The room above and below shows only when large text takes two lines.
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -138,7 +139,7 @@ fun PageButton(
             Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp), tint = iconTint)
             Spacer(Modifier.width(10.dp))
         }
-        Text(label, color = content, style = TextTokens.Phone.button)
+        Text(label, color = content, style = TextTokens.Phone.button, textAlign = TextAlign.Center)
     }
 }
 
