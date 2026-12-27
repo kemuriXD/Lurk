@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.common.ui.WithOpening
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
@@ -76,7 +77,7 @@ class PhoneScreenshotTest {
         atMillis: Long,
     ) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { Pictured { WithOpening { } } }
+        compose.setContent { Pictured { WithOpening(raise = LOGO_RAISE) { } } }
         compose.mainClock.advanceTimeBy(atMillis)
         capture(name)
     }

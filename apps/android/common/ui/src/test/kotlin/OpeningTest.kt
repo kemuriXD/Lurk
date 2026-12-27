@@ -1,4 +1,4 @@
-package io.github.kemurixd.lurk.android.phone
+package io.github.kemurixd.lurk.android.common.ui
 
 import android.app.Application
 import android.provider.Settings
@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
@@ -29,8 +30,11 @@ class OpeningTest {
     val compose = createComposeRule()
 
     @Composable
-    private fun Content() {
-        LurkTheme { WithOpening { Text("the lists") } }
+    private fun Content(
+        raise: Dp = 0.dp,
+        onEnd: () -> Unit = {},
+    ) {
+        LurkTheme { WithOpening(raise = raise, onEnd = onEnd) { Text("the lists") } }
     }
 
     @Test
@@ -63,17 +67,38 @@ class OpeningTest {
     }
 
     @Test
-    fun theLogoStandsWhereTheSystemPictureHasIt() {
+    fun onAPhoneTheLogoStandsWhereTheSystemsPictureHasIt() = assertLogoIsAboveTheMiddleBy(28.5f)
+
+    @Test
+    fun onATvItStandsInTheMiddle() = assertLogoIsAboveTheMiddleBy(0f)
+
+    private fun assertLogoIsAboveTheMiddleBy(raise: Float) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { Content() }
+        compose.setContent { Content(raise.dp) }
         compose.mainClock.advanceTimeByFrame()
 
         val logo = compose.onNodeWithTag(OpeningTags.LOGO, useUnmergedTree = true).getBoundsInRoot()
         val screen = compose.onRoot().getBoundsInRoot()
-        // The drawings put the logo's square 35.5 above the middle of the screen. It is 7 lower here, because the
-        // system's picture would cut off the letter's corner any higher.
         assertEquals((screen.right / 2).value, ((logo.left + logo.right) / 2).value, 1f)
-        assertEquals((screen.bottom / 2 - 28.5.dp).value, ((logo.top + logo.bottom) / 2).value, 1f)
+        assertEquals(screen.bottom.value / 2 - raise, ((logo.top + logo.bottom) / 2).value, 1f)
+    }
+
+    @Test
+    fun itTellsWhenThePagesCanBeSeenAlsoWhenItHasPlayedBefore() {
+        var ends = 0
+        val screen = StateRestorationTester(compose)
+        compose.mainClock.autoAdvance = false
+        screen.setContent { Content(onEnd = { ends++ }) }
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(0, ends)
+
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(1, ends)
+
+        compose.mainClock.autoAdvance = true
+        screen.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals(2, ends)
     }
 
     @Test
