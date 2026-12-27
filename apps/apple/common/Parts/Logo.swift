@@ -32,17 +32,17 @@ private enum LogoSpace {
 
     static func length(_ value: CGFloat) -> CGFloat { value * scale }
 
-    static func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-        CGPoint(x: Logo.side / 2 + (x - 206) * scale, y: Logo.side / 2 + (y - 458) * scale)
+    static func point(_ across: CGFloat, _ down: CGFloat) -> CGPoint {
+        CGPoint(x: Logo.side / 2 + (across - 206) * scale, y: Logo.side / 2 + (down - 458) * scale)
     }
 
-    static func unit(x: CGFloat, y: CGFloat) -> UnitPoint {
-        let place = point(x, y)
+    static func unit(x across: CGFloat, y down: CGFloat) -> UnitPoint {
+        let place = point(across, down)
         return UnitPoint(x: place.x / Logo.side, y: place.y / Logo.side)
     }
 
-    static func circle(_ x: CGFloat, _ y: CGFloat, radius: CGFloat) -> Path {
-        let middle = point(x, y)
+    static func circle(_ across: CGFloat, _ down: CGFloat, radius: CGFloat) -> Path {
+        let middle = point(across, down)
         let half = length(radius)
         return Path(ellipseIn: CGRect(x: middle.x - half, y: middle.y - half, width: half * 2, height: half * 2))
     }

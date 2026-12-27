@@ -3,7 +3,17 @@ import SwiftUI
 /// The shape of the list while its first page is on the way.
 struct LoadingRows: View {
     /// The three widths of the lines go round.
-    private static let widths: [(CGFloat, CGFloat, CGFloat)] = [(120, 200, 80), (108, 188, 68), (96, 176, 56)]
+    private static let widths = [
+        Widths(name: 120, title: 200, numbers: 80), Widths(name: 108, title: 188, numbers: 68),
+        Widths(name: 96, title: 176, numbers: 56),
+    ]
+
+    private struct Widths {
+        let name: CGFloat
+        let title: CGFloat
+        let numbers: CGFloat
+    }
+
     @Environment(\.colors) private var colors
 
     var body: some View {
@@ -16,15 +26,15 @@ struct LoadingRows: View {
         .accessibilityLabel("Loading")
     }
 
-    private func row(_ widths: (CGFloat, CGFloat, CGFloat)) -> some View {
+    private func row(_ widths: Widths) -> some View {
         HStack(spacing: 16) {
             RoundedRectangle(cornerRadius: Tokens.Space.Phone.pictureCorner)
                 .fill(colors.surface)
                 .frame(width: Tokens.Space.Phone.pictureWidth, height: Tokens.Space.Phone.pictureHeight)
             VStack(alignment: .leading, spacing: 10) {
-                line(widths.0, height: 12, colour: colors.surfaceHigh)
-                line(widths.1, height: 10, colour: colors.surface)
-                line(widths.2, height: 10, colour: colors.surface)
+                line(widths.name, height: 12, colour: colors.surfaceHigh)
+                line(widths.title, height: 10, colour: colors.surface)
+                line(widths.numbers, height: 10, colour: colors.surface)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

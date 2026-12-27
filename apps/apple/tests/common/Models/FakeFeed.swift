@@ -54,7 +54,9 @@ func liveState(
 
 /// Channels that no one has, biggest first.
 func sampleStreams(_ count: Int) -> [Lurk.core.model.Stream] {
-    (0..<count).map { n in sampleStream("Channel\(n)", kick: n % 3 == 0, viewers: Int64(9000 - n * 10)) }
+    (0..<count).map { index in
+        sampleStream("Channel\(index)", kick: index % 3 == 0, viewers: Int64(9000 - index * 10))
+    }
 }
 
 /// Lets the main thread work until `done`, or for two seconds.
