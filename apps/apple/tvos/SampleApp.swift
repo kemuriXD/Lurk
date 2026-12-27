@@ -1,0 +1,140 @@
+#if DEBUG
+    import LurkShared
+    import SwiftUI
+
+    /// The app with channels that no one has, for the tests that press the remote's buttons. `LURK_SAMPLE` names how
+    /// it starts, and the remote's play/pause button moves it on.
+    struct SampleApp: View {
+        private let feed: SampleFeed
+        private let model: TVModel
+
+        init?() {
+            let name = ProcessInfo.processInfo.environment["LURK_SAMPLE"]
+            guard let start = name.flatMap(SampleFeed.Start.init) else { return nil }
+            let feed = SampleFeed(start)
+            let model = TVModel(live: LiveModel(feed: feed))
+            model.onWatch = { feed.opened($0) }
+            self.feed = feed
+            self.model = model
+        }
+
+        var body: some View {
+            TVRoot(model: model) {
+                SampleStream { model.streamClosed() }
+            }
+            .onPlayPauseCommand { feed.moveOn() }
+        }
+    }
+
+    private struct SampleStream: View {
+        let close: () -> Void
+        @FocusState private var isFocused: Bool
+
+        var body: some View {
+            Button("Stream") {}
+                .accessibilityIdentifier("stream")
+                .focused($isFocused)
+                .onExitCommand(perform: close)
+                .onAppear { isFocused = true }
+        }
+    }
+
+    /// A Browse list that a test decides about.
+    @MainActor
+    final class SampleFeed: LiveFeed {
+        typealias State = Lurk.feature.browse.TopLiveUiState
+        typealias Page = Lurk.feature.browse.LivePage
+
+        enum Start: String {
+            case channels, loading, offline, quiet, oneDown
+            /// The channel that is opened has gone once its stream is closed.
+            case leaving
+        }
+
+        private let start: Start
+        private(set) var current: State
+        private var follower: AsyncStream<State>.Continuation?
+        private var filter = Lurk.feature.common.PlatformFilter.ALL
+        private var minutes = 0
+        private var gone: Set<String> = []
+
+        init(_ start: Start) {
+            self.start = start
+            current = Self.state([], page: Page.Loading.shared)
+            switch start {
+            case .loading: break
+            case .offline: current = Self.state([], page: Page.Offline.shared)
+            case .quiet:
+                filter = .KICK
+                current = Self.state([], filter: .KICK, page: Page.Quiet(on: .KICK, instead: .TWITCH))
+            case .channels, .oneDown, .leaving: current = channels()
+            }
+        }
+
+        /// A minute later: every number is another, or what kept the list away is over.
+        func moveOn() {
+            minutes += 1
+            show(channels())
+        }
+
+        func opened(_ stream: Lurk.core.model.Stream) {
+            guard start == .leaving else { return }
+            gone.insert(stream.displayName)
+            current = channels()
+        }
+
+        func follow(_ receive: (State) -> Void) async {
+            let (states, continuation) = AsyncStream.makeStream(of: State.self)
+            follower = continuation
+            receive(current)
+            for await state in states { receive(state) }
+        }
+
+        func send(_ intent: any Lurk.feature.browse.TopLiveIntent) {
+            if case let .selectFilter(select) = intent.sealedType() {
+                filter = select.value.filter
+                show(channels())
+            }
+        }
+
+        private func show(_ state: State) {
+            current = state
+            follower?.yield(state)
+        }
+
+        private func channels() -> State {
+            let all = (0..<120).map { index in
+                Self.stream(index, viewers: Int64(9000 - index * 50 + minutes * 7), minutes: minutes)
+            }
+            let shown = all.filter { stream in
+                let service = stream.channel.platform
+                let isDown = start == .oneDown && service == .KICK
+                let isChosen = filter == .ALL || (filter == .KICK) == (service == .KICK)
+                return isChosen && !isDown && !gone.contains(stream.displayName)
+            }
+            let failed: Lurk.core.model.Platform? = start == .oneDown ? .KICK : nil
+            return Self.state(shown, filter: filter, page: Page.Channels(notResponding: failed))
+        }
+
+        private static func state(
+            _ streams: [Lurk.core.model.Stream], filter: Lurk.feature.common.PlatformFilter = .ALL, page: Page
+        ) -> State {
+            State(
+                filter: filter, streams: streams, slices: [:], canLoadMore: false, loadingMore: false,
+                loadMoreErrors: [:], retrying: [], refreshing: false, page: page
+            )
+        }
+
+        private static func stream(_ index: Int, viewers: Int64, minutes: Int) -> Lurk.core.model.Stream {
+            let platform: Lurk.core.model.Platform = index % 3 == 2 ? .KICK : .TWITCH
+            return Lurk.core.model.Stream(
+                channel: Lurk.core.model.ChannelRef(platform: platform, login: "channel\(index)"), channelId: "",
+                displayName: "Channel\(index)", title: "Minute \(minutes)",
+                category: Lurk.core.model.Category(
+                    platform: platform, id: "0", name: "Sandbox Worlds", boxArtUrl: nil, viewers: nil
+                ),
+                viewers: viewers, startedAt: nil, thumbnailUrl: nil, avatarUrl: nil, tags: [], language: nil
+            )
+        }
+    }
+#endif
