@@ -94,6 +94,11 @@ struct ListPictures {
         try await page(liveState(twitch, page: Browse.LivePage.Channels(notResponding: .KICK)), "I8-kick-down")
     }
 
+    @Test func loadingMoreFailed() async throws {
+        let state = liveState(Array(channels.prefix(3)), canLoadMore: true)
+        try await page(state, "load-more-failed", failedMore: [.twitch, .kick])
+    }
+
     @Test(arguments: [("", Phone.usual), ("-small", Phone.small), ("-large", Phone.large)])
     private func offline(name: String, phone: Phone) async throws {
         try await page(liveState(page: Browse.LivePage.Offline.shared), "I9-offline" + name, on: phone)
@@ -163,11 +168,17 @@ struct ListPictures {
 
     private func page(
         _ state: Browse.TopLiveUiState, _ name: String, on phone: Phone = .usual, light: Bool = false,
-        textSize: DynamicTypeSize = .large,
+        textSize: DynamicTypeSize = .large, failedMore: [Service] = [],
         then: (Screen, PhoneModel) async throws -> Void = { _, _ in }, testName: String = #function
     ) async throws {
         let feed = FakeFeed(state)
-        let model = PhoneModel(live: LiveModel(feed: feed, patience: .seconds(60)))
+        // A state with a failed page can't be made from Swift, so it is put on the copy.
+        let live = LiveModel(feed: feed, patience: .seconds(60)) { state in
+            var copy = LiveSnapshot(state)
+            copy.failedMore = failedMore
+            return copy
+        }
+        let model = PhoneModel(live: live)
         model.openingEnded()
         let root = PhoneRoot(model: model)
             .environment(\.holdsStill, true)

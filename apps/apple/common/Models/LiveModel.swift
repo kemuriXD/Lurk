@@ -79,10 +79,15 @@ final class LiveModel {
     func retry() {
         switch snapshot.page {
         case let .channels(failed?), let .notResponding(failed?):
-            feed.send(Lurk.feature.browse.TopLiveIntent.Retry(platform: failed.platform))
+            retry(failed)
         default:
             refresh()
         }
+    }
+
+    /// Asks one service again for the page that failed.
+    func retry(_ service: Service) {
+        feed.send(Lurk.feature.browse.TopLiveIntent.Retry(platform: service.platform))
     }
 
     func toTop() {

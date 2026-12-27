@@ -7,6 +7,12 @@ struct LiveRows: View {
 
     private static let gap = Tokens.Space.Phone.rowStep - Tokens.Space.Phone.rowHeight
 
+    private func notice(_ service: Service, retry: @escaping () -> Void) -> some View {
+        Notice(text: "\(service.name) isn't responding", button: "Retry", action: retry)
+            .padding(.horizontal, Tokens.Space.Phone.margin)
+            .padding(.bottom, 20)
+    }
+
     var body: some View {
         if model.isPulled {
             Spinner()
@@ -18,9 +24,7 @@ struct LiveRows: View {
         switch model.snapshot.page {
         case let .channels(failed):
             if let failed {
-                Notice(text: "\(failed.name) isn't responding", button: "Retry") { model.retry() }
-                    .padding(.horizontal, Tokens.Space.Phone.margin)
-                    .padding(.bottom, 20)
+                notice(failed) { model.retry() }
                     .id("notice")
             }
             ForEach(model.snapshot.rows) { row in
@@ -33,6 +37,10 @@ struct LiveRows: View {
                         place.note(row.id, at: $0)
                     }
                     .onDisappear { place.forget(row.id) }
+            }
+            ForEach(model.snapshot.failedMore, id: \.name) { service in
+                notice(service) { model.retry(service) }
+                    .id("more \(service.name)")
             }
         case .loading:
             LoadingRows()

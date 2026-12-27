@@ -36,6 +36,8 @@ struct LiveSnapshot {
     var canLoadMore = false
     var loadingMore = false
     var refreshing = false
+    /// The services whose next page failed. Each waits to be asked again.
+    var failedMore: [Service] = []
 
     init() {}
 
@@ -46,5 +48,11 @@ struct LiveSnapshot {
         canLoadMore = state.canLoadMore
         loadingMore = state.loadingMore
         refreshing = state.refreshing
+        // Not `loadMoreErrors`: reading a map with an enum in it from Swift ends the app.
+        failedMore = Self.failedMore(state.platforms)
+    }
+
+    static func failedMore(_ platforms: [Lurk.feature.browse.TopLivePlatform]) -> [Service] {
+        platforms.filter { $0.loadMoreError != nil }.map { Service($0.platform) }
     }
 }

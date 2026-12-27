@@ -17,6 +17,16 @@ struct LiveSnapshotTests {
         #expect(copy.page == .channels(notResponding: nil))
     }
 
+    @Test func namesTheServicesWhoseNextPageFailed() {
+        let slice = Lurk.feature.common.PlatformSlice.Loading.shared
+        let timeout = Lurk.core.common.LurkError.Timeout.shared
+        let platforms = [
+            Browse.TopLivePlatform(platform: .TWITCH, slice: slice, loadMoreError: nil, retrying: false),
+            Browse.TopLivePlatform(platform: .KICK, slice: slice, loadMoreError: timeout, retrying: false),
+        ]
+        #expect(LiveSnapshot.failedMore(platforms) == [.kick])
+    }
+
     @Test func onlyAPageWithSomethingToChooseCanBeFiltered() {
         #expect(!LiveListPage.offline.canBeFiltered)
         #expect(!LiveListPage.notResponding(nil).canBeFiltered)

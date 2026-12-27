@@ -110,4 +110,11 @@ struct LiveModelTests {
         model.retry()
         #expect(feed.asked == ["retry KICK", "refresh"])
     }
+
+    @Test func aFailedNextPageIsAskedForFromItsOwnService() {
+        let model = LiveModel(feed: feed)
+        model.retry(.kick)
+        model.retry(.twitch)
+        #expect(feed.asked == ["retry KICK", "retry TWITCH"])
+    }
 }
