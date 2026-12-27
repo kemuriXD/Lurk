@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -58,6 +59,29 @@ class PlaybackWatcherTest {
 
         watcher.onTimelineChanged(player.currentTimeline, Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE)
 
+        assertNotNull(publisher.stats.value)
+        watcher.release()
+    }
+
+    /** The next stream would take its live target from them. */
+    @Test
+    fun theStreamBeforeIsNotReportedOnceAnotherIsOnItsWay() {
+        val publisher = PlayerStatsPublisher()
+        val watcher = PlaybackWatcher(publisher)
+        watcher.watch(player)
+        player.setMediaItem(MediaItem.fromUri("https://cdn.example.net/first.m3u8"))
+        player.prepare()
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
+        assertNotNull(publisher.stats.value)
+
+        watcher.expectNewItem()
+        assertNull(publisher.stats.value)
+        shadowOf(Looper.getMainLooper()).idleFor(2, TimeUnit.SECONDS)
+        assertNull(publisher.stats.value)
+
+        player.setMediaItem(MediaItem.fromUri("https://cdn.example.net/second.m3u8"))
+        player.prepare()
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS)
         assertNotNull(publisher.stats.value)
         watcher.release()
     }

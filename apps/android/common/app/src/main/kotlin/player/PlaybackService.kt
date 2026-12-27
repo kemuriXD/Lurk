@@ -119,8 +119,9 @@ class PlaybackService :
         NotificationManagerCompat.from(this).cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
     }
 
-    /** Swaps in a player with [spec]'s load control, unless the current one has it already. */
+    /** The start of every load. Swaps in a player with [spec]'s load control, unless the current one has it already. */
     private fun configure(spec: LoadControlSpec) {
+        watcher.expectNewItem()
         val session = session ?: return
         if (spec == loadControl) return
         loadControl = spec
