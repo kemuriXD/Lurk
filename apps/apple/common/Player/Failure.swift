@@ -41,7 +41,7 @@ struct Failure {
         .serverIncorrectlyConfigured,
     ]
 
-    /// Undocumented, from what AVPlayer reports when a server answers a piece with 403, 404, 503 or something else, when
-    /// it doesn't answer, and when a playlist stands still.
+    /// Undocumented, from what AVPlayer reports when a server answers a piece with 403, 404, 503 or something else,
+    /// when it doesn't answer, and when a playlist stands still.
     private static let missing: Set<Int> = [-12660, -12938, -12661, -12666, -12889, -12888]
 }

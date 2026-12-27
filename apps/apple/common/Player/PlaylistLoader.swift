@@ -3,9 +3,9 @@ import AVFoundation
 /// Answers AVPlayer's requests for the playlists of one load. The core fetches and rewrites them; the pieces in them
 /// have full addresses, so AVPlayer loads those by itself.
 ///
-/// An address holds a grant, so it appears in no log line and no error here. AVFoundation tries an address by itself when
-/// nobody answers for it, or when the answer is no playlist, and the system then logs it in full. So every request gets
-/// an answer, and only a playlist is passed on.
+/// An address holds a grant, so it appears in no log line and no error here. AVFoundation tries an address by itself
+/// when nobody answers for it, or when the answer is no playlist, and the system then logs it in full. So every request
+/// gets an answer, and only a playlist is passed on.
 final class PlaylistLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked Sendable {
     typealias Fetch = @Sendable (_ address: String) async throws -> String?
 

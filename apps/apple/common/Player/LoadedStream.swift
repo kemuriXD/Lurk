@@ -72,10 +72,11 @@ final class LoadedStream {
             stream.breakOffError = error
             onChange(stream)
         }
-        clock = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 1), queue: .main) {
-            [weak self] _ in
+        let ticked: @Sendable (CMTime) -> Void = { [weak self] _ in
             MainActor.assumeIsolated { self.map(onTick) }
         }
+        let second = CMTime(value: 1, timescale: 1)
+        clock = player.addPeriodicTimeObserver(forInterval: second, queue: .main, using: ticked)
         player.replaceCurrentItem(with: item)
     }
 
@@ -149,8 +150,8 @@ final class LoadedStream {
     }
 }
 
-/// The core reads the date ranges in the playlists it fetches, so there is nothing to do here. But a collector must have
-/// a delegate and a queue: without them AVFoundation 27 waits for itself at the first date range and ends the app.
+/// The core reads the date ranges in the playlists it fetches, so there is nothing to do here. But a collector must
+/// have a delegate and a queue: without them AVFoundation 27 waits for itself at the first date range and ends the app.
 private final class DateRangeListener: NSObject, AVPlayerItemMetadataCollectorPushDelegate {
     func metadataCollector(
         _: AVPlayerItemMetadataCollector, didCollect _: [AVDateRangeMetadataGroup], indexesOfNewGroups _: IndexSet,

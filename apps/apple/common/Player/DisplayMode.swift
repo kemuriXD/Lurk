@@ -3,8 +3,8 @@ import AVKit
 import UIKit
 
 #if os(tvOS)
-    /// Asks the TV for the display mode that fits a stream, such as 60 Hz for 60 frames a second. A TV that is set not to
-    /// match content stays as it is.
+    /// Asks the TV for the display mode that fits a stream, such as 60 Hz for 60 frames a second. A TV that is set not
+    /// to match content stays as it is.
     @MainActor
     final class DisplayMode {
         /// How long the mode stays after a stream: the screen is black while it changes, and the same stream is often

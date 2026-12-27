@@ -19,14 +19,14 @@ extension apple.ApplePlayerEngine: PlaybackEngine {}
 /// does at that moment. `PlayerSurface` shows its picture.
 ///
 /// - A load leaves the picture of the one before it on screen until its own is there. Until then it plays unheard.
-/// - An interruption that begins while a stream plays ends with it playing again, if the system says so. After unplugged
-///   headphones or a refused start it stays paused.
+/// - An interruption that begins while a stream plays ends with it playing again, if the system says so. After
+///   unplugged headphones or a refused start it stays paused.
 /// - The screen stays on only while a picture moves.
 /// - No address in any log line. The system's texts can hold one, so only its error numbers are used.
 @MainActor
 final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sendable {
-    /// Where the picture is. `PlayerSurface` puts it on a page. Made at first use: SwiftUI makes the app, and the app its
-    /// player, before UIKit runs, and a view can't be made until then.
+    /// Where the picture is. `PlayerSurface` puts it on a page. Made at first use: SwiftUI makes the app, and the app
+    /// its player, before UIKit runs, and a view can't be made until then.
     private(set) lazy var screen = makeScreen()
 
     private let engine: any PlaybackEngine
@@ -44,10 +44,11 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     /// The system paused it, and nobody has said play or pause since.
     private var wasPausedBySystem = false
     private var resumesAfterInterruption = false
-    private var notices: [any NSObjectProtocol] = []
+    private var system: SystemEvents?
     private var doubt: Task<Void, Never>?
 
-    /// AVPlayer repeats an order's outcome up to a few dozen milliseconds later, even when the next order has been given.
+    /// AVPlayer repeats an order's outcome up to a few dozen milliseconds later, even when the next order has been
+    /// given.
     nonisolated private static let echo = Duration.milliseconds(250)
 
     /// Reports to `engine`, which has to be given this player as well.
@@ -64,11 +65,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         super.init()
         // Stream sound is what the viewer came for: it plays with the phone on silent, and other apps' sound stops.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        watchSystem()
-    }
-
-    deinit {
-        notices.forEach(NotificationCenter.default.removeObserver)
+        system = SystemEvents { [weak self] in self?.handle($0) }
     }
 
     // MARK: Orders
@@ -218,8 +215,8 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         stream.isStarted && shouldPlay == (stream.player.timeControlStatus == .paused)
     }
 
-    /// What AVPlayer does against the last order is the echo of the one before it, or the system's doing. Only the second
-    /// lasts, and then it counts like an order.
+    /// What AVPlayer does against the last order is the echo of the one before it, or the system's doing. Only the
+    /// second lasts, and then it counts like an order.
     private func giveItAMoment(_ stream: LoadedStream) {
         guard doubt == nil else { return }
         doubt = Task { [weak self, weak stream] in
@@ -272,39 +269,13 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     // MARK: The system
 
-    private func watchSystem() {
-        watch(AVAudioSession.interruptionNotification) { player, note in
-            let type = note[AVAudioSessionInterruptionTypeKey] as? UInt
-            switch type.flatMap(AVAudioSession.InterruptionType.init) {
-            case .began: player.interrupted()
-            case .ended:
-                let options = AVAudioSession.InterruptionOptions(
-                    rawValue: note[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
-                )
-                player.interruptionEnded(shouldResume: options.contains(.shouldResume))
-            default: break
-            }
+    private func handle(_ event: SystemEvent) {
+        switch event {
+        case .interrupted: interrupted()
+        case .interruptionEnded(let shouldResume): interruptionEnded(shouldResume: shouldResume)
+        case .unplugged: unplugged()
+        case .lostMediaServices: lostMediaServices()
         }
-        watch(AVAudioSession.routeChangeNotification) { player, note in
-            let reason = note[AVAudioSessionRouteChangeReasonKey] as? UInt
-            if reason.flatMap(AVAudioSession.RouteChangeReason.init) == .oldDeviceUnavailable { player.unplugged() }
-        }
-        watch(AVPlayer.rateDidChangeNotification) { player, note in
-            let reason = note[AVPlayer.rateDidChangeReasonKey] as? AVPlayer.RateDidChangeReason
-            if reason == .audioSessionInterrupted { player.interrupted() }
-        }
-        watch(AVAudioSession.mediaServicesWereResetNotification) { player, _ in player.lostMediaServices() }
-    }
-
-    private func watch(
-        _ name: Notification.Name, _ then: @escaping @MainActor (LurkPlayer, [AnyHashable: Any]) -> Void
-    ) {
-        notices.append(
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
-                let info = note.userInfo ?? [:]
-                DispatchQueue.main.async { self.map { then($0, info) } }
-            }
-        )
     }
 
     /// AVPlayer may have paused before the notice came, and it may say so itself. So this can come twice.

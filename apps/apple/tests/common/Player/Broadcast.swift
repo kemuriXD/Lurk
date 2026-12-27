@@ -51,13 +51,14 @@ final class Broadcast: @unchecked Sendable {
         if mood == .unreachable { return nil }
         if mood == .nonsense { return "<html>Welcome</html>" }
         guard address.contains("/channel/") else { return media }
-        return mood == .unplayable ? master.replacingOccurrences(of: "avc1.4D401F,mp4a.40.2", with: "xxxx.1.2") : master
+        guard mood == .unplayable else { return multivariant }
+        return multivariant.replacingOccurrences(of: "avc1.4D401F,mp4a.40.2", with: "xxxx.1.2")
     }
 
     /// Six pieces to begin with and one more every two seconds, up to the twelve there are.
     private var count: Int { min(12, 6 + Int(Date().timeIntervalSince(start) / 2)) }
 
-    private let master = """
+    private let multivariant = """
         #EXTM3U
         #EXT-X-SESSION-DATA:DATA-ID="NODE",VALUE="video-edge.example"
         #EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="720p60",NAME="720p60",AUTOSELECT=YES,DEFAULT=YES
