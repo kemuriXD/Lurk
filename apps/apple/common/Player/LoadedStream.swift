@@ -13,6 +13,7 @@ final class LoadedStream {
 
     /// Items can't share one: a collector that has served an item ends the app when it is given to the next.
     let dateRanges = AVPlayerItemMetadataCollector(identifiers: nil, classifyingLabels: nil)
+    private let listener = DateRangeListener()
 
     /// Play or pause has been asked for, so a pause from now on is a real one. AVPlayer also starts out paused.
     private(set) var isStarted = false
@@ -37,6 +38,7 @@ final class LoadedStream {
         let asset = AVURLAsset(url: url)
         asset.resourceLoader.setDelegate(loader, queue: loader.queue)
         item = AVPlayerItem(asset: asset)
+        dateRanges.setDelegate(listener, queue: .main)
         item.add(dateRanges)
         player = AVPlayer()
         // By default AVPlayer pauses at the end, which looks as if the system had paused it.
@@ -145,4 +147,13 @@ final class LoadedStream {
             }
         )
     }
+}
+
+/// The core reads the date ranges in the playlists it fetches, so there is nothing to do here. But a collector must have
+/// a delegate and a queue: without them AVFoundation 27 waits for itself at the first date range and ends the app.
+private final class DateRangeListener: NSObject, AVPlayerItemMetadataCollectorPushDelegate {
+    func metadataCollector(
+        _: AVPlayerItemMetadataCollector, didCollect _: [AVDateRangeMetadataGroup], indexesOfNewGroups _: IndexSet,
+        indexesOfModifiedGroups _: IndexSet
+    ) {}
 }

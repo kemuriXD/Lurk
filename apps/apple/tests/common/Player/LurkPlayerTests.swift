@@ -476,6 +476,15 @@ final class LurkPlayerTests {
         player.unload()
     }
 
+    /// Without a queue to tell someone on, system 27 ends the app at the first date range. Every Twitch playlist has one.
+    @Test func aCollectorHasAQueueToReportOn() async throws {
+        await load(1)
+        let stream = try #require(player.current)
+        #expect(stream.dateRanges.delegate != nil)
+        #expect(stream.dateRanges.delegateQueue === DispatchQueue.main)
+        player.unload()
+    }
+
     /// Turning a phone lays the page out anew.
     @Test func anotherSurfaceTakesThePictureOver() async throws {
         try await loadAndPlay(1)
