@@ -1,0 +1,54 @@
+import SwiftUI
+
+/// The face peeks out from behind the wall and blinks, over the list that is already loading. It starts where the
+/// system's own opening picture left the logo.
+struct Opening: View {
+    static let length = Duration.milliseconds(970)
+    /// How far the logo stands above the middle of the screen.
+    static let lift: CGFloat = -35.5
+
+    private static let fading = 0.12
+
+    let ended: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var out: CGFloat = 0
+    @State private var eyelid: CGFloat = 1
+    @State private var isGoing = false
+
+    var body: some View {
+        OpeningFrame(out: reduceMotion ? 1 : out, eyelid: eyelid)
+            .opacity(isGoing ? 0 : 1)
+            .accessibilityElement()
+            .accessibilityLabel("Lurk")
+            .task { await play() }
+    }
+
+    private func play() async {
+        let started = ContinuousClock.now
+        if !reduceMotion {
+            withAnimation(.timingCurve(0.34, 1.56, 0.64, 1, duration: 0.3).delay(0.2)) { out = 1 }
+            withAnimation(.linear(duration: 0.035).delay(0.6)) { eyelid = 0.15 }
+            withAnimation(.linear(duration: 0.035).delay(0.635)) { eyelid = 1 }
+        }
+        try? await Task.sleep(until: started + Self.length - .seconds(Self.fading), clock: .continuous)
+        withAnimation(.easeOut(duration: Self.fading)) { isGoing = true }
+        try? await Task.sleep(until: started + Self.length, clock: .continuous)
+        ended()
+    }
+}
+
+/// One moment of the opening.
+struct OpeningFrame: View {
+    let out: CGFloat
+    var eyelid: CGFloat = 1
+    @Environment(\.colors) private var colors
+
+    var body: some View {
+        ZStack {
+            colors.background
+            Logo(out: out, eyelid: eyelid)
+                .offset(y: Opening.lift)
+        }
+        .ignoresSafeArea()
+    }
+}
