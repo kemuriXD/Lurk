@@ -5,15 +5,13 @@ import UIKit
 struct Spinner: View {
     var side: CGFloat = 28
     var line: CGFloat = 2
-    /// How much of the turn a pull has earned, while it is not yet let go. nil: it turns.
-    var progress: Double?
     @Environment(\.colors) private var colors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.holdsStill) private var holdsStill
 
     var body: some View {
-        let turning = progress == nil && !reduceMotion && !holdsStill
-        Arc(colour: colors.accent, side: side, line: line, progress: progress, turning: turning)
+        let turning = !reduceMotion && !holdsStill
+        Arc(colour: colors.accent, side: side, line: line, turning: turning)
             .frame(width: side, height: side)
     }
 }
@@ -22,7 +20,6 @@ private struct Arc: UIViewRepresentable {
     let colour: Color
     let side: CGFloat
     let line: CGFloat
-    let progress: Double?
     let turning: Bool
 
     func makeUIView(context _: Context) -> SpinnerView {
@@ -30,7 +27,7 @@ private struct Arc: UIViewRepresentable {
     }
 
     func updateUIView(_ view: SpinnerView, context _: Context) {
-        view.show(UIColor(colour), progress: progress, turning: turning)
+        view.show(UIColor(colour), turning: turning)
     }
 }
 
@@ -52,11 +49,10 @@ private final class SpinnerView: UIView {
         fatalError("Made in code only")
     }
 
-    func show(_ colour: UIColor, progress: Double?, turning: Bool) {
+    func show(_ colour: UIColor, turning: Bool) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         arc.strokeColor = colour.cgColor
-        arc.strokeEnd = min(max(progress ?? 1, 0), 1)
         CATransaction.commit()
         isTurning = turning
         turn()
