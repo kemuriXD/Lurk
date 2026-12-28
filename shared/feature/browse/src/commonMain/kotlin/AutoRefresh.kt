@@ -39,10 +39,10 @@ internal class AutoRefresh(
     val due: Boolean
         get() = network.isOnline.value && (lostNetwork || askedAt.elapsedNow() >= REFRESH_EVERY)
 
-    /** Notes that the page was asked for just now. */
+    /** Notes that the page was asked for just now. Without a network that got no answer, so its return still counts. */
     fun asked() {
         askedAt = timeSource.markNow()
-        lostNetwork = false
+        lostNetwork = !network.isOnline.value
     }
 
     /** [state], with its collectors counted. */
