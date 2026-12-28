@@ -47,6 +47,24 @@ struct Remote {
         XCTAssert(isThere, "\(name) is at \(spot(name).frame.minY), not at \(top)", file: file, line: line)
     }
 
+    /// Whether it can be seen: what isn't drawn has a place and the focus all the same. The line around the card with
+    /// the focus and its text are white, on a page that is almost black.
+    func expectDrawn(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let isThere = wait { brightest(in: spot(name).screenshot().image) > 200 }
+        XCTAssert(isThere, "\(name) can't be seen", file: file, line: line)
+    }
+
+    private func brightest(in image: UIImage) -> UInt8 {
+        guard let image = image.cgImage else { return 0 }
+        var grey = [UInt8](repeating: 0, count: image.width * image.height)
+        let size = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        CGContext(
+            data: &grey, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+        )?.draw(image, in: size)
+        return grey.max() ?? 0
+    }
+
     func wait(_ met: () -> Bool) -> Bool {
         let end = Date(timeIntervalSinceNow: 20)
         while !met() {

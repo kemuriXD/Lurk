@@ -75,24 +75,30 @@ private struct SpotlightRows: View {
         .animation(shelves.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: shelves.row)
         .padding(.top, CGFloat(298).onTV)
         .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
+        .mask { sides }
         .mask { window }
     }
 
-    /// From just above the row in its place to the name of the next, and from where the cards start.
-    private var window: some View {
+    // Two masks and not one inside the other: such a mask lost all it was made of when a row arrived during a slide,
+    // and then hid every row for good.
+
+    /// From where the cards start.
+    private var sides: some View {
         LinearGradient(
             stops: [.init(color: .clear, location: 96 / 960), .init(color: .black, location: 107 / 960)],
             startPoint: .leading, endPoint: .trailing
         )
-        .mask {
-            LinearGradient(
-                stops: [
-                    .init(color: .clear, location: 278 / 540), .init(color: .black, location: 294 / 540),
-                    .init(color: .black, location: 529 / 540), .init(color: .clear, location: 534 / 540),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-        }
+    }
+
+    /// From just above the row in its place to the name of the next.
+    private var window: some View {
+        LinearGradient(
+            stops: [
+                .init(color: .clear, location: 278 / 540), .init(color: .black, location: 294 / 540),
+                .init(color: .black, location: 529 / 540), .init(color: .clear, location: 534 / 540),
+            ],
+            startPoint: .top, endPoint: .bottom
+        )
     }
 
     private var drawn: [Drawn] {
