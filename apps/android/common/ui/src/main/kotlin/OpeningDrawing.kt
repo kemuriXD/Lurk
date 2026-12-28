@@ -81,11 +81,18 @@ internal class OpeningDrawing(
         val small = PUPIL_RADIUS * unit
         val farthest = hypot(max(x, size.width - x), max(y, size.height - y)) + PAST_CORNER.toPx()
         val growth = (farthest / small).pow(pose.hole)
+        val grownLeft = x - (x - left) * growth
+        val grownTop = y - (y - top) * growth
+        if (pose.page <= 0f) {
+            // No hole yet: even one that is filled again lets the page show around its edge.
+            cover(pose, grownLeft, grownTop, unit * growth)
+            return
+        }
+        // Over the whole screen, so that the fade has no edge of its own.
+        if (pose.page < 1f) drawRect(background, alpha = 1 - pose.page)
         pupil.rewind()
         pupil.addOval(Rect(Offset(x, y), small * growth))
-        clipPath(pupil, ClipOp.Difference) {
-            cover(pose, x - (x - left) * growth, y - (y - top) * growth, unit * growth)
-        }
+        clipPath(pupil, ClipOp.Difference) { cover(pose, grownLeft, grownTop, unit * growth) }
     }
 
     private fun DrawScope.cover(

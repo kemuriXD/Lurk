@@ -27,7 +27,6 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -37,6 +36,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.max
+import kotlin.math.min
+import android.graphics.Color as AndroidColor
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -107,13 +109,51 @@ class OpeningTest {
     }
 
     @Test
-    fun thePagesAreSeenThroughThePupilFirstAndEverywhereAtTheEnd() {
-        val started = screenAt(1_100)
-        assertTrue(started.any { it == PAGE })
-        assertFalse(started.first() == PAGE)
+    fun nothingOfThePagesIsSeenUntilTheLogoIsDark() {
+        startOverAPage()
+        // The frames of the widening pupil, up to the last one before the fade.
+        moveTo(960)
+        repeat(17) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("frame $it", 0f, pixels().maxOf(::pageIn), 0.02f)
+        }
+    }
 
-        compose.mainClock.advanceTimeBy(400)
+    @Test
+    fun thePagesFadeInThroughThePupil() {
+        startOverAPage()
+        moveTo(1_296)
+
+        val screen = pixels()
+        assertEquals((1_296 - 1_245) / 120f, screen.maxOf(::pageIn), 0.02f)
+        assertEquals(BACKGROUND, screen.first())
+    }
+
+    @Test
+    fun afterTheFadeThePagesAreThereInFullInsideThePupilAndEverywhereAtTheEnd() {
+        startOverAPage()
+        moveTo(1_376)
+        val screen = pixels()
+        assertTrue(screen.any { it == PAGE })
+        assertEquals(BACKGROUND, screen.first())
+
+        compose.mainClock.advanceTimeBy(160)
         assertTrue(pixels().all { it == PAGE })
+    }
+
+    /** At the first moment of the movement. */
+    private fun startOverAPage() {
+        screenAt(0)
+        repeat(FRAMES_BEFORE - 1) { compose.mainClock.advanceTimeByFrame() }
+    }
+
+    /** From the first moment of the movement. */
+    private fun moveTo(millis: Long) = compose.mainClock.advanceTimeBy(millis)
+
+    /** How much of the page's colour is in [pixel]. The logo and its background have none of it. */
+    private fun pageIn(pixel: Int): Float {
+        val green = AndroidColor.green(pixel)
+        return max(0, min(AndroidColor.red(pixel), AndroidColor.blue(pixel)) - green) / 255f
     }
 
     @Test
@@ -253,6 +293,9 @@ class OpeningTest {
     private companion object {
         /** The logo is finished, looks at the viewer, and its pupil is about to open. */
         const val EYE_OPEN = 944L
+
+        /** How many frames pass before the movement starts. */
+        const val FRAMES_BEFORE = 3
         const val DENSITY = 2
         const val GIGABYTE = 1024L * 1024 * 1024
         const val WIDTH = 412 * DENSITY
