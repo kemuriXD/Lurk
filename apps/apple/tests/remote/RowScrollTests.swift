@@ -29,6 +29,16 @@ final class RowScrollTests: XCTestCase {
         remote.expectTop(of: card(9), at: top)
     }
 
+    func testQuickPressesAreOneRowEachWhileTheAppIsBusy() {
+        let remote = Remote("busy", on: card(0))
+        remote.press(.down, times: 6)
+        remote.expect(card(24))
+        remote.expectTop(of: card(24), at: top)
+        remote.press(.up, times: 4)
+        remote.expect(card(8))
+        remote.expectTop(of: card(8), at: top)
+    }
+
     func testAHeldButtonEndsInTheSamePlace() throws {
         let remote = Remote("channels", on: card(0))
         XCUIRemote.shared.press(.down, forDuration: 2)

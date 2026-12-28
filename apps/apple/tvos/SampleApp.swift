@@ -9,6 +9,7 @@
         private let spotlight: SampleSpotlight
         private let model: TVModel
         private let watch: WatchModel
+        private let isBusy: Bool
 
         /// `player` never has anything to play here.
         init?(player: LurkPlayer) {
@@ -28,6 +29,7 @@
             self.spotlight = spotlight
             self.model = model
             self.watch = watch
+            isBusy = start == .busy
         }
 
         var body: some View {
@@ -38,6 +40,8 @@
                 feed.moveOn()
                 spotlight.moveOn()
             }
+            // The next press comes before the step is drawn then.
+            .onChange(of: model.focused) { if isBusy { Thread.sleep(forTimeInterval: 0.25) } }
         }
     }
 
@@ -55,6 +59,8 @@
             case slowRows
             /// The first Kick channel is in the second row.
             case kickLater
+            /// Every step of the focus takes the app longer than the viewer takes to press again.
+            case busy
         }
 
         private let start: Start
@@ -73,7 +79,7 @@
             case .quiet:
                 filter = .KICK
                 current = Self.state([], filter: .KICK, page: Page.Quiet(on: .KICK, instead: .TWITCH))
-            case .channels, .oneDown, .leaving, .slowRows, .kickLater: current = channels()
+            case .channels, .oneDown, .leaving, .slowRows, .kickLater, .busy: current = channels()
             }
         }
 

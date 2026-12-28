@@ -94,7 +94,7 @@ struct TVGrid: View {
 
     var body: some View {
         EveryMinute { cards(at: $0) }
-            .offset(y: -CGFloat(grid.top) * RowScroll.step)
+            .slid(down: -CGFloat(grid.top) * RowScroll.step)
             .animation(grid.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: grid.top)
             .padding(.leading, Tokens.Space.TV.contentStart.onTV)
             .padding(.top, Tokens.Space.TV.firstRow.onTV)
