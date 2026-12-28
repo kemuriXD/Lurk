@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private const val TWITCH = "https://usher.example/api/channel/hls/somechannel.m3u8?sig=signature1&token=token1"
 private const val WEAVER = "https://video-weaver.example/v1/playlist/720p60.m3u8"
@@ -173,5 +174,39 @@ class ApplePlaylistTest {
     fun theUsualPieceIsTheMiddleOne() {
         assertEquals(2.seconds, typicalPiece("#EXTM3U\n#EXTINF:2.0,\na\n#EXTINF:0.4,\nb\n#EXTINF:6.0,\nc\n"))
         assertNull(typicalPiece("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\na.m3u8\n"))
+    }
+
+    @Test
+    fun theNewestPieceEndsItsLengthAfterItsDate() {
+        val text =
+            """
+            #EXTM3U
+            #EXT-X-PROGRAM-DATE-TIME:2026-11-07T16:20:28.500Z
+            #EXTINF:2.000,live
+            https://a.example/1.ts
+            #EXTINF:2.000,live
+            #EXT-X-PROGRAM-DATE-TIME:2026-11-07T16:20:31.000Z
+            https://a.example/2.ts
+            #EXT-X-TWITCH-PREFETCH:https://a.example/3.ts
+            """.trimIndent()
+
+        assertEquals(Instant.parse("2026-11-07T16:20:33Z"), newestEnd(text))
+        assertEquals(Instant.parse("2026-11-07T16:20:33Z"), newestEnd(text.replace("\n", "\r\n")))
+    }
+
+    @Test
+    fun piecesWithoutADateFollowTheOneBefore() {
+        val text =
+            "#EXTM3U\n#EXTINF:2.0,\na\n#EXT-X-PROGRAM-DATE-TIME:2026-11-07T17:20:28+01:00\n#EXTINF:2.0,\nb\n" +
+                "#EXTINF:1.5,\nc\n#EXT-X-DISCONTINUITY\n#EXTINF:2.0,\nd\n#EXTINF:2.0,\n"
+
+        assertEquals(Instant.parse("2026-11-07T16:20:33.5Z"), newestEnd(text))
+    }
+
+    @Test
+    fun withoutAReadableDateTheEndIsUnknown() {
+        assertNull(newestEnd("#EXTM3U\n#EXTINF:2.0,\na\n"))
+        assertNull(newestEnd("#EXTM3U\n#EXT-X-PROGRAM-DATE-TIME:yesterday\n#EXTINF:2.0,\na\n"))
+        assertNull(newestEnd("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\na.m3u8\n"))
     }
 }

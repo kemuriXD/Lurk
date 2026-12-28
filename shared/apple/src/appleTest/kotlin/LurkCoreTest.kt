@@ -32,6 +32,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -142,6 +143,57 @@ class LurkCoreTest {
                     .watch()
                     .state.value.backToLive,
             )
+            core.close()
+        }
+
+    /** Its dates are a minute old, though the pieces come on time: it is live all the same, until it is paused. */
+    @Test
+    fun aStreamWithLateDatesIsNotBehind() =
+        runTest {
+            val core =
+                testCore { request ->
+                    if (request.url.toString() == KICK_MEDIA_URL) {
+                        respondPieces(end = Clock.System.now() - 60.seconds)
+                    } else {
+                        kickIsLive(request)
+                    }
+                }
+            val watch = core.watch()
+            core.player.attach(player)
+            watch.onIntent(WatchIntent.Open(WATCHED))
+            runCurrent()
+            val id = player.loads.single().id
+            core.player.onState(id, ApplePlayerState.PLAYING)
+            core.player.playlist(id, playerAddress(KICK_MEDIA_URL))
+
+            core.player.onDelay(id, 70.3)
+            runCurrent()
+            assertFalse(watch.state.value.backToLive)
+            watch.onIntent(WatchIntent.BackToLive)
+            runCurrent()
+            assertFalse("seekToLive" in player.calls, "it is there already")
+
+            // Played on after half a minute.
+            core.player.onDelay(id, 100.3)
+            runCurrent()
+            assertTrue(watch.state.value.backToLive)
+            watch.onIntent(WatchIntent.BackToLive)
+            runCurrent()
+            core.player.onDelay(id, 70.3)
+            runCurrent()
+            assertFalse(watch.state.value.backToLive)
+
+            watch.onIntent(WatchIntent.AppLeft)
+            runCurrent()
+            watch.onIntent(WatchIntent.AppReturned)
+            runCurrent()
+            core.player.onState(id, ApplePlayerState.PLAYING)
+            repeat(3) {
+                core.player.onDelay(id, 70.3 + it / 100.0)
+                runCurrent()
+            }
+            assertFalse(watch.state.value.backToLive)
+            assertEquals(2, player.calls.count { it == "seekToLive" }, "once from the button, once on the return")
             core.close()
         }
 
