@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		10C400000000000000000108 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 10C400000000000000000107 /* SnapshotTesting */; };
 		10C400000000000000000208 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 10C400000000000000000207 /* SnapshotTesting */; };
-		10C400000000000000000408 /* LurkTopShelf.appex in Embed the top shelf */ = {isa = PBXBuildFile; fileRef = 10C400000000000000000401 /* LurkTopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -34,28 +33,7 @@
 			remoteGlobalIDString = 10C400000000000000000200;
 			remoteInfo = LurkTV;
 		};
-		10C400000000000000000409 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = 10C400000000000000000001 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = 10C400000000000000000400;
-			remoteInfo = LurkTopShelf;
-		};
 /* End PBXContainerItemProxy section */
-
-/* Begin PBXCopyFilesBuildPhase section */
-		10C400000000000000000407 /* Embed the top shelf */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 13;
-			files = (
-				10C400000000000000000408 /* LurkTopShelf.appex in Embed the top shelf */,
-			);
-			name = "Embed the top shelf";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		10C400000000000000000101 /* Lurk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lurk.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -63,7 +41,6 @@
 		10C400000000000000000201 /* Lurk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lurk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		10C400000000000000000202 /* LurkTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		10C400000000000000000302 /* LurkTVRemoteTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTVRemoteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		10C400000000000000000401 /* LurkTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LurkTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -107,11 +84,6 @@
 			path = remote;
 			sourceTree = "<group>";
 		};
-		10C40000000000000000000D /* shelf */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = shelf;
-			sourceTree = "<group>";
-		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -152,13 +124,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		10C400000000000000000405 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -169,7 +134,6 @@
 				10C400000000000000000005 /* common */,
 				10C400000000000000000006 /* ios */,
 				10C400000000000000000007 /* tvos */,
-				10C40000000000000000000D /* shelf */,
 				10C40000000000000000000B /* tests */,
 				10C400000000000000000003 /* Products */,
 			);
@@ -194,7 +158,6 @@
 				10C400000000000000000201 /* Lurk.app */,
 				10C400000000000000000202 /* LurkTVTests.xctest */,
 				10C400000000000000000302 /* LurkTVRemoteTests.xctest */,
-				10C400000000000000000401 /* LurkTopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -259,13 +222,10 @@
 				10C400000000000000000204 /* Sources */,
 				10C400000000000000000205 /* Frameworks */,
 				10C400000000000000000206 /* Resources */,
-				10C400000000000000000407 /* Embed the top shelf */,
-				10C400000000000000000403 /* Check the ID of the top shelf */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				10C40000000000000000040A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				10C400000000000000000005 /* common */,
@@ -294,7 +254,6 @@
 			fileSystemSynchronizedGroups = (
 				10C400000000000000000008 /* common */,
 				10C40000000000000000000A /* tvos */,
-				10C40000000000000000000D /* shelf */,
 			);
 			name = LurkTVTests;
 			packageProductDependencies = (
@@ -327,28 +286,6 @@
 			productReference = 10C400000000000000000302 /* LurkTVRemoteTests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
-		10C400000000000000000400 /* LurkTopShelf */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 10C400000000000000000412 /* Build configuration list for PBXNativeTarget "LurkTopShelf" */;
-			buildPhases = (
-				10C400000000000000000404 /* Sources */,
-				10C400000000000000000405 /* Frameworks */,
-				10C400000000000000000406 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			fileSystemSynchronizedGroups = (
-				10C40000000000000000000D /* shelf */,
-			);
-			name = LurkTopShelf;
-			packageProductDependencies = (
-			);
-			productName = LurkTopShelf;
-			productReference = 10C400000000000000000401 /* LurkTopShelf.appex */;
-			productType = "com.apple.product-type.app-extension";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -377,9 +314,6 @@
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 10C400000000000000000200;
 					};
-					10C400000000000000000400 = {
-						CreatedOnToolsVersion = 27.2;
-					};
 				};
 			};
 			buildConfigurationList = 10C400000000000000000032 /* Build configuration list for PBXProject "Lurk" */;
@@ -404,7 +338,6 @@
 				10C400000000000000000200 /* LurkTV */,
 				10C400000000000000000240 /* LurkTVTests */,
 				10C400000000000000000340 /* LurkTVRemoteTests */,
-				10C400000000000000000400 /* LurkTopShelf */,
 			);
 		};
 /* End PBXProject section */
@@ -445,13 +378,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		10C400000000000000000406 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
@@ -484,21 +410,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
 			shellScript = "cd \"$SRCROOT/../..\"\nexport JAVA_HOME=\"${JAVA_HOME:-$(/usr/libexec/java_home -v 17)}\"\n./gradlew :shared:apple:embedSwiftExportForXcode\n";
-		};
-		10C400000000000000000403 /* Check the ID of the top shelf */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "Check the ID of the top shelf";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/bash;
-			shellScript = "shelf=$(plutil -extract CFBundleIdentifier raw \"$TARGET_BUILD_DIR/$PLUGINS_FOLDER_PATH/LurkTopShelf.appex/Info.plist\")\n[ \"$shelf\" = \"$PRODUCT_BUNDLE_IDENTIFIER.topshelf\" ] && exit\necho \"error: The top shelf is $shelf and not $PRODUCT_BUNDLE_IDENTIFIER.topshelf. Set LURK_BUNDLE_ID and not PRODUCT_BUNDLE_IDENTIFIER.\"\nexit 1\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -538,13 +449,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		10C400000000000000000404 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -562,11 +466,6 @@
 			isa = PBXTargetDependency;
 			target = 10C400000000000000000200 /* LurkTV */;
 			targetProxy = 10C400000000000000000309 /* PBXContainerItemProxy */;
-		};
-		10C40000000000000000040A /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = 10C400000000000000000400 /* LurkTopShelf */;
-			targetProxy = 10C400000000000000000409 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -673,26 +572,6 @@
 			};
 			name = Release;
 		};
-		10C400000000000000000410 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
-			baseConfigurationReferenceRelativePath = Shelf.xcconfig;
-			buildSettings = {
-				SDKROOT = appletvos;
-				TARGETED_DEVICE_FAMILY = 3;
-			};
-			name = Debug;
-		};
-		10C400000000000000000411 /* Release */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
-			baseConfigurationReferenceRelativePath = Shelf.xcconfig;
-			buildSettings = {
-				SDKROOT = appletvos;
-				TARGETED_DEVICE_FAMILY = 3;
-			};
-			name = Release;
-		};
 		10C400000000000000000030 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
@@ -753,15 +632,6 @@
 			buildConfigurations = (
 				10C400000000000000000350 /* Debug */,
 				10C400000000000000000351 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		10C400000000000000000412 /* Build configuration list for PBXNativeTarget "LurkTopShelf" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				10C400000000000000000410 /* Debug */,
-				10C400000000000000000411 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

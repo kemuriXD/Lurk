@@ -1,9 +1,0 @@
-// The part of the Apple TV app that fills the home screen above the dock.
-PRODUCT_NAME = $(TARGET_NAME)
-// tvOS only takes an extension whose ID starts with the one of its app.
-PRODUCT_BUNDLE_IDENTIFIER = $(LURK_BUNDLE_ID).topshelf
-INFOPLIST_FILE = Config/Shelf-Info.plist
-INFOPLIST_KEY_CFBundleDisplayName = Lurk
-APPLICATION_EXTENSION_API_ONLY = YES
-SKIP_INSTALL = YES
-LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks

@@ -13,10 +13,6 @@ CURRENT_PROJECT_VERSION = 1
 // The build phase that makes the shared core runs Gradle, which reads and writes outside the sandbox.
 ENABLE_USER_SCRIPT_SANDBOXING = NO
 
-// The ID of the app, from which its extension's is made. To build with another one, set this and not
-// PRODUCT_BUNDLE_IDENTIFIER, which would give both the same: the build of the Apple TV app stops at that.
-LURK_BUNDLE_ID = io.github.kemurixd.lurk
-
 // Simulators need no team. A device build takes DEVELOPMENT_TEAM from Signing.local.xcconfig, which git ignores.
 CODE_SIGN_STYLE = Automatic
 CODE_SIGN_IDENTITY[sdk=*simulator*] = -
