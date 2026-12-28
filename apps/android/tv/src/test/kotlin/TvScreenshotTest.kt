@@ -49,6 +49,7 @@ class TvScreenshotTest {
     /** The moments of the opening over the page it opens into, each named after its place in the movement. */
     @Test
     fun t1TheOpening() {
+        aUsualDevice()
         compose.mainClock.autoAdvance = false
         model.show(live())
         compose.setContent { Pictured { TvRoot(model, follow = {}, now = NOW::toEpochMilliseconds) {} } }

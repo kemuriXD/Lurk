@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.android.phone
 
+import android.app.ActivityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
@@ -18,6 +19,8 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.ThresholdValidator
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 /** Stand-ins for previews, so that the pictures show no one. */
 private val Pictures =
@@ -62,6 +65,12 @@ internal fun Pictured(
     ) {
         LurkTheme(light, content)
     }
+}
+
+/** Robolectric reports no memory at all, and the opening would stand still as on a slow device. */
+internal fun aUsualDevice() {
+    val activities = RuntimeEnvironment.getApplication().getSystemService(ActivityManager::class.java)
+    shadowOf(activities).setMemoryInfo(ActivityManager.MemoryInfo().apply { totalMem = 4L * 1024 * 1024 * 1024 })
 }
 
 /** Every one of these is a whole number of the test clock's frames. */

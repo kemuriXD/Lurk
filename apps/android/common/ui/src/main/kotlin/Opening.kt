@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import kotlinx.coroutines.delay
 
-/** How long the finished logo stands when the system's animations are off. */
+/** How long the finished logo stands when it doesn't move. */
 private const val STILL_MILLIS = 500L
 
 /** A frame that comes later than this after the one before it is a late one. */
@@ -39,6 +39,7 @@ private const val MOST_LATE_FRAMES = 4
 /**
  * The opening: on an empty screen the logo builds itself and looks at the viewer, and its pupil opens into [content].
  * [content] is there from the first frame, so it loads meanwhile. The opening plays once, not again after a rotation.
+ * With the system's animations off, or on a slow device, the finished logo stands still for a moment instead.
  * The logo sits [raise] above the middle of the screen. [onEnd] is called once the content can be seen, also when the
  * opening has played before.
  */
@@ -73,7 +74,8 @@ private fun Opening(
     val context = LocalContext.current
     val still =
         remember {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
+                isSlowDevice(context)
         }
     val millis = remember { Animatable(0f) }
     val pose = remember { OpeningPose() }

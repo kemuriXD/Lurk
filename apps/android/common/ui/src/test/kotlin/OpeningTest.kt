@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.android.common.ui
 
+import android.app.ActivityManager
 import android.app.Application
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -28,10 +29,12 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -41,6 +44,10 @@ import org.robolectric.annotation.GraphicsMode
 class OpeningTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** Robolectric reports no memory at all, which would count as a slow device. */
+    @Before
+    fun aUsualDevice() = totalMemory(4 * GIGABYTE)
 
     @Composable
     private fun Content(
@@ -191,6 +198,46 @@ class OpeningTest {
     fun withAnimationsOffTheFinishedLogoStandsStillForAMoment() {
         val resolver = ApplicationProvider.getApplicationContext<Application>().contentResolver
         Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+
+        assertTheFinishedLogoStandsStill()
+    }
+
+    @Test
+    fun onAFireTvTheLogoStandsStill() {
+        val packages = ApplicationProvider.getApplicationContext<Application>().packageManager
+        shadowOf(packages).setSystemFeature("amazon.hardware.fire_tv", true)
+
+        assertTheFinishedLogoStandsStill()
+    }
+
+    @Test
+    fun onADeviceLowOnMemoryTheLogoStandsStill() {
+        shadowOf(activityManager()).setIsLowRamDevice(true)
+
+        assertTheFinishedLogoStandsStill()
+    }
+
+    @Test
+    fun withUnderOneAndAHalfGigabytesTheLogoStandsStill() {
+        totalMemory(3 * GIGABYTE / 2 - 1)
+
+        assertTheFinishedLogoStandsStill()
+    }
+
+    @Test
+    fun withOneAndAHalfGigabytesTheOpeningMoves() {
+        totalMemory(3 * GIGABYTE / 2)
+
+        assertTrue(screenAt(0).all { it == BACKGROUND })
+    }
+
+    private fun activityManager() =
+        ApplicationProvider.getApplicationContext<Application>().getSystemService(ActivityManager::class.java)
+
+    private fun totalMemory(bytes: Long) =
+        shadowOf(activityManager()).setMemoryInfo(ActivityManager.MemoryInfo().apply { totalMem = bytes })
+
+    private fun assertTheFinishedLogoStandsStill() {
         val first = screenAt(0)
         assertTrue(first.any { it == LETTER })
         assertTrue(first.any { it == FACE })
@@ -207,6 +254,7 @@ class OpeningTest {
         /** The logo is finished, looks at the viewer, and its pupil is about to open. */
         const val EYE_OPEN = 944L
         const val DENSITY = 2
+        const val GIGABYTE = 1024L * 1024 * 1024
         const val WIDTH = 412 * DENSITY
         const val HEIGHT = 915 * DENSITY
         const val PAGE = 0xFFFF00FF.toInt()
