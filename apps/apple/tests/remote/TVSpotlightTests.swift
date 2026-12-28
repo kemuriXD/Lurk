@@ -36,7 +36,7 @@ final class TVSpotlightTests: XCTestCase {
     func testOpensOnWatchAndOnePressPlays() {
         let remote = spotlight()
         XCTAssertEqual(remote.spot("watch").label, "Watch Channel0")
-        remote.press(.select, to: "stream")
+        remote.press(.select, to: "picture")
         remote.press(.menu, to: "watch")
     }
 
@@ -46,7 +46,7 @@ final class TVSpotlightTests: XCTestCase {
         remote.press(.right, to: live(1))
         remote.press(.right, to: live(2))
         expectPick("Channel2", remote)
-        remote.press(.select, to: "stream")
+        remote.press(.select, to: "picture")
         remote.press(.menu, to: live(2))
         remote.press(.up, to: "watch")
         XCTAssertEqual(remote.spot("watch").label, "Watch Channel2")
@@ -156,7 +156,7 @@ final class TVSpotlightTests: XCTestCase {
         let remote = spotlight("leaving")
         remote.press(.down, to: live(0))
         remote.press(.right, to: live(1))
-        remote.press(.select, to: "stream")
+        remote.press(.select, to: "picture")
         remote.press(.menu, to: live(2))
         expectPick("Channel2", remote)
     }

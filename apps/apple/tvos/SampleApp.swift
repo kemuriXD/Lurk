@@ -3,48 +3,41 @@
     import SwiftUI
 
     /// The app with channels that no one has, for the tests that press the remote's buttons. `LURK_SAMPLE` names how
-    /// it starts, and the remote's play/pause button moves it on.
+    /// it starts, and the remote's play/pause button moves the lists on. `LURK_STREAM` names what becomes of a stream.
     struct SampleApp: View {
         private let feed: SampleFeed
         private let spotlight: SampleSpotlight
         private let model: TVModel
+        private let watch: WatchModel
 
-        init?() {
+        /// `player` never has anything to play here.
+        init?(player: LurkPlayer) {
             let name = ProcessInfo.processInfo.environment["LURK_SAMPLE"]
             guard let start = name.flatMap(SampleFeed.Start.init) else { return nil }
             let feed = SampleFeed(start)
             let spotlight = SampleSpotlight(start)
             let model = TVModel(live: LiveModel(feed: feed), spotlight: spotlight)
+            let watch = WatchModel(feed: SampleWatch(), player: player)
+            model.watches(with: watch)
             model.onWatch = {
                 feed.opened($0)
                 spotlight.opened($0)
+                watch.open($0)
             }
             self.feed = feed
             self.spotlight = spotlight
             self.model = model
+            self.watch = watch
         }
 
         var body: some View {
             TVRoot(model: model) {
-                SampleStream { model.streamClosed() }
+                TVStream(watch: watch)
             }
             .onPlayPauseCommand {
                 feed.moveOn()
                 spotlight.moveOn()
             }
-        }
-    }
-
-    private struct SampleStream: View {
-        let close: () -> Void
-        @FocusState private var isFocused: Bool
-
-        var body: some View {
-            Button("Stream") {}
-                .accessibilityIdentifier("stream")
-                .focused($isFocused)
-                .onExitCommand(perform: close)
-                .onAppear { isFocused = true }
         }
     }
 
