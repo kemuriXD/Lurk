@@ -13,4 +13,12 @@ struct TVSetupTests {
     @Test func windowsHaveADisplayManager() {
         #expect(UIWindow.instancesRespond(to: NSSelectorFromString("avDisplayManager")))
     }
+
+    @Test func theAppHasItsIconAndTheTopShelfItsPicture() throws {
+        let icons = try #require(Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any])
+        #expect(icons["CFBundlePrimaryIcon"] as? String == "App Icon")
+        let shelf = try #require(Bundle.main.object(forInfoDictionaryKey: "TVTopShelfImage") as? [String: Any])
+        #expect(shelf["TVTopShelfPrimaryImage"] as? String == "Top Shelf Image")
+        #expect(shelf["TVTopShelfPrimaryImageWide"] as? String == "Top Shelf Image Wide")
+    }
 }
