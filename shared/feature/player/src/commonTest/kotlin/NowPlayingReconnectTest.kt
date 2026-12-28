@@ -25,6 +25,61 @@ class NowPlayingReconnectTest {
     }
 
     @Test
+    fun aReloadWithoutANetworkPlaysOnceItReturns() =
+        runTest {
+            val rig = PlayerRig(this)
+            rig.watch()
+            rig.network.isOnline.value = false
+            rig.source.next = { Outcome.Failure(LurkError.Offline) }
+            rig.run { reload() }
+            rig.wait(5.minutes)
+            assertEquals(Phase.Reconnecting, rig.state.phase)
+            assertEquals(2, rig.source.calls, "nothing is asked for without a network")
+
+            rig.source.next = { call -> Outcome.Success(FakePlaybackSource.grantFor(call)) }
+            rig.network.isOnline.value = true
+            runCurrent()
+            rig.emit(EngineState.Playing)
+
+            assertEquals(3, rig.source.calls)
+            assertEquals(Phase.Playing, rig.state.phase)
+        }
+
+    @Test
+    fun aReloadThatIsRefusedStaysAFailureWithOrWithoutANetwork() =
+        runTest {
+            val rig = PlayerRig(this)
+            rig.watch()
+            rig.source.next = { Outcome.Failure(LurkError.SchemaChanged) }
+            listOf(true, false).forEachIndexed { index, online ->
+                rig.network.isOnline.value = online
+                rig.run { reload() }
+                rig.network.isOnline.value = true
+                rig.wait(5.minutes)
+
+                assertEquals(Phase.Failed(LurkError.SchemaChanged), rig.state.phase, "online: $online")
+                assertEquals(2 + index, rig.source.calls)
+            }
+        }
+
+    @Test
+    fun aPauseWhileThereIsNoNetworkIsKeptWhenItReturns() =
+        runTest {
+            val rig = PlayerRig(this)
+            rig.watch()
+            rig.network.isOnline.value = false
+            rig.source.next = { Outcome.Failure(LurkError.Offline) }
+            rig.run { reload() }
+            rig.run { pause() }
+
+            rig.source.next = { call -> Outcome.Success(FakePlaybackSource.grantFor(call)) }
+            rig.network.isOnline.value = true
+            runCurrent()
+
+            assertEquals(false, rig.lastStart().play)
+        }
+
+    @Test
     fun networkFailureWhileOfflineWaitsForTheNetworkThenResumes() =
         runTest {
             val rig = playing()

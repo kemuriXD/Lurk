@@ -57,8 +57,8 @@ import kotlin.time.TimeSource
  * - A decoder failure for AV1 or HEVC turns that codec off for the rest of the process and resolves the stream again.
  *   One for H.264, the last codec, ends in a retryable [Phase.Failed] marked `decoder`.
  * - A network failure shows [Phase.Reconnecting] and resolves the stream again once the network is back, or after a
- *   doubling back-off while online; a resolve that fails for a reason that can pass keeps it reconnecting. Playing
- *   again resets the back-off.
+ *   doubling back-off while online; a resolve that fails for a reason that can pass keeps it reconnecting. So does any
+ *   such resolve without a network, also the first one. Playing again resets the back-off.
  * - A stream that should play and shows no picture is resolved again too: after [STUCK_FIRST], and then after waits
  *   that double up to [STUCK_MAX] until there is one. While offline it waits for the network instead. The wait belongs
  *   to one playback, and every way to resolve again closes that first, so two reloads never overlap.
@@ -374,9 +374,9 @@ class NowPlaying(
     }
 
     /**
-     * While reconnecting, a resolve that can work later (offline, a timeout) keeps trying. A channel the platform has
-     * no stream for is [Phase.Offline] unless it was watched (played since it was opened, across reconnects): an
-     * encoder drop looks the same for a while, so the service is asked. Anything else fails.
+     * While reconnecting or without a network, a resolve that can work later (offline, a timeout) keeps trying. A
+     * channel the platform has no stream for is [Phase.Offline] unless it was watched (played since it was opened,
+     * across reconnects): an encoder drop looks the same for a while, so the service is asked. Anything else fails.
      */
     private fun onResolveFailed(
         playback: Playback,
@@ -384,7 +384,7 @@ class NowPlaying(
     ) {
         val gone = error == LurkError.NotFound
         when {
-            playback.reconnecting && error.isRetryable -> {
+            error.isRetryable && (playback.reconnecting || !network.isOnline.value) -> {
                 reconnectLater(playback)
             }
 
