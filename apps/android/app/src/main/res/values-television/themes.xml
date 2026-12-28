@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- A TV has no opening picture of its own yet, so it starts as before. -->
-    <style name="Theme.Lurk.Starting" parent="Theme.Lurk">
-        <item name="postSplashScreenTheme">@style/Theme.Lurk</item>
-    </style>
-</resources>

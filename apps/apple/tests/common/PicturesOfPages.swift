@@ -33,6 +33,11 @@ extension UIWindow {
     }
 }
 
+/// The moments of the opening that have a picture, in milliseconds. Every app has the same.
+let openingMoments = [112, 304, 496, 656, 864, 960, 1152, 1296]
+
+func openingPicture(_ page: String, _ moment: Int) -> String { String(format: "\(page)-opening-%04d", moment) }
+
 /// A missing picture is written and fails the run. Few pixels may differ: an icon or a badge is only a few
 /// thousandths of a page.
 @MainActor

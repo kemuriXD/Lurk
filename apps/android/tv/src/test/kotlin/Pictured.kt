@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import coil3.ColorImage
 import coil3.annotation.ExperimentalCoilApi
 import coil3.compose.AsyncImagePreviewHandler
@@ -53,5 +54,22 @@ internal fun Pictured(content: @Composable () -> Unit) {
         LocalAsyncImagePreviewHandler provides previews,
     ) {
         LurkTheme(content = content)
+    }
+}
+
+/** Every one of these is a whole number of the test clock's frames. */
+private val MOMENTS = listOf(112, 304, 496, 656, 864, 960, 1_152, 1_296)
+
+/** The opening waits for two frames, so that it starts once the screen is there. */
+private const val FRAMES_BEFORE = 3
+
+/** Compares the opening with its pictures, from its first moment on. */
+internal fun ComposeTestRule.captureOpening(name: String) {
+    repeat(FRAMES_BEFORE) { mainClock.advanceTimeByFrame() }
+    var now = 0
+    MOMENTS.forEach { moment ->
+        mainClock.advanceTimeBy((moment - now).toLong())
+        now = moment
+        capturePicture("${name}_%04d".format(moment))
     }
 }

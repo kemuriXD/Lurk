@@ -1,90 +1,150 @@
 import SwiftUI
 
-/// Lurk's face peeking round the corner: the wall is an L, and the face comes out from behind it.
-struct Logo: View {
-    static let side: CGFloat = 120
+/// The logo in its box of 120, with the numbers of its drawing.
+private enum Mark {
+    static let middle = 60.0
+    static let left = 9.287
+    static let top = 0.835
+    static let right = 110.713
+    static let bottom = 119.165
+    static let thick = 27.5
+    static let corner = 0.4286 * thick
 
-    /// 0 is behind the wall, 1 is all the way out.
-    var out: CGFloat = 1
-    /// How open the eye is.
-    var eyelid: CGFloat = 1
-    @Environment(\.colors) private var colors
+    /// The wall's right edge and the foot's top edge, with the gap that is left between them and the face.
+    static let wall = left + thick
+    static let floor = bottom - thick
+    static let gap = 8.45
 
-    var body: some View {
-        ZStack {
-            Face().fill(colors.accent)
-            EyeWhite().fill(.white)
-                .scaleEffect(y: eyelid, anchor: LogoSpace.unit(x: 180.8, y: 434))
-            Pupil().fill(colors.background)
-                .offset(x: LogoSpace.length(2.4) * out, y: LogoSpace.length(1.8) * out)
-                .opacity(eyelid < 0.5 ? 0 : 1)
+    static let faceLeft = wall + gap
+    static let faceTop = 6.47
+    static let faceRadius = (floor - 11.27 - faceTop) / 2
+    static let faceMiddle = faceTop + faceRadius
+    /// From where the face starts, to be hidden by the wall.
+    static let faceWay = faceRadius + gap + 1
+
+    // The eye was drawn for a face with a radius of 30.99 and grows with it.
+    static let eyeScale = faceRadius / 30.99
+    static let eyeX = 15.6 * eyeScale
+    static let eyeY = -3.63 * eyeScale
+    static let eyeRadius = 9.39 * eyeScale
+    static let pupilRadius = 4.565 * eyeScale
+    static let pupilWay = 4.82 * eyeScale
+}
+
+/// Draws one moment of the opening. The colours are the logo's own, whatever the app is set to.
+struct OpeningDrawing {
+    let pose: OpeningPose
+    /// How far the logo stands above the middle of the screen, in points.
+    let raise: CGFloat
+    /// Points to one unit of the drawing.
+    var scale: CGFloat = Geist.pointsPerUnit
+
+    private let background = GraphicsContext.Shading.color(Tokens.dark.background)
+    private let letter = GraphicsContext.Shading.color(Tokens.dark.text)
+    private let face = GraphicsContext.Shading.color(Tokens.dark.accent)
+
+    init(pose: OpeningPose, raise: CGFloat) {
+        self.pose = pose
+        self.raise = raise
+    }
+
+    /// The whole screen, with the logo in it.
+    func draw(in context: GraphicsContext, size: CGSize) {
+        let screen = CGRect(origin: .zero, size: size)
+        let unit = scale * pose.zoom
+        let corner = CGPoint(x: size.width / 2 - Mark.middle * unit, y: size.height / 2 - raise - Mark.middle * unit)
+        guard pose.hole > 0 else {
+            cover(screen, at: corner, unit: unit, in: context)
+            return
         }
-        .offset(x: LogoSpace.length(36) * out)
-        .overlay { Wall().fill(colors.text) }
-        .frame(width: Self.side, height: Self.side)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The logo is drawn in the numbers of its first drawing, 240 wide with its middle at (206, 458).
-private enum LogoSpace {
-    private static let scale: CGFloat = 75 / 64
-
-    static func length(_ value: CGFloat) -> CGFloat { value * scale }
-
-    static func point(_ across: CGFloat, _ down: CGFloat) -> CGPoint {
-        CGPoint(x: Logo.side / 2 + (across - 206) * scale, y: Logo.side / 2 + (down - 458) * scale)
-    }
-
-    static func unit(x across: CGFloat, y down: CGFloat) -> UnitPoint {
-        let place = point(across, down)
-        return UnitPoint(x: place.x / Logo.side, y: place.y / Logo.side)
-    }
-
-    static func circle(_ across: CGFloat, _ down: CGFloat, radius: CGFloat) -> Path {
-        let middle = point(across, down)
-        let half = length(radius)
-        return Path(ellipseIn: CGRect(x: middle.x - half, y: middle.y - half, width: half * 2, height: half * 2))
-    }
-}
-
-private struct Wall: Shape {
-    func path(in _: CGRect) -> Path {
-        let at = LogoSpace.point
-        var path = Path()
-        path.move(to: at(162.8, 422))
-        path.addCurve(to: at(177.2, 407.6), control1: at(162.8, 414.047), control2: at(169.247, 407.6))
-        path.addLine(to: at(182, 407.6))
-        path.addCurve(to: at(196.4, 422), control1: at(189.953, 407.6), control2: at(196.4, 414.047))
-        path.addLine(to: at(196.4, 467.6))
-        path.addCurve(to: at(203.6, 474.8), control1: at(196.4, 471.577), control2: at(199.623, 474.8))
-        path.addLine(to: at(234.8, 474.8))
-        path.addCurve(to: at(249.2, 489.2), control1: at(242.753, 474.8), control2: at(249.2, 481.247))
-        path.addLine(to: at(249.2, 494))
-        path.addCurve(to: at(234.8, 508.4), control1: at(249.2, 501.953), control2: at(242.753, 508.4))
-        path.addLine(to: at(177.2, 508.4))
-        path.addCurve(to: at(162.8, 494), control1: at(169.247, 508.4), control2: at(162.8, 501.953))
-        path.closeSubpath()
-        return path
-    }
-}
-
-private struct Face: Shape {
-    func path(in _: CGRect) -> Path {
-        var path = Path()
-        path.addArc(
-            center: LogoSpace.point(167.6, 438.8), radius: LogoSpace.length(26.4),
-            startAngle: .degrees(-90), endAngle: .degrees(90), clockwise: false
+        // The logo grows around its pupil, which stays where it is.
+        let eye = CGPoint(
+            x: corner.x + (Mark.faceLeft + pupil.x) * unit, y: corner.y + (Mark.faceMiddle + pupil.y) * unit
         )
+        let small = Mark.pupilRadius * unit
+        let farthest = hypot(max(eye.x, size.width - eye.x), max(eye.y, size.height - eye.y)) + 4 * scale
+        let growth = pow(farthest / small, pose.hole)
+        var around = context
+        around.clip(to: circle(eye, small * growth), options: .inverse)
+        cover(
+            screen, at: CGPoint(x: eye.x - (eye.x - corner.x) * growth, y: eye.y - (eye.y - corner.y) * growth),
+            unit: unit * growth, in: around
+        )
+    }
+
+    private func cover(_ screen: CGRect, at corner: CGPoint, unit: CGFloat, in context: GraphicsContext) {
+        context.fill(Path(screen), with: background)
+        guard pose.dim < 1, unit > 0 else { return }
+        var logo = context
+        logo.translateBy(x: corner.x, y: corner.y)
+        logo.scaleBy(x: unit, y: unit)
+        if pose.face > 0 { drawFace(in: logo) }
+        logo.fill(wallAndFoot, with: letter)
+        if pose.dim > 0 {
+            var shade = context
+            shade.opacity = pose.dim
+            shade.fill(Path(screen), with: background)
+        }
+    }
+
+    private func drawFace(in context: GraphicsContext) {
+        // Nothing of it is seen left of the wall or under the floor.
+        var seen = context
+        seen.clip(to: Path(CGRect(x: Mark.wall, y: -Mark.middle, width: 400, height: Mark.floor + Mark.middle)))
+        let left = Mark.faceLeft + (pose.face - 1) * Mark.faceWay
+        var half = Path()
+        half.addArc(
+            center: CGPoint(x: left, y: Mark.faceMiddle), radius: Mark.faceRadius, startAngle: .degrees(-90),
+            endAngle: .degrees(90), clockwise: false
+        )
+        half.closeSubpath()
+        seen.fill(half, with: face)
+
+        let eye = CGPoint(x: left + Mark.eyeX, y: Mark.faceMiddle + Mark.eyeY)
+        seen.translateBy(x: 0, y: eye.y)
+        seen.scaleBy(x: 1, y: pose.lid)
+        seen.translateBy(x: 0, y: -eye.y)
+        seen.fill(circle(eye, Mark.eyeRadius), with: letter)
+        seen.fill(
+            circle(CGPoint(x: left + pupil.x, y: Mark.faceMiddle + pupil.y), Mark.pupilRadius), with: background
+        )
+    }
+
+    /// One shape, so that no seam shows between its parts.
+    private var wallAndFoot: Path {
+        let top = Mark.floor + (Mark.top - Mark.floor) * pose.top
+        let right = Mark.wall + (Mark.right - Mark.wall) * pose.foot
+        let corner = CGSize(width: Mark.corner, height: Mark.corner)
+        var path = Path()
+        path.addRoundedRect(
+            in: CGRect(x: Mark.left, y: top, width: Mark.thick, height: Mark.bottom - top), cornerSize: corner,
+            style: .circular
+        )
+        path.addRoundedRect(
+            in: CGRect(x: Mark.left, y: Mark.floor, width: right - Mark.left, height: Mark.thick), cornerSize: corner,
+            style: .circular
+        )
+        // The bend between the two is only as round as they are long.
+        let round = min(Mark.gap, Mark.floor - top - Mark.corner, right - Mark.wall - Mark.corner)
+        guard round > 0 else { return path }
+        path.move(to: CGPoint(x: Mark.wall - 1, y: Mark.floor + 1))
+        path.addLine(to: CGPoint(x: Mark.wall - 1, y: Mark.floor - round))
+        path.addLine(to: CGPoint(x: Mark.wall, y: Mark.floor - round))
+        path.addArc(
+            center: CGPoint(x: Mark.wall + round, y: Mark.floor - round), radius: round, startAngle: .degrees(180),
+            endAngle: .degrees(90), clockwise: true
+        )
+        path.addLine(to: CGPoint(x: Mark.wall + round, y: Mark.floor + 1))
         path.closeSubpath()
         return path
     }
-}
 
-private struct EyeWhite: Shape {
-    func path(in _: CGRect) -> Path { LogoSpace.circle(180.8, 434, radius: 7.8) }
-}
+    /// The middle of the pupil, from the middle of the face's flat side.
+    private var pupil: CGPoint {
+        CGPoint(x: Mark.eyeX + pose.lookX * Mark.pupilWay, y: Mark.eyeY + pose.lookY * Mark.pupilWay)
+    }
 
-private struct Pupil: Shape {
-    func path(in _: CGRect) -> Path { LogoSpace.circle(180.8, 434, radius: 3.9) }
+    private func circle(_ middle: CGPoint, _ radius: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: middle.x - radius, y: middle.y - radius, width: radius * 2, height: radius * 2))
+    }
 }

@@ -9,12 +9,10 @@ import UIKit
 @MainActor
 @Suite(.enabled(if: PictureSystem.isThisOne, "Skipped: the pictures are compared on tvOS 27.2 only"), .serialized)
 struct TVPictures {
-    @Test func opening() async throws {
-        try await picture(OpeningFrame(out: 0), "T1-opening")
-    }
-
-    @Test func facePeeksOut() async throws {
-        try await picture(OpeningFrame(out: 1), "T2-face")
+    /// Over the page it opens into, each named after its place in the movement.
+    @Test(arguments: openingMoments) func opening(moment: Int) async throws {
+        let pose = OpeningPose(at: Double(moment) / 1000)
+        try await page(liveState(channels), openingPicture("T1", moment), opening: pose)
     }
 
     @Test func liveChannels() async throws {
@@ -84,8 +82,8 @@ struct TVPictures {
 
     /// The focus is put where the picture needs it: a window of a test may not have the system's.
     private func page(
-        _ state: Browse.TopLiveUiState, _ name: String, then: (TVModel) -> Void = { _ in },
-        testName: String = #function
+        _ state: Browse.TopLiveUiState, _ name: String, opening: OpeningPose? = nil,
+        then: (TVModel) -> Void = { _ in }, testName: String = #function
     ) async throws {
         let feed = FakeFeed(state)
         let model = TVModel(feed)
@@ -96,18 +94,13 @@ struct TVPictures {
         model.focusMoved(to: model.wish.spot)
         then(model)
         let screen = try TVScreen(
-            TVFrame(model: model).disabled(true).environment(\.holdsStill, true)
+            TVFrame(model: model).disabled(true)
+                .overlay { opening.map(OpeningFrame.init) }
+                .environment(\.holdsStill, true)
                 .environment(\.pictures, await pictures(of: channels))
         )
         defer { screen.close() }
         await settle(for: 0.8)
-        screen.compare(name, testName: testName)
-    }
-
-    private func picture(_ view: some View, _ name: String, testName: String = #function) async throws {
-        let screen = try TVScreen(view.environment(\.holdsStill, true))
-        defer { screen.close() }
-        await settle(for: 0.3)
         screen.compare(name, testName: testName)
     }
 }
