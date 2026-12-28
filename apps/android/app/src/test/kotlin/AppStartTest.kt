@@ -22,7 +22,6 @@ import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.core.view.drawToBitmap
@@ -127,15 +126,27 @@ class AppStartTest {
     /** A display that slows down in the middle of the opening holds its picture for some frames. */
     @Test
     fun aPhoneAsksForItsFastestFramesUntilTheOpeningIsOver() {
+        aUsualDevice()
         severalRates()
+        // Moved by hand: waiting for the end would be a race between the opening and the machine's own clock.
+        compose.mainClock.autoAdvance = false
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             assertEquals(120f, scenario.askedRate())
 
-            compose.waitUntil { compose.onAllNodesWithTag(OpeningTags.OPENING).fetchSemanticsNodes().isEmpty() }
-            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(1_400)
+            compose.onNodeWithTag(OpeningTags.OPENING).assertExists()
+            assertEquals(120f, scenario.askedRate())
+
+            compose.mainClock.advanceTimeBy(300)
+            compose.onNodeWithTag(OpeningTags.OPENING).assertDoesNotExist()
             assertEquals(0f, scenario.askedRate())
         }
     }
+
+    /** Robolectric reports no memory at all, and the opening would stand still as on a slow device. */
+    private fun aUsualDevice() =
+        shadowOf(app.getSystemService(ActivityManager::class.java))
+            .setMemoryInfo(ActivityManager.MemoryInfo().apply { totalMem = 4L * 1024 * 1024 * 1024 })
 
     // Another rate can turn a TV's picture black for a moment.
     @Test
