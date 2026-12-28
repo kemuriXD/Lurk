@@ -47,9 +47,11 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     private var system: SystemEvents?
     private var doubt: Task<Void, Never>?
 
-    /// A play came after a pause, and it hasn't been seen playing since. AVPlayer may report that pause once more, with
-    /// its rate and its reason like a new one, and as late as the machine is busy.
-    private var pauseMayEcho = false
+    /// The plays of a short while ago. AVPlayer may report the pause before each of them once more, with its rate and
+    /// its reason like a new one, and as late as the machine is busy. After several quick presses that comes even when
+    /// it has been seen playing since.
+    private var recentPlays = 0
+    private var playedAt = ContinuousClock.now
 
     /// How long AVPlayer may act against the last order before something is done about it. An echo is mostly over in a
     /// few dozen milliseconds, and a notice that says why the system paused has come by then.
@@ -81,7 +83,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         log("load \(id)")
         keepPicture()
         shouldPlay = play
-        pauseMayEcho = false
+        recentPlays = 0
         wasPausedBySystem = false
         endDoubt()
         guard let url = URL(string: address) else {
@@ -107,7 +109,8 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     func play() {
         guard let current, !current.isOver else { return }
-        if !shouldPlay { pauseMayEcho = true }
+        recentPlays += 1
+        playedAt = .now
         shouldPlay = true
         wasPausedBySystem = false
         endDoubt()
@@ -214,7 +217,6 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
             giveItAMoment(stream)
             return
         }
-        if doubt == nil, stream.player.timeControlStatus == .playing { pauseMayEcho = false }
         guard let state = state(of: stream), state != stream.reported else { return }
         stream.reported = state
         // Each value handed over stays in memory for good (KT-92451), so only changes are.
@@ -233,10 +235,9 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
             try? await Task.sleep(for: patience)
             guard !Task.isCancelled, let self else { return }
             self.doubt = nil
-            let mayBeEcho = self.pauseMayEcho
-            self.pauseMayEcho = false
             guard let stream, stream === self.current, !stream.isOver, self.contradictsOrder(stream) else { return }
-            if self.shouldPlay, mayBeEcho {
+            if self.shouldPlay, self.recentPlays > 0 {
+                self.recentPlays -= 1
                 self.previous?.play()
                 stream.play()
             } else if self.shouldPlay {
@@ -244,6 +245,8 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
             } else {
                 self.shouldPlay = true
                 self.wasPausedBySystem = false
+                // If that was only the echo of a play, the pause that was ordered is still to come, and it has to hold.
+                self.recentPlays = 0
             }
             self.update(stream)
         }
@@ -269,6 +272,10 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     }
 
     private func tick(_ stream: LoadedStream) {
+        // This comes every second while it plays, but at the start as well, which is too early.
+        if doubt == nil, stream.player.timeControlStatus == .playing, playedAt.duration(to: .now) > .seconds(1) {
+            recentPlays = 0
+        }
         guard stream === current, !stream.isOver, previous == nil, stream.player.timeControlStatus == .playing,
             let date = stream.dateOnScreen
         else { return }

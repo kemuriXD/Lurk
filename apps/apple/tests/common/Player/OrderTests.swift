@@ -68,6 +68,37 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// Of two quick pauses the second is repeated after AVPlayer has been seen playing, because of the first play.
+        @Test func twoQuickPausesAndPlaysGoOnPlaying() async throws {
+            patience = .zero
+            for wait in 0..<20 {
+                let id = Int32(wait + 1)
+                try await loadAndPlay(id)
+                for _ in 0..<2 {
+                    player.pause()
+                    try await Task.sleep(for: .milliseconds(wait * 2))
+                    player.play()
+                    try await Task.sleep(for: .milliseconds(wait * 2))
+                }
+                try await Task.sleep(for: .milliseconds(300))
+                #expect(engine.states(of: id).last == .PLAYING, "after \(wait * 2) ms")
+            }
+            player.unload()
+        }
+
+        /// Nor does a quick play excuse a pause that comes long after it.
+        @Test func aPauseByTheSystemSomeTimeAfterAQuickPlayCounts() async throws {
+            try await loadAndPlay(1)
+            player.pause()
+            player.play()
+            try await Task.sleep(for: .milliseconds(2500))
+            player.current?.player.pause()
+            try await aMoment()
+            #expect(engine.states(of: 1).last == .PAUSED)
+            #expect(player.current?.player.rate == 0)
+            player.unload()
+        }
+
         /// Even before AVPlayer has carried out a quick play, a pause that stays is one by the system.
         @Test func aPlayThatTheSystemRefusesEndsPaused() async throws {
             try await loadAndPlay(1)
@@ -95,6 +126,25 @@ extension LurkPlayerTests {
                 let count = engine.states.count
                 try await Task.sleep(for: .milliseconds(80))
                 #expect(engine.states.count == count, "after \(wait) ms: \(engine.states.suffix(4))")
+            }
+            player.unload()
+        }
+
+        /// Not even if AVPlayer repeats the play so late that it looks as if the system had started it.
+        @Test func aPlayReportedTooLateLeavesItPaused() async throws {
+            patience = .zero
+            for wait in 0..<20 {
+                let id = Int32(wait + 1)
+                try await loadAndPlay(id)
+                player.pause()
+                // Twice, so that one is left when the echo of the first pause is over.
+                player.play()
+                player.play()
+                try await Task.sleep(for: .milliseconds(wait * 4))
+                player.pause()
+                try await Task.sleep(for: .milliseconds(300))
+                #expect(engine.states(of: id).last == .PAUSED, "after \(wait * 4) ms")
+                #expect(player.current?.player.rate == 0, "after \(wait * 4) ms")
             }
             player.unload()
         }
