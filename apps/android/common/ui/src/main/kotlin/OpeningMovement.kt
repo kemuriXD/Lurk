@@ -7,6 +7,9 @@ import androidx.compose.animation.core.LinearEasing
 /** How long the opening takes, up to the moment nothing of it is left. */
 internal const val OPENING_MILLIS = 1_450
 
+/** Until then the logo's screen hides everything under it. */
+internal const val PUPIL_OPENS_MILLIS = 960
+
 /** How far the pupil sits from the middle of the eye in the logo itself, as a share of the way it can go. */
 internal const val LOOK_X = 0.54f
 internal const val LOOK_Y = 0.43f
@@ -45,7 +48,7 @@ private val Face = Track(Step(530, 0f), Step(790, 1f, Pop))
 private val LookX = Track(Step(530, 1f), Step(770, 1f), Step(930, 0f, Turn))
 private val LookY = Track(Step(770, LOOK_Y), Step(930, 0f, Turn))
 private val Lid = Track(Step(800, 1f), Step(845, 0.1f), Step(875, 0.1f), Step(930, 1f))
-private val Hole = Track(Step(960, 0f), Step(OPENING_MILLIS, 1f, Open))
+private val Hole = Track(Step(PUPIL_OPENS_MILLIS, 0f), Step(OPENING_MILLIS, 1f, Open))
 private val Dim = Track(Step(1_090, 0f), Step(1_245, 1f))
 
 /**
