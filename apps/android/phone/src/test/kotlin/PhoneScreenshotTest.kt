@@ -75,6 +75,7 @@ class PhoneScreenshotTest {
     /** The moments of the opening over the page it opens into, each named after its place in the movement. */
     @Test
     fun a1TheOpening() {
+        aUsualDevice()
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Pictured {
