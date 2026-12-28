@@ -21,7 +21,7 @@ import kotlin.time.Duration.Companion.seconds
 internal class WatchRig(
     private val test: TestScope,
     store: ViewModelStore,
-    controlsStay: Duration = 3.seconds,
+    controlsStay: () -> Duration = { 3.seconds },
 ) {
     val player = PlayerRig(test)
     val twitch = FakeStreamingPlatform(Platform.TWITCH)

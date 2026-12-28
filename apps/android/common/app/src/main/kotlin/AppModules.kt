@@ -35,11 +35,6 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
-
-private val PHONE_CONTROLS_STAY = 3.seconds
-private val TV_CONTROLS_STAY = 5.seconds
 
 /** Everything the core needs. How lists refresh and how long the player's controls stay follow from [layout]. */
 fun appModules(
@@ -81,17 +76,10 @@ private fun androidModule(
                 nowPlaying = get(),
                 platforms = get(),
                 others = get(LIVE_NOW),
-                controlsStay = controlsStay(layout),
+                controlsStay = { controlsStay(context, layout) },
                 dispatchers = get(),
             )
         }
-    }
-
-/** How long the player's controls stay after the last press. Reaching for a remote takes longer than for a screen. */
-internal fun controlsStay(layout: AppLayout): Duration =
-    when (layout) {
-        AppLayout.PHONE -> PHONE_CONTROLS_STAY
-        AppLayout.TV -> TV_CONTROLS_STAY
     }
 
 /** For work that outlives any screen. A failed job is logged by its type only, because messages can hold secrets. */
