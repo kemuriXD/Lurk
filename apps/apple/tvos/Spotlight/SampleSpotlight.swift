@@ -1,5 +1,6 @@
 #if DEBUG
     import LurkShared
+    import UIKit
 
     /// A Spotlight that a test decides about. It answers the focus the way the core does: a channel becomes the big
     /// one after a moment, and a row is on its way until the one above it has the focus.
@@ -19,13 +20,14 @@
         private var pickedRow = 0
         private var picking: Task<Void, Never>?
         private var gone: Set<String> = []
-        /// `lateRows`: the last row that has been asked for, and those that are here.
+        /// `lateRows`: the last row that has been asked for. And also for `rowsAtTheFocus`: those that are here.
         private var asked = 1
         private var arrived: Set<Int> = [0, 1]
 
         init(_ start: SampleFeed.Start) {
             self.start = start
             isWaiting = [.loading, .offline, .quiet].contains(start)
+            if start == .rowsAtTheFocus { arriveAtTheFocus() }
         }
 
         /// A minute later: every number is another, or what kept the channels away is over.
@@ -78,6 +80,19 @@
             }
         }
 
+        /// `row` is still the one above: the system tells the app about the focus after it has told this.
+        private func arriveAtTheFocus() {
+            NotificationCenter.default.addObserver(
+                forName: UIFocusSystem.didUpdateNotification, object: nil, queue: nil
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.arrived.insert(self.row + 1)
+                    self.show()
+                }
+            }
+        }
+
         private func show() {
             follower?.yield(state())
         }
@@ -97,7 +112,7 @@
                     switch start {
                     // Nothing below the first row arrives before the test says so.
                     case .slowRows: place == 0 || minutes > 0
-                    case .lateRows: arrived.contains(place)
+                    case .lateRows, .rowsAtTheFocus: arrived.contains(place)
                     default: place <= row + 1
                     }
                 return Lurk.feature.browse.SpotlightRow(

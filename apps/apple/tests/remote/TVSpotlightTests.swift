@@ -203,6 +203,15 @@ final class TVSpotlightTests: XCTestCase {
         remote.expectTop(of: below(1), at: top)
     }
 
+    func testARowThatArrivesTogetherWithTheFocusKeepsIt() {
+        let remote = spotlight("rowsAtTheFocus")
+        remote.press(.down, to: live(0))
+        for row in 1...5 {
+            remote.press(.down, to: below(row))
+            remote.expectTop(of: below(row), at: top)
+        }
+    }
+
     /// Rows that have gone by get their channels while the list still slides.
     func testTheRowsCanBeSeenWhenTheyArriveOnTheWay() {
         let remote = spotlight("lateRows")
