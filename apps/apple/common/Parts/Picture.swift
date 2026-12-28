@@ -11,11 +11,13 @@ extension EnvironmentValues {
     }
 }
 
-/// A channel's picture, filling the space it is given. Until it is there, and without one, the surface shows.
+/// A channel's picture, filling the space it is given. Until it is there, and without one, `ground` shows.
 struct Picture: View {
     let address: URL?
     /// Whose picture it is.
     var channel: String?
+    /// nil: the surface.
+    var ground: Color?
     @Environment(\.colors) private var colors
     @Environment(\.pictures) private var pictures
     @Environment(\.displayScale) private var scale
@@ -31,7 +33,7 @@ struct Picture: View {
     var body: some View {
         GeometryReader { space in
             ZStack {
-                colors.surface
+                ground ?? colors.surface
                 if let picture = shown {
                     Image(uiImage: picture)
                         .resizable()

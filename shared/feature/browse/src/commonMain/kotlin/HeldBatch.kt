@@ -12,54 +12,86 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
-/** How long the pages of one load-more wait for each other, counted from the first answer. */
+/** How long the answers of several platforms wait for each other, counted from the first one. */
 private val HOLD_FOR = 1.seconds
 
 /**
- * Loads the next page of several platforms as one batch, so that they can be sorted together. The pages that are in
- * first are held back until every platform has answered or failed, or until [HOLD_FOR] is over. A page that is later
- * than that gets a batch of its own from [newBatch], which puts it below everything shown by then.
+ * Asks several platforms for a page at once and shows their answers in one step. From the first page that lands,
+ * [shown] stays what it was right before, until every platform has answered or failed, or until [HOLD_FOR] is over.
+ * [current] gives what is loaded.
  *
  * Call from the main thread.
  */
-internal class HeldBatch(
+internal class HeldBatch<S : Any>(
     private val scope: CoroutineScope,
     private val newBatch: () -> Int,
+    private val current: () -> S,
 ) {
-    private val held = MutableStateFlow<Int?>(null)
+    private val held = MutableStateFlow<S?>(null)
 
-    /** The batch that is loaded and must not be shown yet. */
-    val id: StateFlow<Int?> = held.asStateFlow()
+    /** What stays on screen in place of what is loaded. Null while nothing is held back. */
+    val shown: StateFlow<S?> = held.asStateFlow()
 
     private var round: Job? = null
 
-    /** Loads the next page of each of [feeds]. One platform on its own has nobody to wait for. */
+    /**
+     * Loads the next page of each of [feeds] as one batch, so that they can be sorted together. A page that is later
+     * than [HOLD_FOR] gets a batch of its own, which puts it below everything shown by then.
+     */
     fun loadMore(feeds: List<PagedFeed<*>>) {
-        release()
-        if (feeds.size < 2) {
-            feeds.forEach { it.loadMore(newBatch) }
-            return
+        var shared: Int? = null
+        together(feeds) { feed, hold ->
+            feed.loadMore { if (hold()) shared ?: newBatch().also { shared = it } else newBatch() }
         }
-        val loads = mutableListOf<Job>()
-        // Lazy, so the loads can recognise their round before it runs.
-        val current =
-            scope.launch(start = CoroutineStart.LAZY) {
-                select { loads.forEach { load -> load.onJoin {} } }
-                withTimeoutOrNull(HOLD_FOR) { loads.joinAll() }
-                release()
-            }
-        round = current
-        feeds.mapNotNullTo(loads) { feed -> feed.loadMore { batchIn(current) } }
-        current.start()
     }
 
-    /** Shows what is held back. Pages still on their way land below it. */
+    /** Reloads each of [feeds] into [batch]. A late one still lands there, among the others. */
+    fun reload(
+        feeds: List<PagedFeed<*>>,
+        batch: Int,
+    ) {
+        together(feeds) { feed, hold ->
+            feed.reload {
+                hold()
+                batch
+            }
+        }
+    }
+
+    /** Shows what is held back, and lets pages still on their way show as they land. */
     fun release() {
         round?.cancel()
         round = null
         held.value = null
     }
 
-    private fun batchIn(asked: Job): Int =
-        if (round === asked) held.value ?: newBatch().also { held.value = it } else newBatch()
+    /** Runs [load] for each of [feeds]; it calls `hold` when a page has landed. One on its own waits for nobody. */
+    private fun together(
+        feeds: List<PagedFeed<*>>,
+        load: (feed: PagedFeed<*>, hold: () -> Boolean) -> Job?,
+    ) {
+        release()
+        if (feeds.size < 2) {
+            feeds.forEach { load(it) { false } }
+            return
+        }
+        val loads = mutableListOf<Job>()
+        // Lazy, so the loads can recognise their round before it runs.
+        val asked =
+            scope.launch(start = CoroutineStart.LAZY) {
+                select { loads.forEach { load -> load.onJoin {} } }
+                withTimeoutOrNull(HOLD_FOR) { loads.joinAll() }
+                release()
+            }
+        round = asked
+        feeds.mapNotNullTo(loads) { feed -> load(feed) { holdFor(asked) } }
+        asked.start()
+    }
+
+    /** Keeps the screen as it is, if [asked] is still the round being waited for. */
+    private fun holdFor(asked: Job): Boolean {
+        if (round !== asked) return false
+        if (held.value == null) held.value = current()
+        return true
+    }
 }

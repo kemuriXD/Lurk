@@ -9,7 +9,10 @@ struct LurkTVApp: App {
     init() {
         let core = Core(tv: true)
         self.core = core
-        model = TVModel(live: LiveModel(feed: CoreLiveFeed(list: core.shared.topLive())))
+        model = TVModel(
+            live: LiveModel(feed: CoreLiveFeed(list: core.shared.topLive())),
+            spotlight: CoreSpotlightFeed(spotlight: core.shared.spotlight())
+        )
     }
 
     var body: some Scene {

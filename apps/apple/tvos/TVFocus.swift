@@ -50,6 +50,8 @@ extension TVSpot {
         case .liveChannels: "live channels"
         case let .filter(filter): "filter \(filter.shortName)"
         case let .card(id): "card \(id)"
+        case .watch: "watch"
+        case let .inRow(row, id): "\(row) \(id ?? "loading")"
         case .loading: "loading"
         case .answer: "answer"
         case .browse: "browse"
