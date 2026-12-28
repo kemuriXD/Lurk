@@ -111,6 +111,38 @@ final class TVSpotlightTests: XCTestCase {
         remote.expect("watch")
     }
 
+    func testQuickPressesDownAreOneRowEachWhileTheAppIsBusy() {
+        let remote = spotlight("busy")
+        remote.press(.down, times: 3)
+        remote.expect(below(2))
+        remote.expectTop(of: below(2), at: top)
+    }
+
+    func testQuickPressesUpAreOneRowEachWhileTheAppIsBusy() {
+        let remote = spotlight("busy")
+        remote.press(.down, to: live(0))
+        for row in 1...4 {
+            remote.press(.down, to: below(row))
+            remote.expectTop(of: below(row), at: top)
+        }
+        remote.press(.up, times: 3)
+        remote.expect(below(1))
+        remote.expectTop(of: below(1), at: top)
+    }
+
+    func testQuickPressesAlongARowAreOneCardEach() {
+        for start in ["channels", "busy"] {
+            let remote = spotlight(start)
+            remote.press(.down, to: live(0))
+            remote.press(.right, times: 10)
+            remote.expect(live(10))
+            remote.press(.left, times: 6)
+            remote.expect(live(4))
+            remote.press(.left, times: 4)
+            remote.expect(live(0))
+        }
+    }
+
     func testNothingChangesWithoutAPressButTheNumbers() {
         let remote = spotlight()
         remote.press(.down, to: live(0))

@@ -66,11 +66,12 @@ private struct SpotlightRows: View {
                     SpotlightRow(
                         row: row.row, shelf: row.shelf, isInPlace: row.place == shelves.row, now: now, focus: focus
                     )
-                    .offset(y: CGFloat(row.place - shelves.row) * Shelves.step)
+                    .offset(y: CGFloat(row.place) * Shelves.step)
                     .transition(.identity)
                 }
             }
         }
+        .slid(down: -CGFloat(shelves.row) * Shelves.step)
         .animation(shelves.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: shelves.row)
         .padding(.top, CGFloat(298).onTV)
         .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
@@ -126,8 +127,9 @@ private struct SpotlightRow: View {
                 if row.channels.isEmpty { waiting } else { cards }
             }
             .frame(width: CGFloat(960 - Tokens.Space.TV.contentStart).onTV, alignment: .leading)
-            .focusGroup()
             .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+            // From the edge of the screen on, where cards come in. A press to the left doesn't find them outside of it.
+            .focusGroup()
         }
     }
 
@@ -149,10 +151,11 @@ private struct SpotlightRow: View {
                     TVCard(row: card.channel, isFocused: $0, now: now)
                 }
                 .accessibilityLabel(card.channel.spoken)
-                .offset(x: CGFloat(card.index - shelf.first) * Shelves.column)
+                .offset(x: CGFloat(card.index) * Shelves.column)
                 .transition(.identity)
             }
         }
+        .slid(across: -CGFloat(shelf.first) * Shelves.column)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: shelf.first)
     }
 

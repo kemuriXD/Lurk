@@ -35,6 +35,14 @@ extension View {
     func focusGroup() -> some View {
         accessibilityElement(children: .contain).focusSection()
     }
+
+    /// Moves a list, or a row of it, as one.
+    ///
+    /// Without the group every button moves on its own, and those off the screen are at their end at once. Until the
+    /// others have followed, the next row lies on the one with the focus, and a quick press goes one too far.
+    func slid(across: CGFloat = 0, down: CGFloat = 0) -> some View {
+        geometryGroup().offset(x: across, y: down)
+    }
 }
 
 struct TVPressStyle: ButtonStyle {
