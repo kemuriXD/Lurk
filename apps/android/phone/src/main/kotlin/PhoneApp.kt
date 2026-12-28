@@ -47,7 +47,9 @@ internal val LOGO_RAISE = 32.dp
 fun PhoneApp(modifier: Modifier = Modifier) {
     setSingletonImageLoaderFactory { lurkImageLoader(it) }
     LurkTheme {
-        WithOpening(modifier.testTag("phone"), raise = LOGO_RAISE) {
+        var opening by remember { mutableStateOf(true) }
+        if (opening) FastestFrames()
+        WithOpening(modifier.testTag("phone"), raise = LOGO_RAISE, onEnd = { opening = false }) {
             // The player is built for the first stream, not while the app opens. From then on this window keeps it.
             var watched by rememberSaveable { mutableStateOf(false) }
             var next by remember { mutableStateOf<Stream?>(null) }

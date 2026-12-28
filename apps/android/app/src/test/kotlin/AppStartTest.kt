@@ -10,10 +10,13 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.os.Looper
 import android.os.Process
+import android.util.Size
 import android.util.TypedValue
+import android.view.Display
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.assertIsFocused
@@ -26,6 +29,7 @@ import androidx.media3.session.MediaSession
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import io.github.kemurixd.lurk.android.common.app.player.PlaybackService
+import io.github.kemurixd.lurk.android.common.ui.OpeningTags
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Page
@@ -53,6 +57,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDisplayManager
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter.from
 import kotlin.math.abs
 import androidx.core.splashscreen.R as SplashR
 import io.github.kemurixd.lurk.android.common.ui.R as UiR
@@ -115,6 +122,71 @@ class AppStartTest {
     }
 
     private fun SemanticsNodeInteractionCollection.isShown() = fetchSemanticsNodes().isNotEmpty()
+
+    /** A display that slows down in the middle of the opening holds its picture for some frames. */
+    @Test
+    fun aPhoneAsksForItsFastestFramesUntilTheOpeningIsOver() {
+        aUsualDevice()
+        severalRates()
+        // Moved by hand: waiting for the end would be a race between the opening and the machine's own clock.
+        compose.mainClock.autoAdvance = false
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            assertEquals(120f, scenario.askedRate())
+
+            compose.mainClock.advanceTimeBy(1_400)
+            compose.onNodeWithTag(OpeningTags.OPENING).assertExists()
+            assertEquals(120f, scenario.askedRate())
+
+            compose.mainClock.advanceTimeBy(300)
+            compose.onNodeWithTag(OpeningTags.OPENING).assertDoesNotExist()
+            assertEquals(0f, scenario.askedRate())
+        }
+    }
+
+    /** Robolectric reports no memory at all, and the opening would stand still as on a slow device. */
+    private fun aUsualDevice() =
+        shadowOf(app.getSystemService(ActivityManager::class.java))
+            .setMemoryInfo(ActivityManager.MemoryInfo().apply { totalMem = 4L * 1024 * 1024 * 1024 })
+
+    // Another rate can turn a TV's picture black for a moment.
+    @Test
+    fun aTvIsLeftAtItsRate() {
+        startOnATv()
+        severalRates()
+        ActivityScenario.launch(MainActivity::class.java).use { assertEquals(0f, it.askedRate()) }
+    }
+
+    /** The fastest one is only there at a lower resolution. */
+    private fun severalRates() {
+        val now = app.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).mode
+        val whole = Size(now.physicalWidth, now.physicalHeight)
+        ShadowDisplayManager.setSupportedModes(
+            Display.DEFAULT_DISPLAY,
+            now,
+            mode(now.modeId + 1, whole, 120f),
+            mode(now.modeId + 2, whole, 90f),
+            mode(now.modeId + 3, Size(whole.width / 2, whole.height / 2), 144f),
+        )
+    }
+
+    private fun mode(
+        id: Int,
+        size: Size,
+        rate: Float,
+    ): Display.Mode =
+        ReflectionHelpers.callConstructor(
+            Display.Mode::class.java,
+            from(Int::class.java, id),
+            from(Int::class.java, size.width),
+            from(Int::class.java, size.height),
+            from(Float::class.java, rate),
+        )
+
+    private fun ActivityScenario<MainActivity>.askedRate(): Float {
+        var rate = -1f
+        onActivity { rate = it.window.attributes.preferredRefreshRate }
+        return rate
+    }
 
     @Test
     fun aPhoneOpensOnAnEmptyScreen() = assertTheSystemsPictureIsEmpty()

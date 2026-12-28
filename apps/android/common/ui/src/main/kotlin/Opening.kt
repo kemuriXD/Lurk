@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.android.common.ui
 
+import android.content.Context
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,10 +55,13 @@ fun WithOpening(
     val end by rememberUpdatedState(onEnd)
     var seen by rememberSaveable { mutableStateOf(false) }
     var playing by remember { mutableStateOf(!seen) }
+    val context = LocalContext.current
+    val still = remember { isStill(context) }
+    val turns = remember { Turns(over = !playing || still) }
     Box(modifier.fillMaxSize()) {
-        content()
+        CompositionLocalProvider(LocalTurns provides turns, content)
         if (playing) {
-            Opening(raise) {
+            Opening(raise, still, onPupilOpens = turns::end) {
                 playing = false
             }
             LaunchedEffect(Unit) { seen = true }
@@ -68,15 +73,12 @@ fun WithOpening(
 @Composable
 private fun Opening(
     raise: Dp,
+    still: Boolean,
+    onPupilOpens: () -> Unit,
     onEnd: () -> Unit,
 ) {
+    val pupilOpens by rememberUpdatedState(onPupilOpens)
     val end by rememberUpdatedState(onEnd)
-    val context = LocalContext.current
-    val still =
-        remember {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
-                isSlowDevice(context)
-        }
     val millis = remember { Animatable(0f) }
     val pose = remember { OpeningPose() }
     val drawing = remember { with(Tokens.dark) { OpeningDrawing(background, letter = text, face = accent) } }
@@ -85,7 +87,9 @@ private fun Opening(
             delay(STILL_MILLIS)
         } else {
             awaitSteadyFrames()
-            millis.animateTo(OPENING_MILLIS.toFloat(), tween(OPENING_MILLIS, easing = LinearEasing))
+            millis.animateTo(OPENING_MILLIS.toFloat(), tween(OPENING_MILLIS, easing = LinearEasing)) {
+                if (value >= PUPIL_OPENS_MILLIS) pupilOpens()
+            }
         }
         end()
     }
@@ -106,6 +110,10 @@ private fun Opening(
             },
     )
 }
+
+private fun isStill(context: Context): Boolean =
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
+        isSlowDevice(context)
 
 /**
  * Waits for the first frame that is on time. The first ones of a cold start take long, and a movement that began with
