@@ -120,7 +120,7 @@ internal class PlayedApp(
                     PlayerStatsPublisher(),
                 )
             }
-            viewModel { WatchViewModel(get(), get(), get(LIVE_NOW), 5.seconds, get()) }
+            viewModel { WatchViewModel(get(), get(), get(LIVE_NOW), { 5.seconds }, get()) }
         }
 
     private fun memory() = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), LurkDatabase.Schema)

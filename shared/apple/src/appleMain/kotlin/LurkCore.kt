@@ -106,7 +106,7 @@ class LurkCore internal constructor(
                 nowPlaying = koin.get(),
                 platforms = koin.get(),
                 others = koin.get(LIVE_NOW),
-                controlsStay = if (tv) TV_CONTROLS_STAY else PHONE_CONTROLS_STAY,
+                controlsStay = { if (tv) TV_CONTROLS_STAY else PHONE_CONTROLS_STAY },
                 dispatchers = koin.get(),
             )
         }

@@ -31,7 +31,8 @@ import kotlin.time.TimeSource
  *
  * - Only [nowPlaying] says whether a stream is over. The details, asked for at once and then each minute while [state]
  *   has a collector, never do: an answer that fails or says "not live" changes nothing.
- * - The controls hide [controlsStay] after the last press, counted from the moment there is a picture.
+ * - The controls hide [controlsStay] after the last press, counted from the moment there is a picture. It is asked each
+ *   time, because a screen reader that is switched on meanwhile needs them for longer.
  * - [others] is collected only while the channels to switch to are shown.
  * - Leaving the app pauses the stream, and until the app is back nothing plays: a stream opened meanwhile waits, and
  *   the other playback commands are dropped. Coming back goes to live and plays only what played or was opened. What
@@ -48,7 +49,7 @@ class WatchViewModel(
     private val nowPlaying: NowPlaying,
     private val platforms: List<StreamingPlatform>,
     private val others: Flow<List<Stream>>,
-    private val controlsStay: Duration,
+    private val controlsStay: () -> Duration,
     private val dispatchers: DispatcherProvider,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : ViewModel() {
@@ -248,7 +249,7 @@ class WatchViewModel(
         } else if (controls && hiding == null) {
             hiding =
                 launchOnMain {
-                    delay(controlsStay)
+                    delay(controlsStay())
                     hiding = null
                     controls = false
                     show()
