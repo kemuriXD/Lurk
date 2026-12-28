@@ -32,7 +32,7 @@ final class TVBackTests: XCTestCase {
         let remote = Remote("channels", on: card(0))
         remote.press(.down, times: 3)
         remote.press(.right, to: card(13))
-        remote.press(.select, to: "stream")
+        remote.press(.select, to: "picture")
         remote.press(.menu, to: card(13))
         remote.expectTop(of: card(13), at: 184)
     }
@@ -41,7 +41,7 @@ final class TVBackTests: XCTestCase {
         let remote = Remote("leaving", on: card(0))
         remote.press(.down, times: 3)
         remote.press(.right, to: card(13))
-        remote.press(.select, to: "stream")
+        remote.press(.select, to: "picture")
         remote.press(.menu, to: card(14))
         remote.expectTop(of: card(14), at: 184)
         XCTAssertFalse(remote.spot(card(13)).exists)

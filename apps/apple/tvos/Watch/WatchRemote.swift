@@ -1,0 +1,194 @@
+import Observation
+
+/// What can have the focus while a stream is open.
+enum WatchSpot: Hashable {
+    /// The picture itself, while there is nothing on it to press.
+    case picture
+    case playPause
+    case backToLive
+    case switchStream
+    /// The button of a message.
+    case answer
+    /// A channel to switch to.
+    case tile(String)
+
+    var identifier: String {
+        switch self {
+        case .picture: "picture"
+        case .playPause: "play or pause"
+        case .backToLive: "back to live"
+        case .switchStream: "switch"
+        case .answer: "answer"
+        case let .tile(id): "tile \(id)"
+        }
+    }
+}
+
+/// What the remote does while a stream is open: where the focus is to be in each view, and what a press asks for.
+///
+/// The focus itself belongs to the system. `spot` follows from the stream and from where the viewer has been, so it is
+/// never something that isn't there. `wish` says where the system still has to put the focus.
+@MainActor
+@Observable
+final class WatchRemote {
+    private(set) var snapshot: WatchSnapshot
+    /// The button that was used last.
+    private var lastButton = WatchSpot.playPause
+    /// The tile the viewer has been on since the tiles came up. nil: the first.
+    private var lastTile: String?
+    /// The focus is below the message of a stream that won't play.
+    private var isBelow = false
+    /// What has the system's focus.
+    private var focused: WatchSpot?
+    /// The move that showed the controls still goes on. It does nothing else.
+    private var isWaking = false
+    @ObservationIgnored private var wakingEnds: Task<Void, Never>?
+    @ObservationIgnored private let watch: WatchModel
+
+    init(watch: WatchModel, snapshot: WatchSnapshot) {
+        self.watch = watch
+        self.snapshot = snapshot
+    }
+
+    // MARK: - Focus
+
+    var spot: WatchSpot {
+        switch snapshot.stage {
+        case .starting: .picture
+        case .reconnecting: .answer
+        case .wontPlay: isBelow ? tile ?? .answer : .answer
+        // The button of this message isn't ready.
+        case .ended: tile ?? .picture
+        case .playing, .paused:
+            if snapshot.isSwitching {
+                tile ?? .picture
+            } else {
+                snapshot.hasControlsUp ? button : .picture
+            }
+        }
+    }
+
+    /// The button with the focus, also while the controls fade away and nothing on them has it any more.
+    var button: WatchSpot { buttons.contains(lastButton) ? lastButton : .playPause }
+
+    /// Where the system is to put the focus. nil once it is there.
+    var wish: WatchSpot? { focused == spot ? nil : spot }
+
+    /// Whether the focus may be there, or go there with the next move.
+    func canFocus(_ wanted: WatchSpot) -> Bool {
+        // The picture lies behind everything. It is let go only when the focus has left it, so that a press on the way
+        // isn't lost.
+        if wanted == spot || wanted == .picture && focused == .picture { return true }
+        switch wanted {
+        case .picture: return false
+        case .playPause, .backToLive, .switchStream:
+            return hasControls && !isWaking && buttons.contains(wanted)
+        case .answer: return snapshot.stage == .wontPlay
+        case .tile:
+            // From the message above them they are entered where they were left.
+            guard case .tile = spot else { return snapshot.stage == .wontPlay && wanted == tile }
+            return tiles.contains(wanted)
+        }
+    }
+
+    /// The system has put the focus somewhere. It counts as the viewer's move only if it was in its place before:
+    /// otherwise the system chose something by itself, because what had the focus has gone.
+    func reached(_ new: WatchSpot?) {
+        let wasInPlace = focused == spot
+        focused = new
+        guard wasInPlace, let new, new != spot, canFocus(new) else { return }
+        focus(new)
+        stay()
+    }
+
+    private func focus(_ spot: WatchSpot) {
+        switch spot {
+        case let .tile(id):
+            lastTile = id
+            isBelow = true
+        case .answer: isBelow = false
+        case .playPause, .backToLive, .switchStream: lastButton = spot
+        case .picture: break
+        }
+    }
+
+    // MARK: - The stream
+
+    /// Takes in what the stream has become.
+    func show(_ next: WatchSnapshot) {
+        let before = snapshot
+        snapshot = next
+        // One that has gone is forgotten, or the focus would jump to it when it is back.
+        lastButton = button
+        if before.stage.isOver != next.stage.isOver || before.isSwitching != next.isSwitching {
+            lastTile = nil
+            isBelow = false
+        }
+    }
+
+    /// The controls of a picture can be used.
+    private var hasControls: Bool { snapshot.stage.hasControls && snapshot.hasControlsUp && !snapshot.isSwitching }
+    private var areHidden: Bool { snapshot.stage == .playing && !snapshot.hasControlsUp && !snapshot.isSwitching }
+
+    private var buttons: [WatchSpot] {
+        snapshot.offersLive ? [.playPause, .backToLive, .switchStream] : [.playPause, .switchStream]
+    }
+
+    private var tiles: [WatchSpot] { snapshot.others.map { .tile($0.id) } }
+    private var tile: WatchSpot? { tiles.first { $0 == lastTile.map(WatchSpot.tile) } ?? tiles.first }
+
+    // MARK: - What the viewer does
+
+    /// A press on a spot. One on the picture is for the button when the focus is still on its way there.
+    func press(_ pressed: WatchSpot) {
+        switch pressed == .picture && hasControls ? button : pressed {
+        case .picture: stay()
+        case .playPause: watch.playPause()
+        case .backToLive: watch.backToLive()
+        case .switchStream: watch.showSwitch(true)
+        case .answer: answer()
+        case let .tile(id): watch.switchTo(id)
+        }
+    }
+
+    private func answer() {
+        if snapshot.stage == .wontPlay { watch.tryAgain() } else { watch.reload() }
+    }
+
+    /// The viewer asked for a move, whether or not there was anywhere to go.
+    func moved() {
+        if areHidden || isWaking { wake() }
+        stay()
+    }
+
+    /// The remote's own button. It needs no controls on the screen.
+    func playPause() {
+        if !snapshot.stage.isOver { watch.playPause() }
+    }
+
+    /// Closes the tiles or takes the controls away. When there is nothing left of either, it leaves the stream.
+    func back() {
+        if snapshot.isSwitching {
+            watch.showSwitch(false)
+        } else if snapshot.stage == .playing, snapshot.hasControlsUp {
+            watch.tap()
+        } else {
+            watch.close()
+        }
+    }
+
+    /// Shows the controls, or keeps them longer. In front of a message they would only come up after it.
+    private func stay() {
+        if snapshot.stage.hasControls { watch.press() }
+    }
+
+    /// The system doesn't say when a swipe or a held button ends, only that nothing comes any more.
+    private func wake() {
+        isWaking = true
+        wakingEnds?.cancel()
+        wakingEnds = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { self?.isWaking = false }
+        }
+    }
+}

@@ -33,6 +33,8 @@ final class TVModel {
     @ObservationIgnored var onLeaveStream: () -> Void = {}
     /// Whether a stream plays or is on its way.
     @ObservationIgnored var isPlaying: () -> Bool = { false }
+    /// The app is off the screen, or back on it.
+    @ObservationIgnored var onAway: (Bool) -> Void = { _ in }
 
     /// How often the system put the focus elsewhere since the last wish.
     @ObservationIgnored private var detours = 0
@@ -157,10 +159,17 @@ final class TVModel {
     func wentAway() {
         isAway = true
         absence.began(at: now())
+        onAway(true)
     }
 
     func cameBack() {
         isAway = false
+        startOverAfterLong()
+        onAway(false)
+    }
+
+    /// Before the stream is told that the app is back, so that one from hours ago isn't loaded only to be closed.
+    private func startOverAfterLong() {
         guard absence.ended(at: now(), playing: isPlaying()) else { return }
         if isWatching { onLeaveStream() }
         pages.forEach { $0.startOver() }

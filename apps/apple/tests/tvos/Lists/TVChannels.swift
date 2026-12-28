@@ -28,13 +28,13 @@ import UIKit
 
 func channel(
     _ name: String, kick: Bool = false, _ category: String, _ viewers: Int64, _ minutes: Int,
-    title: String = "Building a lighthouse, block by block"
+    title: String = "Building a lighthouse, block by block", startedAt: Date? = nil
 ) -> Lurk.core.model.Stream {
     let hasFace = name != "NorthOtter"
     return sampleStream(
         name, kick: kick, title: title, category: category, viewers: viewers,
         picture: "https://pictures.example/\(name).png",
-        startedAt: RunningTime.stillAt.addingTimeInterval(TimeInterval(-60 * minutes)),
+        startedAt: startedAt ?? RunningTime.stillAt.addingTimeInterval(TimeInterval(-60 * minutes)),
         avatar: hasFace ? "https://pictures.example/face/\(name).png" : nil
     )
 }
