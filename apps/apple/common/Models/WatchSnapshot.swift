@@ -66,6 +66,24 @@ struct WatchedChannel: Equatable, Sendable {
     }
 }
 
+/// Another channel that can be watched instead.
+struct OtherChannel: Identifiable, Equatable, Sendable {
+    let id: String
+    let name: String
+    let category: String?
+    let avatar: URL?
+    /// What VoiceOver says for it.
+    let spoken: String
+
+    init(_ stream: Lurk.core.model.Stream) {
+        id = Lurk.feature.common.getKey(stream)
+        name = stream.displayName
+        category = stream.category.flatMap { $0.name.isEmpty ? nil : $0.name }
+        avatar = stream.avatarUrl.flatMap { $0.isEmpty ? nil : URL(string: $0) }
+        spoken = [name, Service(stream.channel.platform).name, category].compactMap { $0 }.joined(separator: ", ")
+    }
+}
+
 /// One state of the watching screen in Swift's own values.
 struct WatchSnapshot: Equatable, Sendable {
     var channel: WatchedChannel
@@ -77,6 +95,11 @@ struct WatchSnapshot: Equatable, Sendable {
     var isLive = true
     /// Paused, or too far behind.
     var offersLive = false
+    /// The viewer has asked for other channels, which stand in the place of the controls. Only the TV app does.
+    var isSwitching = false
+    /// The channels to switch to. Empty while they are on their way, and while nobody has asked and the stream isn't
+    /// over.
+    var others: [OtherChannel] = []
 
     /// As it stands from the tap on a channel until the core has something to say.
     init(opening stream: Lurk.core.model.Stream) {
@@ -90,5 +113,7 @@ struct WatchSnapshot: Equatable, Sendable {
         hasControlsUp = state.controls
         isLive = state.live
         offersLive = state.backToLive
+        isSwitching = state.switching
+        others = state.switchTo.map(OtherChannel.init)
     }
 }
