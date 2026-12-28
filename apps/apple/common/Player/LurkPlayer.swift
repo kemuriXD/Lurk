@@ -47,19 +47,28 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     private var system: SystemEvents?
     private var doubt: Task<Void, Never>?
 
-    /// AVPlayer repeats an order's outcome up to a few dozen milliseconds later, even when the next order has been
-    /// given.
-    nonisolated private static let echo = Duration.milliseconds(250)
+    /// The plays of a short while ago. AVPlayer may report the pause before each of them once more, with its rate and
+    /// its reason like a new one, and as late as the machine is busy. After several quick presses that comes even when
+    /// it has been seen playing since.
+    private var recentPlays = 0
+    private var playedAt = ContinuousClock.now
+
+    /// How long AVPlayer may act against the last order before something is done about it. An echo is mostly over in a
+    /// few dozen milliseconds, and a notice that says why the system paused has come by then.
+    private let patience: Duration
+    nonisolated static let usualPatience = Duration.milliseconds(250)
 
     /// Reports to `engine`, which has to be given this player as well.
     init(
         engine: any PlaybackEngine,
         now: @escaping () -> Date = Date.init,
+        patience: Duration = LurkPlayer.usualPatience,
         log: @escaping (String) -> Void = LurkPlayer.systemLog,
         makeScreen: @escaping () -> PlayerScreen = { PlayerScreen() }
     ) {
         self.engine = engine
         self.now = now
+        self.patience = patience
         self.log = log
         self.makeScreen = makeScreen
         super.init()
@@ -74,6 +83,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         log("load \(id)")
         keepPicture()
         shouldPlay = play
+        recentPlays = 0
         wasPausedBySystem = false
         endDoubt()
         guard let url = URL(string: address) else {
@@ -99,6 +109,8 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     func play() {
         guard let current, !current.isOver else { return }
+        recentPlays += 1
+        playedAt = .now
         shouldPlay = true
         wasPausedBySystem = false
         endDoubt()
@@ -215,20 +227,26 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         stream.isStarted && shouldPlay == (stream.player.timeControlStatus == .paused)
     }
 
-    /// What AVPlayer does against the last order is the echo of the one before it, or the system's doing. Only the
-    /// second lasts, and then it counts like an order.
+    /// What AVPlayer does against the last order is the echo of the one before it, or the system's doing. An echo of a
+    /// pause comes once, so giving the play once more ends it. What is there after that counts like an order.
     private func giveItAMoment(_ stream: LoadedStream) {
         guard doubt == nil else { return }
-        doubt = Task { [weak self, weak stream] in
-            try? await Task.sleep(for: Self.echo)
+        doubt = Task { [patience, weak self, weak stream] in
+            try? await Task.sleep(for: patience)
             guard !Task.isCancelled, let self else { return }
             self.doubt = nil
             guard let stream, stream === self.current, !stream.isOver, self.contradictsOrder(stream) else { return }
-            if self.shouldPlay {
+            if self.shouldPlay, self.recentPlays > 0 {
+                self.recentPlays -= 1
+                self.previous?.play()
+                stream.play()
+            } else if self.shouldPlay {
                 self.pausedBySystem()
             } else {
                 self.shouldPlay = true
                 self.wasPausedBySystem = false
+                // If that was only the echo of a play, the pause that was ordered is still to come, and it has to hold.
+                self.recentPlays = 0
             }
             self.update(stream)
         }
@@ -254,6 +272,10 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     }
 
     private func tick(_ stream: LoadedStream) {
+        // This comes every second while it plays, but at the start as well, which is too early.
+        if doubt == nil, stream.player.timeControlStatus == .playing, playedAt.duration(to: .now) > .seconds(1) {
+            recentPlays = 0
+        }
         guard stream === current, !stream.isOver, previous == nil, stream.player.timeControlStatus == .playing,
             let date = stream.dateOnScreen
         else { return }

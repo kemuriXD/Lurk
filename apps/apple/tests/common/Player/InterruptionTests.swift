@@ -73,6 +73,21 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// The player must not take that for the echo of the viewer's own pause and play on.
+        @Test func anInterruptionRightAfterAQuickPlayCounts() async throws {
+            try await loadAndPlay(1)
+            player.pause()
+            player.play()
+            player.current?.player.pause()
+            beginInterruption()
+            try await aMoment()
+            #expect(engine.states(of: 1).last == .PAUSED)
+            #expect(player.current?.player.rate == 0)
+            endInterruption(shouldResume: true)
+            try await until("plays again") { self.engine.states(of: 1).last == .PLAYING }
+            player.unload()
+        }
+
         @Test func aPauseDuringAnInterruptionHolds() async throws {
             try await loadAndPlay(1)
             beginInterruption()
