@@ -33,31 +33,44 @@ final class FakeWatchFeed: WatchFeed {
     }
 
     func send(_ intent: Watch.WatchIntent) {
-        let name =
-            switch intent {
-            case let open as Watch.WatchIntent.Open: "open \(open.stream.displayName)"
-            case is Watch.WatchIntent.Close: "close"
-            case is Watch.WatchIntent.Tap: "tap"
-            case is Watch.WatchIntent.PlayPause: "play or pause"
-            case is Watch.WatchIntent.BackToLive: "back to live"
-            case is Watch.WatchIntent.Reload: "reload"
-            case is Watch.WatchIntent.TryAgain: "try again"
-            case is Watch.WatchIntent.AppLeft: "app left"
-            case is Watch.WatchIntent.AppReturned: "app returned"
-            default: "something else"
-            }
+        let name = channelIntent(intent) ?? plainIntent(intent)
         asked.append(name)
         onSend(name)
+    }
+
+    private func channelIntent(_ intent: Watch.WatchIntent) -> String? {
+        switch intent {
+        case let open as Watch.WatchIntent.Open: "open \(open.stream.displayName)"
+        case let other as Watch.WatchIntent.SwitchTo: "switch to \(other.stream.displayName)"
+        case let list as Watch.WatchIntent.ShowSwitch: list.on ? "show the others" : "hide the others"
+        case is Watch.WatchIntent.Close: "close"
+        default: nil
+        }
+    }
+
+    private func plainIntent(_ intent: Watch.WatchIntent) -> String {
+        switch intent {
+        case is Watch.WatchIntent.Press: "press"
+        case is Watch.WatchIntent.Tap: "tap"
+        case is Watch.WatchIntent.PlayPause: "play or pause"
+        case is Watch.WatchIntent.BackToLive: "back to live"
+        case is Watch.WatchIntent.Reload: "reload"
+        case is Watch.WatchIntent.TryAgain: "try again"
+        case is Watch.WatchIntent.AppLeft: "app left"
+        case is Watch.WatchIntent.AppReturned: "app returned"
+        default: "something else"
+        }
     }
 }
 
 /// A stream that plays at live with its controls up, unless a test says otherwise.
 func watchState(
     _ stream: Lurk.core.model.Stream?, _ view: Watch.WatchView = .PLAYING, buffering: Bool = false,
-    controls: Bool = true, live: Bool = true, backToLive: Bool = false
+    controls: Bool = true, live: Bool = true, backToLive: Bool = false, switching: Bool = false,
+    switchTo: [Lurk.core.model.Stream] = []
 ) -> Watch.WatchUiState {
     Watch.WatchUiState(
         stream: stream, view: view, buffering: buffering, controls: controls, live: live, backToLive: backToLive,
-        switching: false, switchTo: []
+        switching: switching, switchTo: switchTo
     )
 }

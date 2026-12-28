@@ -13,6 +13,8 @@ final class WatchModel {
     private(set) var isAway = false
     /// Shows the picture. A page only places its `PlayerSurface`.
     @ObservationIgnored let player: LurkPlayer
+    /// Told when the stream is closed, whoever closed it.
+    @ObservationIgnored var onClose: () -> Void = {}
     @ObservationIgnored private let feed: any WatchFeed
     /// The core has taken the open stream over.
     @ObservationIgnored private var isTaken = false
@@ -40,10 +42,15 @@ final class WatchModel {
     }
 
     func open(_ stream: Lurk.core.model.Stream) {
-        isTaken = false
-        hasPlayed = false
-        snapshot = WatchSnapshot(opening: stream)
+        show(stream)
         feed.send(Lurk.feature.player.WatchIntent.Open(stream: stream))
+    }
+
+    /// Opens one of `snapshot.others` in place of the stream that is open.
+    func switchTo(_ id: String) {
+        guard let stream = feed.current.switchTo.first(where: { Lurk.feature.common.getKey($0) == id }) else { return }
+        show(stream)
+        feed.send(Lurk.feature.player.WatchIntent.SwitchTo(stream: stream))
     }
 
     /// Leaves the stream. It stops, also when it was still starting.
@@ -51,9 +58,13 @@ final class WatchModel {
         guard isOpen else { return }
         snapshot = nil
         feed.send(Lurk.feature.player.WatchIntent.Close.shared)
+        onClose()
     }
 
     func tap() { feed.send(Lurk.feature.player.WatchIntent.Tap.shared) }
+    /// Shows the controls, or keeps them longer.
+    func press() { feed.send(Lurk.feature.player.WatchIntent.Press.shared) }
+    func showSwitch(_ isOn: Bool) { feed.send(Lurk.feature.player.WatchIntent.ShowSwitch(on: isOn)) }
     func playPause() { feed.send(Lurk.feature.player.WatchIntent.PlayPause.shared) }
     func backToLive() { feed.send(Lurk.feature.player.WatchIntent.BackToLive.shared) }
     func reload() { feed.send(Lurk.feature.player.WatchIntent.Reload.shared) }
@@ -71,6 +82,12 @@ final class WatchModel {
         guard isAway else { return }
         isAway = false
         feed.send(Lurk.feature.player.WatchIntent.AppReturned.shared)
+    }
+
+    private func show(_ stream: Lurk.core.model.Stream) {
+        isTaken = false
+        hasPlayed = false
+        snapshot = WatchSnapshot(opening: stream)
     }
 
     private func take(_ state: Lurk.feature.player.WatchUiState) {

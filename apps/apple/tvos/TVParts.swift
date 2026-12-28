@@ -52,6 +52,8 @@ struct TVChip: View {
 struct TVPill: View {
     let title: String
     var marks: [Service] = []
+    /// What it lies on without the focus. nil: the surface.
+    var ground: Color?
     let isFocused: Bool
     @Environment(\.colors) private var colors
 
@@ -72,7 +74,7 @@ struct TVPill: View {
         }
         .padding(.horizontal, CGFloat(22).onTV)
         .frame(height: CGFloat(44).onTV)
-        .background(isFocused ? colors.text : colors.surface, in: Capsule())
+        .background(isFocused ? colors.text : ground ?? colors.surface, in: Capsule())
     }
 }
 
@@ -127,5 +129,19 @@ struct TVNotice: View {
         .frame(height: CGFloat(40).onTV)
         .background(colors.surfaceHigh, in: RoundedRectangle(cornerRadius: CGFloat(18).onTV))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Drawn again each minute, for the running times on the cards.
+struct EveryMinute<Content: View>: View {
+    @ViewBuilder let content: (Date) -> Content
+    @Environment(\.holdsStill) private var holdsStill
+
+    var body: some View {
+        if holdsStill {
+            content(RunningTime.stillAt)
+        } else {
+            TimelineView(.everyMinute) { content($0.date) }
+        }
     }
 }

@@ -23,50 +23,69 @@ final class TVModel {
     private(set) var wish = Wish(spot: .loading)
     /// Whether the focus is still on its way to where it was asked to go.
     private(set) var isWishOpen = false
-    private(set) var grid = RowScroll()
-    let live: LiveModel
+    let browse: BrowsePage
+    let spotlight: SpotlightPage
+    private let following = FollowingPage()
 
-    /// Opens a stream over the lists, which stay as they are until `streamClosed`. nil: a press on a card does nothing.
+    /// Opens a stream over the pages, which stay as they are until `streamClosed`. nil: a press does nothing.
     @ObservationIgnored var onWatch: ((Lurk.core.model.Stream) -> Void)?
     /// Closes the open stream because the viewer has been away for long. It is followed by `streamClosed`.
     @ObservationIgnored var onLeaveStream: () -> Void = {}
     /// Whether a stream plays or is on its way.
     @ObservationIgnored var isPlaying: () -> Bool = { false }
+    /// The app is off the screen, or back on it.
+    @ObservationIgnored var onAway: (Bool) -> Void = { _ in }
 
     /// How often the system put the focus elsewhere since the last wish.
     @ObservationIgnored private var detours = 0
-    /// What had the focus on Browse last.
-    private var inBrowse = TVSpot.loading
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private var absence = Absence()
 
-    init(live: LiveModel, now: @escaping () -> ContinuousClock.Instant = { .now }) {
-        self.live = live
+    init(
+        live: LiveModel, spotlight: any SpotlightFeed, now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
+        browse = BrowsePage(live: live)
+        self.spotlight = SpotlightPage(feed: spotlight)
         self.now = now
-        live.didShow = { [weak self] in self?.listChanged() }
-        live.onWatch = { [weak self] stream in self?.watch(stream) }
+        for page in pages {
+            page.didChange = { [weak self, weak page] in
+                if let self, self.page === page { pageChanged() }
+            }
+        }
     }
 
-    /// The list is loaded and refreshed only while it can be seen.
-    var followsList: Bool { place == .browse && !isAway && !isWatching }
+    func page(of place: TVPlace) -> any TVPage {
+        switch place {
+        case .spotlight: spotlight
+        case .following: following
+        // The others have no page yet, and can't be opened.
+        case .browse, .search, .settings: browse
+        }
+    }
+
+    private var page: any TVPage { page(of: place) }
+    private var pages: [any TVPage] { [spotlight, following, browse] }
+
+    /// The place whose page is loaded and refreshed: the one that can be seen.
+    var followed: TVPlace? { isAway || isWatching ? nil : place }
 
     var isMenuOpen: Bool { focused?.isMenu ?? false }
 
     // MARK: - Focus
 
     /// Where the focus stands on the page, or comes back to.
-    var onPage: TVSpot {
-        guard place == .browse else { return .browse }
-        return stands(inBrowse) ? inBrowse : home
-    }
+    var onPage: TVSpot { page.spot }
 
     /// From the page only the current place of the menu can be reached, so that the menu opens on it. From the menu
     /// only what had the focus on the page can be.
     func canFocus(_ spot: TVSpot) -> Bool {
         guard !isWatching else { return false }
-        if case let .menu(place) = spot { return place.isReady && (isMenuOpen || place == self.place) }
+        if case let .menu(place) = spot {
+            let isWished = isWishOpen && wish.spot == spot
+            return place.isReady && (isMenuOpen || isWished || place == self.place && page.isBesideMenu)
+        }
         if isMenuOpen { return spot == onPage }
-        return spot.isCard || spot == .loading || grid.isAtFirstRow || focused?.isCard != true
+        return page.canFocus(spot, from: focused)
     }
 
     /// The system may put the focus somewhere of its own choice when what had it goes away. That doesn't count while
@@ -76,14 +95,10 @@ final class TVModel {
             detours += 1
             return
         }
+        let byViewer = !isWishOpen || spot != wish.spot
         isWishOpen = false
         focused = spot
-        guard let spot, !spot.isMenu, place == .browse else { return }
-        inBrowse = spot
-        if case let .card(id) = spot {
-            grid.focus(id)
-            loadAhead()
-        }
+        if let spot, !spot.isMenu { page.focusMoved(to: spot, byViewer: byViewer) }
     }
 
     /// Nothing has the focus, although no stream is open.
@@ -104,29 +119,21 @@ final class TVModel {
         if isMenuOpen { ask(for: onPage) }
     }
 
-    func choose(_ filter: ChannelFilter) {
-        if filter != live.snapshot.filter { grid.startOver() }
-        live.choose(filter)
-    }
-
-    func answer(_ message: ListMessage) {
-        grid.startOver()
-        live.answer(message)
-    }
-
-    func open(_ row: StreamRowModel) {
-        guard !isOpening else { return }
-        live.open(row)
+    /// A press on a channel. While the app still opens, nothing is seen of the pages.
+    func open(_ channel: StreamRowModel) {
+        guard !isOpening, !isWatching, let onWatch else { return }
+        if let focused { page.focusMoved(to: focused, byViewer: true) }
+        isWatching = true
+        onWatch(channel.stream)
     }
 
     /// nil where Back is the system's: it closes the app.
     var back: (() -> Void)? {
-        let onFirstRow = grid.isAtFirstRow || !onPage.isCard || place != .browse
-        switch TVBack.step(.init(watching: isWatching, onFirstRow: onFirstRow, onMenu: isMenuOpen)) {
+        switch TVBack.step(.init(watching: isWatching, onFirstRow: page.isAtFirstRow, onMenu: isMenuOpen)) {
         case .firstRow:
             return { [self] in
-                grid.leapToFirstRow()
-                ask(for: home)
+                page.toFirstRow()
+                ask(for: onPage)
             }
         case .toMenu:
             return { [self] in ask(for: .menu(place)) }
@@ -136,13 +143,13 @@ final class TVModel {
         }
     }
 
-    // MARK: - Around the lists
+    // MARK: - Around the pages
 
     func openingEnded() {
         isOpening = false
     }
 
-    /// The stream is off the screen. The focus goes back to its card, or to the one in its place.
+    /// The stream is off the screen. The focus goes back to what opened it, or to the card in its place.
     func streamClosed() {
         guard isWatching else { return }
         isWatching = false
@@ -152,60 +159,36 @@ final class TVModel {
     func wentAway() {
         isAway = true
         absence.began(at: now())
+        onAway(true)
     }
 
     func cameBack() {
         isAway = false
+        startOverAfterLong()
+        onAway(false)
+    }
+
+    /// Before the stream is told that the app is back, so that one from hours ago isn't loaded only to be closed.
+    private func startOverAfterLong() {
         guard absence.ended(at: now(), playing: isPlaying()) else { return }
         if isWatching { onLeaveStream() }
+        pages.forEach { $0.startOver() }
         place = .browse
-        grid.startOver()
-        inBrowse = home
-        ask(for: home)
+        ask(for: onPage)
     }
 
-    private func watch(_ stream: Lurk.core.model.Stream) {
-        guard let onWatch else { return }
-        isWatching = true
-        onWatch(stream)
-    }
-
-    private func listChanged() {
-        grid.update(live.snapshot.rows.map(\.id))
-        guard place == .browse, !isMenuOpen, !isWatching else { return }
-        if wish.number == 0 || !(focused.map(stands) ?? false) { ask(for: onPage) }
-    }
-
-    /// Asks for the next page in good time. One that failed is asked for again with the next press.
-    private func loadAhead() {
-        guard grid.isNearEnd else { return }
-        let failed = live.snapshot.failedMore
-        failed.forEach(live.retry)
-        if failed.isEmpty { live.nearEnd() }
+    /// The page on screen has something else to show.
+    private func pageChanged() {
+        guard !isWatching else { return }
+        // On its way from the menu to the page, the focus belongs to the page already.
+        let spot = isWishOpen ? wish.spot : focused
+        if let spot, spot.isMenu || page.has(spot) { return }
+        ask(for: onPage)
     }
 
     private func ask(for spot: TVSpot) {
         wish = Wish(spot: spot, number: wish.number + 1)
         isWishOpen = focused != spot
         detours = 0
-    }
-
-    /// Where the focus goes on Browse when it has no place of its own yet.
-    private var home: TVSpot {
-        switch live.snapshot.page {
-        case .loading: .loading
-        case .channels: grid.focusedID.map(TVSpot.card) ?? .loading
-        default: .answer
-        }
-    }
-
-    /// Whether Browse has this to focus now.
-    private func stands(_ spot: TVSpot) -> Bool {
-        switch spot {
-        case .liveChannels, .filter: true
-        case let .card(id): home.isCard && grid.ids.contains(id)
-        case .loading, .answer: home == spot
-        case .menu, .browse: false
-        }
     }
 }

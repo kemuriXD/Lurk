@@ -3,39 +3,41 @@
     import SwiftUI
 
     /// The app with channels that no one has, for the tests that press the remote's buttons. `LURK_SAMPLE` names how
-    /// it starts, and the remote's play/pause button moves it on.
+    /// it starts, and the remote's play/pause button moves the lists on. `LURK_STREAM` names what becomes of a stream.
     struct SampleApp: View {
         private let feed: SampleFeed
+        private let spotlight: SampleSpotlight
         private let model: TVModel
+        private let watch: WatchModel
 
-        init?() {
+        /// `player` never has anything to play here.
+        init?(player: LurkPlayer) {
             let name = ProcessInfo.processInfo.environment["LURK_SAMPLE"]
             guard let start = name.flatMap(SampleFeed.Start.init) else { return nil }
             let feed = SampleFeed(start)
-            let model = TVModel(live: LiveModel(feed: feed))
-            model.onWatch = { feed.opened($0) }
+            let spotlight = SampleSpotlight(start)
+            let model = TVModel(live: LiveModel(feed: feed), spotlight: spotlight)
+            let watch = WatchModel(feed: SampleWatch(), player: player)
+            model.watches(with: watch)
+            model.onWatch = {
+                feed.opened($0)
+                spotlight.opened($0)
+                watch.open($0)
+            }
             self.feed = feed
+            self.spotlight = spotlight
             self.model = model
+            self.watch = watch
         }
 
         var body: some View {
             TVRoot(model: model) {
-                SampleStream { model.streamClosed() }
+                TVStream(watch: watch)
             }
-            .onPlayPauseCommand { feed.moveOn() }
-        }
-    }
-
-    private struct SampleStream: View {
-        let close: () -> Void
-        @FocusState private var isFocused: Bool
-
-        var body: some View {
-            Button("Stream") {}
-                .accessibilityIdentifier("stream")
-                .focused($isFocused)
-                .onExitCommand(perform: close)
-                .onAppear { isFocused = true }
+            .onPlayPauseCommand {
+                feed.moveOn()
+                spotlight.moveOn()
+            }
         }
     }
 
@@ -49,6 +51,10 @@
             case channels, loading, offline, quiet, oneDown
             /// The channel that is opened has gone once its stream is closed.
             case leaving
+            /// The rows of Spotlight below the first take their time.
+            case slowRows
+            /// The first Kick channel is in the second row.
+            case kickLater
         }
 
         private let start: Start
@@ -67,7 +73,7 @@
             case .quiet:
                 filter = .KICK
                 current = Self.state([], filter: .KICK, page: Page.Quiet(on: .KICK, instead: .TWITCH))
-            case .channels, .oneDown, .leaving: current = channels()
+            case .channels, .oneDown, .leaving, .slowRows, .kickLater: current = channels()
             }
         }
 
@@ -103,7 +109,7 @@
         }
 
         private func channels() -> State {
-            let all = (0..<120).map { index in
+            let all = (0..<120).filter { start != .kickLater || $0 > 7 || $0 % 3 != 2 }.map { index in
                 Self.stream(index, viewers: Int64(9000 - index * 50 + minutes * 7), minutes: minutes)
             }
             let shown = all.filter { stream in
@@ -125,13 +131,15 @@
             )
         }
 
-        private static func stream(_ index: Int, viewers: Int64, minutes: Int) -> Lurk.core.model.Stream {
+        static func stream(
+            _ index: Int, viewers: Int64, minutes: Int, category: String = "Sandbox Worlds"
+        ) -> Lurk.core.model.Stream {
             let platform: Lurk.core.model.Platform = index % 3 == 2 ? .KICK : .TWITCH
             return Lurk.core.model.Stream(
                 channel: Lurk.core.model.ChannelRef(platform: platform, login: "channel\(index)"), channelId: "",
                 displayName: "Channel\(index)", title: "Minute \(minutes)",
                 category: Lurk.core.model.Category(
-                    platform: platform, id: "0", name: "Sandbox Worlds", boxArtUrl: nil, viewers: nil
+                    platform: platform, id: "0", name: category, boxArtUrl: nil, viewers: nil
                 ),
                 viewers: viewers, startedAt: nil, thumbnailUrl: nil, avatarUrl: nil, tags: [], language: nil
             )

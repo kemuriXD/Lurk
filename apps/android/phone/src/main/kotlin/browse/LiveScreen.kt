@@ -4,7 +4,9 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.common.ui.InTurn
 import io.github.kemurixd.lurk.android.common.ui.PageMessage
 import io.github.kemurixd.lurk.android.common.ui.StreamRow
 import io.github.kemurixd.lurk.android.common.ui.label
@@ -123,7 +126,9 @@ private fun Channels(
                 items(SKELETON_ROWS, key = { "waiting $it" }) { SkeletonRow(it, Modifier.padding(RowPadding)) }
             } else {
                 items(state.streams, key = { it.key }, contentType = { "stream" }) { stream ->
-                    StreamRow(stream, onClick = { press(stream) }, Modifier.padding(RowPadding))
+                    InTurn(waiting = { Spacer(Modifier.padding(RowPadding).height(SpaceTokens.Phone.rowHeight)) }) {
+                        StreamRow(stream, onClick = { press(stream) }, Modifier.padding(RowPadding))
+                    }
                 }
                 state.loadMoreErrors.keys.forEach { platform ->
                     item("more ${platform.name}") {

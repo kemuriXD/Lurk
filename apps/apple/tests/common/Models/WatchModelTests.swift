@@ -88,6 +88,53 @@ struct WatchModelTests {
         #expect(feed.asked == ["open PixelHarbor", "close"])
     }
 
+    @Test func whoeverClosesItTellsThePage() async throws {
+        var closed = 0
+        watch.onClose = { closed += 1 }
+        watch.close()
+        #expect(closed == 0)
+        watch.open(stream)
+        watch.close()
+        #expect(closed == 1)
+        watch.open(stream)
+        try await followed {
+            feed.push(watchState(stream))
+            await settle(until: { watch.snapshot?.stage == .playing })
+            feed.push(watchState(nil, .STARTING))
+            await settle(until: { closed == 2 })
+            #expect(closed == 2)
+        }
+    }
+
+    @Test func theOthersAreShownAndSwitchedToLikeAnOpenedStream() async throws {
+        let others = [sampleStream("LowTide", kick: true), sampleStream("OldMill", category: nil)]
+        var closed = 0
+        watch.onClose = { closed += 1 }
+        watch.open(stream)
+        try await followed {
+            feed.push(watchState(stream, switching: true, switchTo: others))
+            await settle(until: { watch.snapshot?.isSwitching == true })
+            let shown = try #require(watch.snapshot?.others)
+            #expect(shown.map(\.name) == ["LowTide", "OldMill"])
+            #expect(shown.map(\.spoken) == ["LowTide, Kick, Sandbox Worlds", "OldMill, Twitch"])
+            #expect(watch.hasPlayed)
+
+            watch.switchTo("nobody")
+            watch.switchTo(shown[1].id)
+
+            #expect(feed.asked == ["open PixelHarbor", "switch to OldMill"])
+            #expect(watch.snapshot?.channel.name == "OldMill")
+            #expect(watch.snapshot?.stage == .starting)
+            #expect(watch.snapshot?.isSwitching == false)
+            #expect(!watch.hasPlayed)
+            // What is still said of the one before.
+            feed.push(watchState(stream))
+            await settle(for: 0.1)
+            #expect(watch.snapshot?.channel.name == "OldMill")
+            #expect(closed == 0)
+        }
+    }
+
     @Test func everyControlSendsItsIntent() {
         watch.open(stream)
         watch.tap()
@@ -95,7 +142,15 @@ struct WatchModelTests {
         watch.backToLive()
         watch.reload()
         watch.tryAgain()
-        #expect(feed.asked.dropFirst() == ["tap", "play or pause", "back to live", "reload", "try again"])
+        watch.press()
+        watch.showSwitch(true)
+        watch.showSwitch(false)
+        #expect(
+            feed.asked.dropFirst() == [
+                "tap", "play or pause", "back to live", "reload", "try again", "press", "show the others",
+                "hide the others",
+            ]
+        )
     }
 
     @Test func theAppIsLeftAndEnteredOnceEach() {

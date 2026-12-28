@@ -5,9 +5,13 @@ import XCTest
 struct Remote {
     let app = XCUIApplication()
 
-    /// Starts the app in one of the ways that `SampleFeed.Start` has, and waits until `spot` has the focus.
-    init(_ start: String, on spot: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// Starts the app in one of the ways that `SampleFeed.Start` has, and waits until `spot` has the focus. `stream` is
+    /// what becomes of a stream that is opened, from `SampleWatch.Start`.
+    init(
+        _ start: String, on spot: String, stream: String = "waits", file: StaticString = #filePath, line: UInt = #line
+    ) {
         app.launchEnvironment["LURK_SAMPLE"] = start
+        app.launchEnvironment["LURK_STREAM"] = stream
         app.launch()
         expect(spot, file: file, line: line)
     }

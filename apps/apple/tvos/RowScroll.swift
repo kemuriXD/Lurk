@@ -13,6 +13,8 @@ struct RowScroll: Equatable {
     private(set) var top = 0
     /// Whether the grid got to `top` in a leap. That isn't shown as a movement: nothing is drawn on the way.
     private(set) var leapt = false
+    /// The viewer hasn't moved in the list yet: another one starts at its first card too.
+    private(set) var isFresh = true
     /// Where the focus still is after a leap, until it has followed.
     private var leftBehind: Int?
 
@@ -33,9 +35,10 @@ struct RowScroll: Equatable {
 
     private var rows: Int { Self.rows(ids.count) }
 
-    /// The focus has moved to a card.
-    mutating func focus(_ id: String) {
+    /// The focus has moved to a card. Where it was only put there, the viewer hasn't moved yet.
+    mutating func focus(_ id: String, byViewer: Bool = true) {
         leftBehind = nil
+        if byViewer { isFresh = false }
         guard id != focusedID, let place = ids.firstIndex(of: id) else { return }
         move(to: place)
     }
@@ -45,7 +48,7 @@ struct RowScroll: Equatable {
     mutating func update(_ new: [String]) {
         guard new != ids else { return }
         let before = row
-        let place = focusedID.flatMap(new.firstIndex) ?? min(index, max(new.count - 1, 0))
+        let place = isFresh ? 0 : focusedID.flatMap(new.firstIndex) ?? min(index, max(new.count - 1, 0))
         ids = new
         leftBehind = nil
         index = place
@@ -60,6 +63,7 @@ struct RowScroll: Equatable {
 
     mutating func startOver() {
         leftBehind = nil
+        isFresh = true
         move(to: 0, leaping: true)
     }
 

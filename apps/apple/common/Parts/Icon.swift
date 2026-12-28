@@ -23,6 +23,14 @@ enum IconName: String {
     case star = "icon-star"
     case twitch = "icon-twitch"
     case wifiOff = "icon-wifi-off"
+
+    // Over a stream on the TV, which are drawn stronger. Only the TV app has them.
+    case tvChat = "icon-tv-chat"
+    case tvHeart = "icon-tv-heart"
+    case tvPause = "icon-tv-pause"
+    case tvPlay = "icon-tv-play"
+    case tvSliders = "icon-tv-sliders"
+    case tvSwitch = "icon-tv-switch"
 }
 
 struct Icon: View {
