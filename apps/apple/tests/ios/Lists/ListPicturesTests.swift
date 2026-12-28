@@ -19,12 +19,10 @@ struct ListPictures {
         static let large = Phone(size: CGSize(width: 440, height: 956))
     }
 
-    @Test func opening() async throws {
-        try await picture(OpeningFrame(out: 0).environment(\.holdsStill, true), "I1-opening")
-    }
-
-    @Test func facePeeksOut() async throws {
-        try await picture(OpeningFrame(out: 1).environment(\.holdsStill, true), "I2-face")
+    /// Over the page it opens into, each named after its place in the movement.
+    @Test(arguments: openingMoments) func opening(moment: Int) async throws {
+        let pose = OpeningPose(at: Double(moment) / 1000)
+        try await page(liveState(channels), openingPicture("I1", moment), opening: pose)
     }
 
     @Test func liveChannels() async throws {
@@ -143,7 +141,8 @@ struct ListPictures {
     private func page(
         _ state: Browse.TopLiveUiState, _ name: String, on phone: Phone = .usual, light: Bool = false,
         textSize: DynamicTypeSize = .large, failedMore: [Service] = [],
-        then: (Screen, PhoneModel) async throws -> Void = { _, _ in }, testName: String = #function
+        opening: OpeningPose? = nil, then: (Screen, PhoneModel) async throws -> Void = { _, _ in },
+        testName: String = #function
     ) async throws {
         let feed = FakeFeed(state)
         // A state with a failed page can't be made from Swift, so it is put on the copy.
@@ -155,6 +154,7 @@ struct ListPictures {
         let model = PhoneModel(live: live)
         model.openingEnded()
         let root = PhoneRoot(model: model)
+            .overlay { opening.map(OpeningFrame.init) }
             .environment(\.holdsStill, true)
             .environment(\.pictures, await pictures())
             .environment(\.dynamicTypeSize, textSize)
@@ -164,13 +164,6 @@ struct ListPictures {
         await settle(for: 0.3)
         try await then(screen, model)
         await settle(for: 0.6)
-        screen.compare(name, testName: testName)
-    }
-
-    private func picture(_ view: some View, _ name: String, testName: String = #function) async throws {
-        let screen = try Screen(view)
-        defer { screen.close() }
-        await settle(for: 0.3)
         screen.compare(name, testName: testName)
     }
 }

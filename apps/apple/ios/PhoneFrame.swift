@@ -17,7 +17,7 @@ struct PhoneRoot: View {
                 PhoneFrame(model: model, edges: PhoneEdges(lists.insets))
                     .frame(width: lists.size.width, height: lists.size.height)
                     .opacity(model.watch.isOpen ? 0 : 1)
-                    .allowsHitTesting(!model.watch.isOpen)
+                    .allowsHitTesting(!model.watch.isOpen && !model.isOpening)
                 if let snapshot = model.watch.snapshot {
                     WatchScreen(
                         watch: model.watch, snapshot: snapshot, turning: model.turning, screen: space.size,
