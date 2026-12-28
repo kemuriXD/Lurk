@@ -17,11 +17,12 @@ class OpeningMovementTest {
         lid: Float = 1f,
         hole: Float = 0f,
         dim: Float = 0f,
+        page: Float = 0f,
     ) {
         pose.moveTo(millis.toFloat())
-        val expected = listOf(zoom, top, foot, face, look.first, look.second, lid, hole, dim)
+        val expected = listOf(zoom, top, foot, face, look.first, look.second, lid, hole, dim, page)
         val actual =
-            with(pose) { listOf(zoom, top, foot, face, lookX, lookY, lid, hole, dim) }
+            with(pose) { listOf(zoom, top, foot, face, lookX, lookY, lid, hole, dim, this.page) }
         expected.zip(actual).forEachIndexed { index, (wanted, got) ->
             assertEquals("value $index at $millis ms", wanted, got, 0.002f)
         }
@@ -31,8 +32,8 @@ class OpeningMovementTest {
     fun atRestItIsTheLogo() =
         with(pose) {
             assertEquals(
-                listOf(1f, 1f, 1f, 1f, 0.54f, 0.43f, 1f, 0f, 0f),
-                listOf(zoom, top, foot, face, lookX, lookY, lid, hole, dim),
+                listOf(1f, 1f, 1f, 1f, 0.54f, 0.43f, 1f, 0f, 0f, 0f),
+                listOf(zoom, top, foot, face, lookX, lookY, lid, hole, dim, page),
             )
         }
 
@@ -69,8 +70,16 @@ class OpeningMovementTest {
     fun thePupilOpensAndTheLogoGoesDark() {
         assertPose(1_100, hole = 0.0564f, dim = 0.0645f)
         assertPose(1_200, hole = 0.1995f, dim = 0.7097f)
-        assertPose(1_300, hole = 0.4798f, dim = 1f)
-        assertPose(1_400, hole = 0.8463f, dim = 1f)
-        assertPose(OPENING_MILLIS, hole = 1f, dim = 1f)
+        assertPose(1_300, hole = 0.4798f, dim = 1f, page = 0.4583f)
+        assertPose(1_400, hole = 0.8463f, dim = 1f, page = 1f)
+        assertPose(OPENING_MILLIS, hole = 1f, dim = 1f, page = 1f)
+    }
+
+    @Test
+    fun thePageFadesInOnceTheLogoIsDark() {
+        pose.moveTo(1_245f)
+        assertEquals(1f to 0f, pose.dim to pose.page)
+        pose.moveTo(1_365f)
+        assertEquals(1f, pose.page)
     }
 }

@@ -7,6 +7,9 @@ import androidx.compose.animation.core.LinearEasing
 /** How long the opening takes, up to the moment nothing of it is left. */
 internal const val OPENING_MILLIS = 1_450
 
+/** When the pupil starts to widen. The page under it is built by then, and seen a little later. */
+internal const val PUPIL_OPENS_MILLIS = 960
+
 /** How far the pupil sits from the middle of the eye in the logo itself, as a share of the way it can go. */
 internal const val LOOK_X = 0.54f
 internal const val LOOK_Y = 0.43f
@@ -45,8 +48,9 @@ private val Face = Track(Step(530, 0f), Step(790, 1f, Pop))
 private val LookX = Track(Step(530, 1f), Step(770, 1f), Step(930, 0f, Turn))
 private val LookY = Track(Step(770, LOOK_Y), Step(930, 0f, Turn))
 private val Lid = Track(Step(800, 1f), Step(845, 0.1f), Step(875, 0.1f), Step(930, 1f))
-private val Hole = Track(Step(960, 0f), Step(OPENING_MILLIS, 1f, Open))
+private val Hole = Track(Step(PUPIL_OPENS_MILLIS, 0f), Step(OPENING_MILLIS, 1f, Open))
 private val Dim = Track(Step(1_090, 0f), Step(1_245, 1f))
+private val Page = Track(Step(1_245, 0f), Step(1_365, 1f))
 
 /**
  * How the logo stands at one moment of the opening; at first, finished and at rest. It is moved rather than made anew,
@@ -77,12 +81,16 @@ internal class OpeningPose {
     var lid = 1f
         private set
 
-    /** 0 while the pupil is a pupil, 1 once it is so wide that the whole app can be seen through it. */
+    /** 0 while the pupil is a pupil, 1 once it is so wide that it takes up the whole screen. */
     var hole = 0f
         private set
 
     /** How far the logo around the pupil has gone dark. */
     var dim = 0f
+        private set
+
+    /** How far the app has come up in the pupil, which is solid while this is 0. */
+    var page = 0f
         private set
 
     fun moveTo(millis: Float) {
@@ -95,5 +103,6 @@ internal class OpeningPose {
         lid = Lid.at(millis)
         hole = Hole.at(millis)
         dim = Dim.at(millis)
+        page = Page.at(millis)
     }
 }
