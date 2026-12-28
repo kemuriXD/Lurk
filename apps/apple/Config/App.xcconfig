@@ -1,6 +1,6 @@
 // Both apps are Lurk.app with one ID: the installers people use tell them apart by platform.
 PRODUCT_NAME = Lurk
-PRODUCT_BUNDLE_IDENTIFIER = io.github.kemurixd.lurk
+PRODUCT_BUNDLE_IDENTIFIER = $(LURK_BUNDLE_ID)
 // Not Lurk, which is the short name for the core's own types.
 PRODUCT_MODULE_NAME = LurkApple
 INFOPLIST_FILE = Config/App-Info.plist
@@ -15,6 +15,9 @@ DEAD_CODE_STRIPPING = YES
 OTHER_LDFLAGS = $(inherited) $(LURK_CORE_FLAGS)
 // AVKit adds the display manager to windows, and nothing else names it at link time.
 OTHER_LDFLAGS[sdk=appletv*] = $(inherited) $(LURK_CORE_FLAGS) -Wl,-needed_framework,AVKit
+
+// The extension is already signed when it is copied into the app.
+COPY_PHASE_STRIP = NO
 
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletv*] = App Icon & Top Shelf Image
