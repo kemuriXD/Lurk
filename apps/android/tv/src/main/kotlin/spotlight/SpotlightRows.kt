@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -34,13 +35,17 @@ import io.github.kemurixd.lurk.android.common.ui.TvCard
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
+import io.github.kemurixd.lurk.android.tv.BuildTurns
 import io.github.kemurixd.lurk.android.tv.R
 import io.github.kemurixd.lurk.android.tv.TvBlock
 import io.github.kemurixd.lurk.android.tv.TvModel
 import io.github.kemurixd.lurk.android.tv.TvSpot
+import io.github.kemurixd.lurk.android.tv.rememberBuilt
+import io.github.kemurixd.lurk.android.tv.rememberFocused
 import io.github.kemurixd.lurk.android.tv.rememberMinute
 import io.github.kemurixd.lurk.android.tv.rememberSlide
 import io.github.kemurixd.lurk.android.tv.tvSpot
+import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.SpotlightRow
 import io.github.kemurixd.lurk.feature.common.key
 import kotlin.math.roundToInt
@@ -72,11 +77,13 @@ internal fun SpotlightRows(
     val page = model.spotlight
     val shelves = page.shelves
     val minute = rememberMinute(now)
+    val turns = remember { BuildTurns() }
     val slide = rememberSlide(shelves.row, shelves.leapt, within = 2)
     Box(modifier.fillMaxSize().rowWindow()) {
-        shelves.drawn.forEach { place ->
-            val row = page.state.rows.getOrNull(place) ?: return@forEach
-            key(row.id) {
+        // Nothing may stand between the loop and the key: the rows would lose their key and be built anew each time.
+        for (place in shelves.drawn.filter { it in page.state.rows.indices }) {
+            key(page.state.rows[place].id) {
+                val row = page.state.rows[place]
                 val below = remember(place, slide) { { place - slide() } }
                 Box(
                     Modifier
@@ -92,7 +99,7 @@ internal fun SpotlightRows(
                             model,
                         )
                     } else {
-                        Cards(row, shelves.rows[place], model, minute)
+                        Cards(row, shelves.rows[place], isInPlace = place == shelves.row, turns, model, minute)
                     }
                 }
             }
@@ -151,33 +158,47 @@ private fun Name(
     )
 }
 
-/** The cards of a row, which run off the right edge of the screen. */
+/** The cards of a row, which run off the right edge of the screen. Unless it [isInPlace] none of them can be seen. */
 @Composable
 private fun Cards(
     row: SpotlightRow,
     shelf: Shelf,
+    isInPlace: Boolean,
+    turns: BuildTurns,
     model: TvModel,
     now: () -> Long,
 ) {
     val slide = rememberSlide(shelf.first, shelf.leapt, within = 2)
+    val built = rememberBuilt(shelf.drawn, if (isInPlace) shelf.seen else IntRange.EMPTY, spare = 1, turns)
     Box(Modifier.offset { IntOffset(-(slide() * CARD_STEP.toPx()).roundToInt(), PICTURES_BELOW.roundToPx()) }) {
-        for (index in shelf.drawn) {
-            val stream = row.streams.getOrNull(index) ?: continue
-            key(stream.key) {
-                val spot = remember { TvSpot.InRow(row.id, stream.key) }
-                TvCard(
-                    stream,
-                    focused = { model.focused == spot },
-                    now,
-                    Modifier
-                        .offset(x = SpaceTokens.Tv.contentStart + CARD_STEP * index)
-                        // A layer of its own, so that a change of the focus doesn't record every card again.
-                        .graphicsLayer()
-                        .tvSpot(spot, model),
-                )
-            }
+        for (index in built.first..minOf(built.last, row.streams.lastIndex)) {
+            key(row.streams[index].key) { RowCard(row.streams[index], index, row.id, model, now) }
         }
     }
+}
+
+/** One channel in its place. On its own, so that a step through the row composes nothing of the cards that stay. */
+@Composable
+private fun RowCard(
+    stream: Stream,
+    index: Int,
+    row: String,
+    model: TvModel,
+    now: () -> Long,
+) {
+    val spot = remember(row, stream.key) { TvSpot.InRow(row, stream.key) }
+    // Not asked of the model while drawing: then every card would be drawn anew with every move of the focus.
+    val focused by model.rememberFocused(spot)
+    TvCard(
+        stream,
+        focused = { focused },
+        now,
+        Modifier
+            .offset(x = SpaceTokens.Tv.contentStart + CARD_STEP * index)
+            // A layer of its own, so that a change of the focus doesn't record every card again.
+            .graphicsLayer()
+            .tvSpot(spot, model),
+    )
 }
 
 /** A row that has not been answered yet. */

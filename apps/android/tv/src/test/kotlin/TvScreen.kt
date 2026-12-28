@@ -78,8 +78,13 @@ internal class TvScreen(
     private fun place(spot: TvSpot): Offset =
         compose.onNodeWithTag(spot.tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot
 
-    fun drawnCards(): Int =
-        (0 until model.live.streams.size).count {
-            compose.onAllNodesWithTag(card(it).tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
+    fun drawnCards(): Int = (0 until model.live.streams.size).count { built(card(it)) != null }
+
+    /** Which node of the screen stands for this, or null without one. One that is built anew gets another number. */
+    fun built(spot: TvSpot): Int? =
+        compose
+            .onAllNodesWithTag(spot.tag, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .firstOrNull()
+            ?.id
 }

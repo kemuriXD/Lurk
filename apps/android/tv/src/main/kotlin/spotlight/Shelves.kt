@@ -38,6 +38,9 @@ internal data class Shelf(
     val drawn: IntRange
         get() = (first - DRAWN_BEFORE).coerceAtLeast(0) until (first + IN_VIEW + DRAWN_AFTER).coerceAtMost(cards.size)
 
+    /** Those of them that can be seen while the row is in its place, with the one that is cut by the edge. */
+    val seen: IntRange get() = first..(first + IN_VIEW).coerceAtMost(cards.lastIndex)
+
     fun focus(card: String): Shelf {
         val place = cards.indexOf(card)
         return if (place < 0) this else at(place).copy(leapt = false, isFresh = false)
