@@ -65,7 +65,13 @@ struct OpeningDrawing {
         let farthest = hypot(max(eye.x, size.width - eye.x), max(eye.y, size.height - eye.y)) + 4 * scale
         let growth = pow(farthest / small, pose.hole)
         var around = context
-        around.clip(to: circle(eye, small * growth), options: .inverse)
+        if pose.app > 0 {
+            // The app fades in under the whole cover and not only in the hole, or the hole's edge would show.
+            var veil = context
+            veil.opacity = 1 - pose.app
+            veil.fill(Path(screen), with: background)
+            around.clip(to: circle(eye, small * growth), options: .inverse)
+        }
         cover(
             screen, at: CGPoint(x: eye.x - (eye.x - corner.x) * growth, y: eye.y - (eye.y - corner.y) * growth),
             unit: unit * growth, in: around

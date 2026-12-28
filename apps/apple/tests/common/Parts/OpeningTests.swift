@@ -101,12 +101,23 @@ struct OpeningTests {
         #expect(abs(letter.height - 118.33 * Geist.pointsPerUnit) <= 2)
     }
 
-    @Test func thePageIsSeenThroughThePupilFirstAndEverywhereAtTheEnd() async throws {
-        let before = try await dots(at: 0.96)
-        #expect(!before.any { $0 == Self.page })
-        let started = try await dots(at: 1.1)
-        let seen = try #require(started.box(of: Self.page))
-        #expect(seen.width < 40 * Geist.pointsPerUnit)
+    /// Not even as a line around the pupil.
+    @Test(arguments: [0.96, 1.1, 1.152, 1.2, 1.244]) func nothingOfThePageIsSeenBeforeTheLogoIsDark(
+        seconds: Double
+    ) async throws {
+        #expect(!(try await dots(at: seconds).any(\.hasSomeOfThePage)))
+    }
+
+    @Test func thePageFadesInThroughThePupilAndIsEverywhereAtTheEnd() async throws {
+        let half = try await dots(at: 1.305)
+        #expect(!half.any { $0 == Self.page })
+        let faint = try #require(half.box(of: Dot(0x87, 0x08, 0x88)))
+        #expect(faint.width > 40 * Geist.pointsPerUnit)
+        #expect(half.any { $0 == Self.background })
+        let full = try await dots(at: 1.365)
+        let seen = try #require(full.box(of: Self.page))
+        #expect(seen.width > faint.width)
+        #expect(full.any { $0 == Self.background })
         #expect(try await dots(at: OpeningPose.length).all { $0 == Self.page })
     }
 
@@ -160,6 +171,9 @@ private struct Dot: Equatable {
         self.green = green
         self.blue = blue
     }
+
+    /// The page has more red than green, and nothing in the logo has. Its edges are off by up to 5.
+    var hasSomeOfThePage: Bool { Int(red) > Int(green) + 10 }
 
     static func == (one: Dot, other: Dot) -> Bool {
         abs(Int(one.red) - Int(other.red)) <= 2 && abs(Int(one.green) - Int(other.green)) <= 2

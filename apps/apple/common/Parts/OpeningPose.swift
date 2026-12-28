@@ -14,8 +14,10 @@ struct OpeningPose: Equatable {
     var lookY = 0.43
     /// How far the eye is open.
     var lid = 1.0
-    /// 0 while the pupil is a pupil, 1 once it is so wide that the whole app can be seen through it.
+    /// 0 while the pupil is a pupil, 1 once it is so wide that it fills the screen.
     var hole = 0.0
+    /// How much of the app shows through the pupil. At 0 the pupil is solid.
+    var app = 0.0
     /// How far the logo around the pupil has gone dark.
     var dim = 0.0
 }
@@ -34,6 +36,7 @@ extension OpeningPose {
         lookY = Self.lookingDown.value(at: seconds)
         lid = Self.blinking.value(at: seconds)
         hole = Self.widening.value(at: seconds)
+        app = Self.showing.value(at: seconds)
         dim = Self.darkening.value(at: seconds)
     }
 
@@ -55,7 +58,11 @@ extension OpeningPose {
     private static let lookingDown = Track([Step(0.77, 0.43), Step(0.93, 0, turn)])
     private static let blinking = Track([Step(0.8, 1), Step(0.845, 0.1), Step(0.875, 0.1), Step(0.93, 1)])
     private static let widening = Track([Step(0.96, 0), Step(length, 1, open)])
-    private static let darkening = Track([Step(1.09, 0), Step(1.245, 1)])
+    private static let darkening = Track([Step(1.09, 0), Step(dark, 1)])
+    private static let showing = Track([Step(dark, 0), Step(1.365, 1)])
+
+    /// When nothing of the logo is left to see. The app doesn't show before that.
+    private static let dark = 1.245
 }
 
 /// A value that is reached at a time, along a curve from the step before.

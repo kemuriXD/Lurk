@@ -8,7 +8,7 @@ struct OpeningPoseTests {
         let pose = OpeningPose(at: millis / 1000)
         let values: [(String, KeyPath<OpeningPose, Double>)] = [
             ("zoom", \.zoom), ("top", \.top), ("foot", \.foot), ("face", \.face), ("lookX", \.lookX),
-            ("lookY", \.lookY), ("lid", \.lid), ("hole", \.hole), ("dim", \.dim),
+            ("lookY", \.lookY), ("lid", \.lid), ("hole", \.hole), ("app", \.app), ("dim", \.dim),
         ]
         for (name, value) in values {
             let isRight = abs(pose[keyPath: value] - wanted[keyPath: value]) < 0.002
@@ -50,8 +50,16 @@ struct OpeningPoseTests {
     @Test func thePupilOpensAndTheLogoGoesDark() {
         expectPose(at: 1100, OpeningPose(lookX: 0, lookY: 0, hole: 0.0564, dim: 0.0645))
         expectPose(at: 1200, OpeningPose(lookX: 0, lookY: 0, hole: 0.1995, dim: 0.7097))
-        expectPose(at: 1300, OpeningPose(lookX: 0, lookY: 0, hole: 0.4798, dim: 1))
-        expectPose(at: 1400, OpeningPose(lookX: 0, lookY: 0, hole: 0.8463, dim: 1))
-        expectPose(at: 1450, OpeningPose(lookX: 0, lookY: 0, hole: 1, dim: 1))
+        expectPose(at: 1300, OpeningPose(lookX: 0, lookY: 0, hole: 0.4798, app: 0.4583, dim: 1))
+        expectPose(at: 1400, OpeningPose(lookX: 0, lookY: 0, hole: 0.8463, app: 1, dim: 1))
+        expectPose(at: 1450, OpeningPose(lookX: 0, lookY: 0, hole: 1, app: 1, dim: 1))
+    }
+
+    @Test func theAppFadesInOnceTheLogoIsDark() {
+        let moments = [(1.152, 0.0), (1.244, 0), (1.245, 0), (1.275, 0.25), (1.305, 0.5), (1.365, 1), (1.4, 1)]
+        for (seconds, app) in moments {
+            #expect(abs(OpeningPose(at: seconds).app - app) < 0.002, "at \(seconds) s")
+        }
+        #expect(OpeningPose(at: 1.245).dim == 1)
     }
 }
