@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
@@ -34,6 +35,12 @@ private const val PIECES_KEPT = 3
 
 /** From a piece's recording to its place in the playlist: with 2 s pieces, streams were measured up to 11 s behind. */
 private val ON_ITS_WAY = 4.seconds
+
+/** The same, counted from when the newest piece is first seen: its load, and pieces that come unevenly. */
+private val AFTER_NEWEST = 3.seconds
+
+/** The ends that count, from the last playlists. The picture needs about as many pieces to get to a new one. */
+private const val ENDS_KEPT = 6
 
 /** The pieces of both services, until the stream's own playlist has been read. */
 private val USUAL_PIECE = 2.seconds
@@ -55,6 +62,7 @@ private val USUAL_PIECE = 2.seconds
 @Suppress("TooManyFunctions")
 class ApplePlayerEngine internal constructor(
     private val dispatchers: DispatcherProvider,
+    private val clock: Clock = Clock.System,
 ) : PlayerEngine {
     /** [firstId] is the first load of the same [session]: a renewed grant loads again within one session. */
     private class Load(
@@ -65,11 +73,18 @@ class ApplePlayerEngine internal constructor(
         var play: Boolean,
         var target: Duration?,
         var piece: Duration?,
+        val ends: ArrayDeque<NewestEnd>,
     ) {
         /** Null while AVPlayer's own distance is far enough, which is the one that was measured to play smoothly. */
         val behindLive: Double?
             get() = target?.takeIf { it > (piece ?: USUAL_PIECE) * PIECES_KEPT }?.toDouble(DurationUnit.SECONDS)
     }
+
+    /** The [end] of a playlist by the stream's dates, and its [age] on the device's clock when it was first seen. */
+    private class NewestEnd(
+        val end: Instant,
+        val age: Duration,
+    )
 
     private var player: ApplePlayer? = null
     private var current: Load? = null
@@ -114,7 +129,11 @@ class ApplePlayerEngine internal constructor(
         val load = withContext(dispatchers.main) { loadFor(id) }
         if (real == null || load == null) return null
         return load.session.fetch(real).getOrNull()?.let { text ->
-            typicalPiece(text)?.let { withContext(dispatchers.main) { onPiece(id, it) } }
+            val now = clock.now()
+            typicalPiece(text)?.let { piece ->
+                val end = newestEnd(text)?.let { NewestEnd(it, now - it) }
+                withContext(dispatchers.main) { onPieces(id, piece, end) }
+            }
             applePlaylist(text, real)
         }
     }
@@ -211,10 +230,18 @@ class ApplePlayerEngine internal constructor(
 
     override fun setLiveTuning(tuning: LiveTuning) = retune { it.target = tuning.targetOffset }
 
+    /**
+     * The delay is counted from the stream's own dates. Those can be a minute late for good, as after a lost
+     * connection, or the device's clock can be fast. Both show in the age of the newest piece, and no jump makes up
+     * for them.
+     */
     override fun nearestToLive(
         target: Duration,
         segment: Duration,
-    ): Duration = maxOf(target, segment * PIECES_KEPT) + ON_ITS_WAY
+    ): Duration {
+        val age = current?.ends?.maxOfOrNull { it.age } ?: Duration.ZERO
+        return maxOf(target, segment * PIECES_KEPT) + maxOf(ON_ITS_WAY, age + AFTER_NEWEST)
+    }
 
     override fun stop() {
         if (current == null) return
@@ -243,7 +270,17 @@ class ApplePlayerEngine internal constructor(
     ) {
         val before = current?.takeIf { it.session === session }
         val id = ++lastId
-        val load = Load(id, before?.firstId ?: id, session, address, play, target, before?.piece)
+        val load =
+            Load(
+                id,
+                before?.firstId ?: id,
+                session,
+                address,
+                play,
+                target,
+                before?.piece,
+                before?.ends ?: ArrayDeque(),
+            )
         // All of it first: a player may report from inside the call.
         current = load
         mutableState.value = if (play) EngineState.Buffering else EngineState.Paused
@@ -264,11 +301,17 @@ class ApplePlayerEngine internal constructor(
      */
     private fun loadFor(id: Int): Load? = current?.takeIf { id in it.firstId..it.id }
 
-    private fun onPiece(
+    private fun onPieces(
         id: Int,
         piece: Duration,
+        newest: NewestEnd?,
     ) {
         val load = loadFor(id) ?: return
+        // An end that was seen before only gets older: the stream stands still, or another quality lists it too.
+        if (newest != null && load.ends.none { it.end == newest.end }) {
+            load.ends += newest
+            if (load.ends.size > ENDS_KEPT) load.ends.removeFirst()
+        }
         if (load.piece != piece) retune { it.piece = piece }
         mutableStats.update { (it ?: NO_STATS).copy(segment = piece) }
     }

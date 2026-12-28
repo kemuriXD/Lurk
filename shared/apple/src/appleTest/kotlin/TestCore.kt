@@ -29,6 +29,8 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.setMain
 import org.koin.dsl.module
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 internal const val KICK_MASTER_URL = "https://playback.example/v1/master.m3u8?token=secret"
 internal const val KICK_MEDIA_URL = "https://playback.example/v1/video.m3u8"
@@ -101,6 +103,15 @@ internal fun TestScope.testCore(
         },
     ).also { core -> backgroundScope.coroutineContext.job.invokeOnCompletion { core.close() } }
 }
+
+/** The media playlist of [kickIsLive] with three dated pieces of 2 s, the newest of which ends at [end]. */
+internal fun MockRequestHandleScope.respondPieces(end: Instant): HttpResponseData =
+    respond(
+        (2 downTo 0).joinToString("", "#EXTM3U\n#EXT-X-TARGETDURATION:6\n") {
+            val start = end - 2.seconds * (it + 1)
+            "#EXT-X-PROGRAM-DATE-TIME:$start\n#EXTINF:2.000,live\nhttps://pieces.example/$it.ts\n"
+        },
+    )
 
 /** What the shared controller would hand its engine for [channel]. */
 internal suspend fun LurkCore.resolved(channel: ChannelRef): ResolvedStream =

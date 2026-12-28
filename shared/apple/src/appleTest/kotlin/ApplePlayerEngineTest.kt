@@ -29,6 +29,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -48,7 +49,12 @@ class ApplePlayerEngineTest {
         reply: Reply,
     ) {
         val core = test.testCore(reply = reply)
-        val engine = ApplePlayerEngine(TestDispatchers(StandardTestDispatcher(test.testScheduler)))
+        var now = Instant.fromEpochSeconds(1_700_000_000)
+        private val clock =
+            object : Clock {
+                override fun now() = this@Rig.now
+            }
+        val engine = ApplePlayerEngine(TestDispatchers(StandardTestDispatcher(test.testScheduler)), clock)
 
         suspend fun stream(): ResolvedStream = core.resolved(KICK_CHANNEL)
     }
@@ -432,6 +438,90 @@ class ApplePlayerEngineTest {
         engineTest { rig ->
             assertEquals(10.seconds, rig.engine.nearestToLive(5.seconds, 2.seconds))
             assertEquals(13.seconds, rig.engine.nearestToLive(9.seconds, 2.seconds))
+        }
+
+    /** Where the newest piece ends in the playlists of [datedTest]; null for one without dates. */
+    private var end: Instant? = null
+
+    private fun datedTest(block: suspend TestScope.(engine: ApplePlayerEngine, rig: Rig) -> Unit) =
+        loadedTest(reply = { request ->
+            end?.takeIf { request.url.toString() == KICK_MEDIA_URL }?.let { respondPieces(it) } ?: kickIsLive(request)
+        }, block = block)
+
+    /** A playlist comes whose newest piece ended [age] ago by the device's clock. */
+    private suspend fun Rig.playlist(age: Duration) {
+        end = now - age
+        assertNotNull(engine.playlist(player.id, playerAddress(KICK_MEDIA_URL)))
+    }
+
+    private fun Rig.nearest() = engine.nearestToLive(5.seconds, 2.seconds)
+
+    /** Dates that are a minute old are no reason to be behind: that is as near as the stream can be played. */
+    @Test
+    fun datesThatAreLateCountAsNearToLive() =
+        datedTest { _, rig ->
+            rig.playlist(age = 60.seconds)
+
+            assertEquals(69.seconds, rig.nearest())
+            assertEquals(76.seconds, rig.engine.nearestToLive(13.seconds, 2.seconds))
+        }
+
+    @Test
+    fun aHealthyStreamIsAsNearAsWithoutDates() =
+        datedTest { _, rig ->
+            assertNotNull(rig.engine.playlist(player.id, playerAddress(KICK_MEDIA_URL)))
+            assertEquals(10.seconds, rig.nearest())
+
+            // The last is an ad that is dated ahead, or a clock that is slow.
+            for (age in listOf(0.5.seconds, 1.seconds, (-30).seconds)) {
+                rig.playlist(age)
+                assertEquals(10.seconds, rig.nearest())
+            }
+        }
+
+    /** The age of a stream that stands still grows with every look at it, and the picture really falls behind then. */
+    @Test
+    fun aPlaylistThatGetsNoPiecesChangesNothing() =
+        datedTest { _, rig ->
+            rig.playlist(age = 2.seconds)
+            repeat(10) {
+                rig.now += 2.seconds
+                assertNotNull(rig.engine.playlist(player.id, playerAddress(KICK_MEDIA_URL)))
+            }
+
+            assertEquals(11.seconds, rig.nearest())
+        }
+
+    /** The picture has the old dates until it comes to the new pieces, three pieces and a load later. */
+    @Test
+    fun datesThatGetRightAgainCountOnceTheyAreOnScreen() =
+        datedTest { _, rig ->
+            rig.playlist(age = 60.seconds)
+            repeat(5) {
+                rig.now += 2.seconds
+                rig.playlist(age = 1.seconds)
+                assertEquals(69.seconds, rig.nearest())
+            }
+            rig.now += 2.seconds
+            rig.playlist(age = 1.seconds)
+            assertEquals(10.seconds, rig.nearest())
+
+            rig.now += 2.seconds
+            rig.playlist(age = 60.seconds)
+            assertEquals(69.seconds, rig.nearest())
+        }
+
+    @Test
+    fun onlyTheSameSessionKeepsWhatWasMeasured() =
+        datedTest { engine, rig ->
+            val stream = rig.stream()
+            engine.prepare(stream, options())
+            rig.playlist(age = 60.seconds)
+
+            engine.prepare(stream.copy(masterUrl = "$KICK_MASTER_URL&new=1"), options())
+            assertEquals(69.seconds, rig.nearest())
+            engine.prepare(rig.stream(), options())
+            assertEquals(10.seconds, rig.nearest())
         }
 
     @Test

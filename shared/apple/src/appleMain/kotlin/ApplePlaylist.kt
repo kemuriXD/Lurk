@@ -4,6 +4,7 @@ import platform.Foundation.NSURL
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private const val PLAYER_SCHEME = "lurkhls://"
 private const val HTTPS = "https://"
@@ -15,6 +16,7 @@ private const val PLAIN = "http/"
 private const val MASTER_MARK = "#EXT-X-STREAM-INF"
 private const val TARGET = "#EXT-X-TARGETDURATION:"
 private const val PIECE = "#EXTINF:"
+private const val DATE = "#EXT-X-PROGRAM-DATE-TIME:"
 
 /** What the services add about pieces that aren't finished. */
 private val announced = listOf("#EXT-X-TWITCH-PREFETCH:", "#EXT-X-PREFETCH:")
@@ -106,6 +108,34 @@ internal fun typicalPiece(text: String): Duration? =
         .sorted()
         .toList()
         .let { it.getOrNull(it.size / 2)?.seconds }
+
+/**
+ * When the newest finished piece of the playlist [text] ended by the stream's own dates; null without one that can be
+ * read. A piece without a date follows on the one before it.
+ */
+internal fun newestEnd(text: String): Instant? {
+    var end: Instant? = null
+    var length = Duration.ZERO
+    for (line in text.lineSequence()) {
+        val piece = pieceSeconds(line)
+        when {
+            line.startsWith(DATE) -> {
+                end = Instant.parseOrNull(line.removePrefix(DATE).trim())
+            }
+
+            piece != null -> {
+                length = piece.seconds
+            }
+
+            // Its address closes a piece, and what is said about it may come in any order.
+            line.isNotBlank() && !line.startsWith("#") -> {
+                end = end?.plus(length)
+                length = Duration.ZERO
+            }
+        }
+    }
+    return end
+}
 
 private fun pieceSeconds(line: String): Double? =
     line
