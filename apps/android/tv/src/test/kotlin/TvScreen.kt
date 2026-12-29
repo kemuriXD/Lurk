@@ -32,7 +32,9 @@ internal class TvScreen(
     fun open(state: TopLiveUiState = live()) {
         model.openingEnded()
         model.show(state)
-        compose.setContent { LurkTheme { TvFrame(model, now = NOW::toEpochMilliseconds) } }
+        compose.setContent {
+            LurkTheme { TvFrame(model, now = NOW::toEpochMilliseconds, keyTime = compose.mainClock::currentTime) }
+        }
     }
 
     /** Spotlight with the focus where it opens. */

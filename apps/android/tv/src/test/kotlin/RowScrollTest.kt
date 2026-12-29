@@ -91,7 +91,7 @@ class RowScrollTest {
         }
         compose.waitForIdle()
         val row = tv.model.grid.row
-        assertTrue("only $row rows", row in 10..40)
+        assertTrue("only $row rows", row in 7..11)
         assertOnRow(row)
     }
 

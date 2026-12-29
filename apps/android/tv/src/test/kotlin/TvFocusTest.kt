@@ -1,6 +1,7 @@
 package io.github.kemurixd.lurk.android.tv
 
 import android.app.Application
+import android.view.KeyEvent
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
@@ -33,6 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /** Something always has the focus, and only the viewer moves it. */
 @RunWith(RobolectricTestRunner::class)
@@ -212,7 +214,7 @@ class TvFocusTest {
         tv.open(live(200))
         compose.onRoot().performKeyInput {
             keyDown(Key.DirectionDown)
-            repeat(20) {
+            repeat(30) {
                 advanceEventTime(130)
                 tv.model.show(live(streams = List(200) { i -> channel(i).copy(viewers = it.toLong()) }))
             }
@@ -223,6 +225,48 @@ class TvFocusTest {
         assertTrue("only $row rows", row > 20)
         tv.assertFocused(card(row * 3))
         assertEquals(92f, tv.top(row * 3), 0.5f)
+    }
+
+    private fun TvKeys.arrow(
+        repeat: Int = 0,
+        code: Int = KeyEvent.KEYCODE_DPAD_DOWN,
+    ) = on(ComposeKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, repeat)))
+
+    @Test
+    fun aHeldButtonMovesEvery120Milliseconds() {
+        var now = 0L
+        tv.model.openingEnded()
+        tv.model.show(live(200))
+        val keys = TvKeys(tv.model) { now }
+        // How far apart the moves came.
+        val moves = mutableListOf<Long>()
+        repeat(31) {
+            now = it * 40L
+            val before = tv.model.grid.row
+            assertTrue("the system never gets an arrow", keys.arrow(repeat = it))
+            if (tv.model.grid.row > before) moves += now
+        }
+        assertTrue("$moves", moves.size in 10..11)
+        assertTrue("$moves", moves.zipWithNext().all { (a, b) -> b - a >= 120 })
+    }
+
+    @Test
+    fun quickSinglePressesAllCount() {
+        var now = 0L
+        tv.model.openingEnded()
+        tv.model.show(live(200))
+        val keys = TvKeys(tv.model) { now }
+        repeat(10) {
+            keys.arrow()
+            now += 40
+        }
+        assertEquals(10, tv.model.grid.row)
+
+        // Another button right after a held one doesn't wait either.
+        keys.arrow(repeat = 1)
+        now += 10
+        keys.arrow(code = KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(1, tv.model.grid.index % 3)
     }
 
     @Test

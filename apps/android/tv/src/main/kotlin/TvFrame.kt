@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.android.tv
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,15 +27,17 @@ import io.github.kemurixd.lurk.feature.common.TvBackStep
  * The pages with the menu beside them, and over them while it is open.
  *
  * For the system the whole frame is the one thing with the focus, so no key is lost while cards come and go. What the
- * viewer sees focused is up to [model]. [now] is the time in milliseconds.
+ * viewer sees focused is up to [model]. [now] is the time in milliseconds, and [keyTime] a clock for how long a key is
+ * held.
  */
 @Composable
 internal fun TvFrame(
     model: TvModel,
     now: () -> Long,
     modifier: Modifier = Modifier,
+    keyTime: () -> Long = SystemClock::uptimeMillis,
 ) {
-    val keys = remember(model) { TvKeys(model) }
+    val keys = remember(model) { TvKeys(model, keyTime) }
     val focus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     // The system may take the focus away, for example with a window of its own.

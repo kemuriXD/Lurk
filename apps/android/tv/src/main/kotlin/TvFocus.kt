@@ -92,21 +92,42 @@ internal val Moves =
 /** Its middle button, and Enter on a keyboard. */
 internal val Presses = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
-/** What the remote's keys do. A held arrow goes on moving; a press counts once, when the key comes up again. */
+/** How far apart the moves of a held arrow are in Browse, at least. */
+private const val HELD_MILLIS = 120L
+
+/**
+ * What the remote's keys do. A held arrow goes on moving; a press counts once, when the key comes up again.
+ *
+ * A held arrow repeats faster than a slow TV can build the rows of Browse, so some of the repeats are left out there. A
+ * press of its own always counts. [now] is a clock in milliseconds.
+ */
 internal class TvKeys(
     private val model: TvModel,
+    private val now: () -> Long,
 ) {
+    private var movedAt = 0L
+
     fun on(event: KeyEvent): Boolean {
         val way = Moves[event.key]
         val down = event.type == KeyEventType.KeyDown
         when {
-            way != null -> if (down) model.move(way)
+            way != null -> if (down) move(way, isHeld = event.nativeKeyEvent.repeatCount > 0)
             event.key !in Presses -> return false
             down -> if (event.nativeKeyEvent.repeatCount == 0) model.pressed = model.focused
             else -> release()
         }
         // The arrows are never left to the system, which would look for something to focus by itself.
         return true
+    }
+
+    private fun move(
+        way: TvMove,
+        isHeld: Boolean,
+    ) {
+        val time = now()
+        if (isHeld && model.place == TvPlace.BROWSE && time - movedAt < HELD_MILLIS) return
+        movedAt = time
+        model.move(way)
     }
 
     private fun release() {
