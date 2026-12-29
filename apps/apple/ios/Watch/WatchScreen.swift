@@ -25,6 +25,7 @@ struct WatchScreen: View {
         .frame(width: screen.width, height: screen.height)
         .accessibilityElement(children: .contain)
         .accessibilityAction(.escape) { watch.close() }
+        .countsControlsTimeAnew(for: watch)
         .onAppear { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }
         .onDisappear { UIDevice.current.endGeneratingDeviceOrientationNotifications() }
     }

@@ -1,4 +1,5 @@
 import LurkShared
+import UIKit
 
 @testable import LurkApple
 
@@ -74,3 +75,8 @@ func watchState(
         switching: switching, switchTo: switchTo
     )
 }
+
+/// What the system says when VoiceOver or Switch Control is turned on or off.
+let steppingNotices = [
+    UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.switchControlStatusDidChangeNotification,
+]

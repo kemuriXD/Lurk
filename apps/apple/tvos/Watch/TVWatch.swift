@@ -33,6 +33,7 @@ struct TVWatch: View {
         .onMoveCommand { _ in remote.moved() }
         .onPlayPauseCommand { remote.playPause() }
         .onExitCommand { remote.back() }
+        .countsControlsTimeAnew(for: watch)
         .onChange(of: snapshot) { _, next in remote.show(next) }
         .onChange(of: focused) { _, spot in remote.reached(spot) }
         .task(id: remote.wish) { await follow(remote.wish) }

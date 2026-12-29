@@ -8,16 +8,18 @@ import kotlin.time.Duration.Companion.seconds
 private val PHONE_CONTROLS_STAY = 3.seconds
 private val TV_CONTROLS_STAY = 5.seconds
 
-/** UIKit has no recommended time to ask for, so this is what Android's screen reader users get. */
-private val STEPPED_THROUGH_STAY = 10.seconds
-
-/** How long the player's controls stay after the last press. Reaching for a remote takes longer than for a screen. */
+/**
+ * How long the player's controls stay after the last press. Reaching for a remote takes longer than for a screen.
+ *
+ * [steppedThrough] has no limit: a step from one button to the next is no press, so the controls would go while
+ * they are still being read. The viewer hides them.
+ */
 internal fun controlsStay(
     tv: Boolean,
     steppedThrough: Boolean,
 ): Duration =
     when {
-        steppedThrough -> STEPPED_THROUGH_STAY
+        steppedThrough -> Duration.INFINITE
         tv -> TV_CONTROLS_STAY
         else -> PHONE_CONTROLS_STAY
     }

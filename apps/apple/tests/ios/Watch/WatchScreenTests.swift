@@ -28,6 +28,15 @@ struct WatchScreenTests {
         #expect(page.labels().contains("Pause"))
     }
 
+    /// How long they stay depends on it, and the core asks only at a press.
+    @Test func turningVoiceOverOnOrOffCountsTheControlsTimeAnew() async throws {
+        let page = try await WatchPage()
+        defer { page.close() }
+        await page.show(watchState(stream))
+        for name in steppingNotices { NotificationCenter.default.post(name: name, object: nil) }
+        #expect(page.feed.asked == ["open PixelHarbor", "press", "press"])
+    }
+
     @Test(arguments: [WatchPage.upright, WatchPage.sideways])
     func theArrowLeaves(size: CGSize) async throws {
         let page = try await WatchPage(size: size)
