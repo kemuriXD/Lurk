@@ -25,7 +25,8 @@ import kotlin.time.TimeSource
 
 /**
  * Spotlight: the biggest live channels, then the biggest categories of all services, under one picked channel. It
- * opens on the biggest channel. The pick follows focus once that has rested for a moment.
+ * opens on the biggest channel. The pick follows focus once that has rested for a moment. Focus that goes on to no
+ * channel of the same row, which is where Watch is, takes the card it passed at once.
  *
  * A row is requested when it is the next one below focus. While [state] is collected, the requested rows are asked for
  * again each minute, and as soon as a lost network returns. Such a refresh only changes numbers in place: channels and
@@ -49,6 +50,9 @@ class SpotlightViewModel(
     /** The request in flight for each row, and for the category lists, by ID. */
     private val requests = mutableMapOf<String, Job>()
     private var picking: Job? = null
+
+    /** The card that becomes the pick once focus has rested on it. */
+    private var waiting: SpotlightIntent.Focus? = null
 
     private val content: StateFlow<SpotlightUiState> =
         combine(board, network.isOnline) { held, online -> held.uiState(ids, online) }
@@ -91,12 +95,24 @@ class SpotlightViewModel(
         board.update { it.copy(focused = row) }
         loadAhead()
         picking?.cancel()
-        if (stream == null) return
+        val passed = waiting
+        waiting = null
+        if (stream == null) {
+            // Watch belongs to the card passed last in its row, however briefly. One in another row is dropped.
+            if (passed?.row == row) pick(passed.stream)
+            return
+        }
+        waiting = SpotlightIntent.Focus(row, stream)
         picking =
             viewModelScope.launch {
                 delay(PICK_AFTER)
-                board.update { it.copy(picked = stream) }
+                waiting = null
+                pick(stream)
             }
+    }
+
+    private fun pick(stream: String?) {
+        board.update { it.copy(picked = stream) }
     }
 
     /** The first opening loads the top of the page. A later one takes the latest order, and asks again if due. */
