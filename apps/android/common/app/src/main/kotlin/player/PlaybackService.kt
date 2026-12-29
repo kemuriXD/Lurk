@@ -145,7 +145,7 @@ class PlaybackService :
                     spec.rebufferBufferMs,
                 ).build()
         return ExoPlayer
-            .Builder(this)
+            .Builder(this, LurkRenderersFactory(this))
             .setLoadControl(loads)
             .setLivePlaybackSpeedControl(tuner)
             .setMediaSourceFactory(HlsMediaSource.Factory(PlayerDataSourceFactory(current, http)))
