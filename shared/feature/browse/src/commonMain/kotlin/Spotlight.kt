@@ -28,7 +28,7 @@ data class SpotlightRow(
 )
 
 sealed class SpotlightIntent {
-    /** Focus is in [row], on the channel keyed [stream] or on no channel. */
+    /** Focus is in [row], on the channel keyed [stream], or on no channel: on Watch, or on a row still loading. */
     data class Focus(
         val row: String,
         val stream: String?,
