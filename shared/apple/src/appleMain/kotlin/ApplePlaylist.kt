@@ -15,8 +15,8 @@ private const val PLAIN = "http/"
 
 private const val MASTER_MARK = "#EXT-X-STREAM-INF"
 private const val TARGET = "#EXT-X-TARGETDURATION:"
-private const val PIECE = "#EXTINF:"
-private const val DATE = "#EXT-X-PROGRAM-DATE-TIME:"
+internal const val PIECE = "#EXTINF:"
+internal const val DATE = "#EXT-X-PROGRAM-DATE-TIME:"
 
 /** What the services add about pieces that aren't finished. */
 private val announced = listOf("#EXT-X-TWITCH-PREFETCH:", "#EXT-X-PREFETCH:")
@@ -137,7 +137,7 @@ internal fun newestEnd(text: String): Instant? {
     return end
 }
 
-private fun pieceSeconds(line: String): Double? =
+internal fun pieceSeconds(line: String): Double? =
     line
         .takeIf { it.startsWith(PIECE) }
         ?.removePrefix(PIECE)

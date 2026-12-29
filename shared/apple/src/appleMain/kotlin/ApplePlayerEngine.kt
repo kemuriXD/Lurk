@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.apple
 
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.getOrNull
+import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.player.EngineError
 import io.github.kemurixd.lurk.feature.player.EngineState
 import io.github.kemurixd.lurk.feature.player.PlaybackStats
@@ -74,6 +75,8 @@ class ApplePlayerEngine internal constructor(
         var target: Duration?,
         var piece: Duration?,
         val ends: ArrayDeque<NewestEnd>,
+        /** Null for Twitch: what is known about its ads has the dates of its playlists. */
+        val dates: KickDates?,
     ) {
         /** Null while AVPlayer's own distance is far enough, which is the one that was measured to play smoothly. */
         val behindLive: Double?
@@ -114,7 +117,7 @@ class ApplePlayerEngine internal constructor(
         val load = current
         if (load != null) this.player?.unload()
         this.player = player
-        if (load != null) start(load.session, load.address, load.play, load.target)
+        if (load != null) start(load.session, load.address, load.play, load.target, load.dates)
     }
 
     /**
@@ -128,8 +131,9 @@ class ApplePlayerEngine internal constructor(
         val real = realAddress(address)
         val load = withContext(dispatchers.main) { loadFor(id) }
         if (real == null || load == null) return null
-        return load.session.fetch(real).getOrNull()?.let { text ->
+        return load.session.fetch(real).getOrNull()?.let { fetched ->
             val now = clock.now()
+            val text = load.dates?.let { withContext(dispatchers.main) { it.corrected(fetched, real) } } ?: fetched
             typicalPiece(text)?.let { piece ->
                 val end = newestEnd(text)?.let { NewestEnd(it, now - it) }
                 withContext(dispatchers.main) { onPieces(id, piece, end) }
@@ -200,7 +204,9 @@ class ApplePlayerEngine internal constructor(
         start: StartOptions,
     ) {
         currentCoroutineContext().ensureActive()
-        if (!closed) start(stream.session, playerAddress(stream.masterUrl), start.play, start.tuning.targetOffset)
+        if (closed) return
+        val dates = if (stream.channel.platform == Platform.KICK) KickDates() else null
+        start(stream.session, playerAddress(stream.masterUrl), start.play, start.tuning.targetOffset, dates)
     }
 
     override fun play() {
@@ -267,6 +273,7 @@ class ApplePlayerEngine internal constructor(
         address: String,
         play: Boolean,
         target: Duration?,
+        dates: KickDates?,
     ) {
         val before = current?.takeIf { it.session === session }
         val id = ++lastId
@@ -280,6 +287,7 @@ class ApplePlayerEngine internal constructor(
                 target,
                 before?.piece,
                 before?.ends ?: ArrayDeque(),
+                before?.dates ?: dates,
             )
         // All of it first: a player may report from inside the call.
         current = load

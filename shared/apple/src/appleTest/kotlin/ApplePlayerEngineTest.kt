@@ -456,6 +456,54 @@ class ApplePlayerEngineTest {
 
     private fun Rig.nearest() = engine.nearestToLive(5.seconds, 2.seconds)
 
+    /** Kick dates the last of these pieces a second too early, 2 s after [start] in place of 3. */
+    private fun misdatedTest(
+        start: Instant,
+        block: suspend TestScope.(engine: ApplePlayerEngine, rig: Rig) -> Unit,
+    ) = loadedTest(reply = { request ->
+        if (request.url.toString() == KICK_MEDIA_URL) {
+            respond(
+                "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:500\n" +
+                    "#EXT-X-PROGRAM-DATE-TIME:$start\n#EXTINF:3.000,live\nhttps://pieces.example/500.ts\n" +
+                    "#EXT-X-PROGRAM-DATE-TIME:${start + 2.seconds}\n#EXTINF:2.000,live\n" +
+                    "https://pieces.example/501.ts\n",
+            )
+        } else {
+            kickIsLive(request)
+        }
+    }, block = block)
+
+    private suspend fun ApplePlayerEngine.dates(): List<Instant> {
+        val text = assertNotNull(playlist(player.id, playerAddress(KICK_MEDIA_URL)))
+        return text.lines().filter { "DATE-TIME:" in it }.map { Instant.parse(it.substringAfter("DATE-TIME:")) }
+    }
+
+    @Test
+    fun kicksDatesAreCorrectedForThePictureAndForLive() {
+        val start = Instant.fromEpochSeconds(1_700_000_000)
+        misdatedTest(start) { engine, rig ->
+            rig.now = start + 15.seconds
+
+            assertEquals(listOf(start, start + 3.seconds), engine.dates())
+            // The newest piece ended 10 s ago, not 11.
+            assertEquals(19.seconds, rig.nearest())
+
+            engine.prepare(rig.stream(), options())
+            assertEquals(listOf(start, start + 3.seconds), engine.dates(), "in the next stream too")
+        }
+    }
+
+    /** What is known about Twitch's ads has the dates of its playlists, so those have to stay. */
+    @Test
+    fun twitchsDatesStayAsTheyAre() {
+        val start = Instant.fromEpochSeconds(1_700_000_000)
+        misdatedTest(start) { engine, rig ->
+            engine.prepare(rig.stream().copy(channel = ChannelRef(Platform.TWITCH, "somechannel")), options())
+
+            assertEquals(listOf(start, start + 2.seconds), engine.dates())
+        }
+    }
+
     /** Dates that are a minute old are no reason to be behind: that is as near as the stream can be played. */
     @Test
     fun datesThatAreLateCountAsNearToLive() =
