@@ -2,16 +2,20 @@ package io.github.kemurixd.lurk.android.tv.spotlight
 
 import android.app.Application
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import io.github.kemurixd.lurk.android.tv.SpotlightRows
 import io.github.kemurixd.lurk.android.tv.TV
@@ -111,6 +115,27 @@ class TvSpotlightTest {
         tv.assertFocused(TvSpot.Watch)
         assertEquals(ROW, tv.top(inRow(0, 0)), 0.5f)
     }
+
+    @Test
+    fun noTitleOfTheNextRowIsInView() {
+        tv.openSpotlight()
+        tv.press(Key.DirectionDown)
+        listOf("Just Chatting", "Chess").forEach { next ->
+            val title = compose.onAllNodesWithText(next).fetchSemanticsNodes().filter { it.isHeading }
+            assertEquals(next, 1, title.size)
+            val top =
+                with(compose.density) {
+                    title
+                        .single()
+                        .positionInRoot.y
+                        .toDp()
+                }
+            assertTrue("$next at $top", top >= 540.dp)
+            tv.press(Key.DirectionDown)
+        }
+    }
+
+    private val SemanticsNode.isHeading get() = config.contains(SemanticsProperties.Heading)
 
     @Test
     fun aRowIsPassedToItsEndAndOnlyWhatIsNearIsDrawn() {
