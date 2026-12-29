@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -42,7 +48,9 @@ import kotlin.time.Instant
  * One live channel of a TV list: its picture with the viewers and the running time on it, and under it whose it is and
  * what is on. Everything stands where it is drawn, whatever the names are. A screen reader hears one sentence.
  *
- * [focused] is asked only while drawing. [now] is the time in milliseconds; as a state it may change every minute.
+ * The card that is [focused] is a little larger than the others, with a line around it. Only its layers change on the
+ * way there, so nothing is composed or drawn anew. [now] is the time in milliseconds; as a state it may change every
+ * minute.
  */
 @Composable
 fun TvCard(
@@ -52,13 +60,21 @@ fun TvCard(
     modifier: Modifier = Modifier,
 ) {
     val said = remember(stream) { stream.spoken }
+    val lift = rememberLift(focused)
+    val space = SpaceTokens.Tv
     Column(
-        modifier.width(SpaceTokens.Tv.pictureWidth).semantics(mergeDescendants = true) { contentDescription = said },
+        modifier.width(space.pictureWidth).semantics(mergeDescendants = true) { contentDescription = said },
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Picture(stream, focused, now)
+        Picture(stream, lift, now)
         Row(
-            Modifier.height(36.dp),
+            // The names keep their size and go with the edges of the picture.
+            Modifier
+                .graphicsLayer {
+                    val out = (lift.scale - 1f) / 2
+                    translationX = -out * space.pictureWidth.toPx()
+                    translationY = out * space.pictureHeight.toPx()
+                }.height(36.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
@@ -71,19 +87,65 @@ fun TvCard(
 @Composable
 private fun Picture(
     stream: Stream,
-    focused: () -> Boolean,
+    lift: Lift,
     now: () -> Long,
 ) {
     val space = SpaceTokens.Tv
     Box(
         Modifier
-            .testTag(TvCardTags.PICTURE)
-            .size(space.pictureWidth, space.pictureHeight)
-            .tvFocus(FocusLook.OUTLINE, space.pictureCorner, focused = focused)
+            .graphicsLayer {
+                scaleX = lift.scale
+                scaleY = lift.scale
+            }.testTag(TvCardTags.PICTURE)
+            .size(space.pictureWidth, space.pictureHeight),
+    ) {
+        PictureItself(stream, now)
+        Outline(lift, Modifier.matchParentSize())
+    }
+}
+
+/** How much brighter the chosen picture is where nothing may grow. */
+private const val LIGHT = 0.08f
+
+@Composable
+private fun Outline(
+    lift: Lift,
+    modifier: Modifier = Modifier,
+) {
+    val corner = SpaceTokens.Tv.pictureCorner
+    Spacer(
+        modifier
+            .graphicsLayer {
+                alpha = lift.line
+                // The line lies outside of this. A layer that is blended as a whole would cut it off.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }.drawBehind {
+                if (lift.isStill) drawRoundRect(Color.White, alpha = LIGHT, cornerRadius = CornerRadius(corner.toPx()))
+            }.tvFocus(FocusLook.OUTLINE, corner) { true },
+    )
+}
+
+@Composable
+private fun PictureItself(
+    stream: Stream,
+    now: () -> Long,
+) {
+    val space = SpaceTokens.Tv
+    Box(
+        Modifier
+            .fillMaxSize()
             .clip(RoundedCornerShape(space.pictureCorner))
             .background(Tokens.color.surface),
     ) {
-        stream.thumbnailUrl?.let { Preview(it, stream.channel, Modifier.matchParentSize(), ContentScale.Crop) }
+        stream.thumbnailUrl?.let {
+            Preview(
+                it,
+                stream.channel,
+                Modifier.matchParentSize(),
+                ContentScale.Crop,
+                fadesIn = true,
+            )
+        }
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(7.dp)) {
             Label(Modifier.testTag(TvCardTags.VIEWERS)) {
                 // The dot is half as wide as the whole, which is made for a ring around it.

@@ -46,15 +46,15 @@ internal fun Modifier.tvSpot(
         if (chosen != null) selected = chosen
     }
 
-/** A button shows that it is held down. A card does so by itself, with its movement of the focus. */
+/** Shows that it is held down, in a layer of its own. */
 private fun Modifier.givingWay(
     spot: TvSpot,
     model: TvModel,
 ): Modifier =
-    if (spot is TvSpot.Card || spot is TvSpot.InRow || spot == TvSpot.Loading) {
-        this
-    } else {
-        pressed(spot, Press.BUTTON) { model.pressed == spot }
+    when {
+        spot.isWaiting -> this
+        spot is TvSpot.Card || spot is TvSpot.InRow -> pressed(spot, Press.CARD) { model.pressed == spot }
+        else -> pressed(spot, Press.BUTTON) { model.pressed == spot }
     }
 
 /** Whether something is on its way here, so that there is nothing to press. */

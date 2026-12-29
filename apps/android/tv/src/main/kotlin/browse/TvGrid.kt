@@ -15,7 +15,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -39,9 +38,12 @@ import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val LOADING_ROWS = 3
 
-/** How much of the top is solid, and where rows that go by have quite disappeared under the header. */
-private const val EDGE_SOLID = 76f
-private const val EDGE = 88f
+/**
+ * How much of the top is solid, and where rows that go by begin to disappear under the header. The names of the row
+ * above end at the first, and the chosen card, which has grown, begins below the second.
+ */
+private const val EDGE_SOLID = 68f
+private const val EDGE = 80f
 
 /** The channels, three to a row. Only those around the focus are drawn. */
 @Composable
@@ -90,10 +92,7 @@ private fun GridCard(
             .offset(
                 x = space.cardStep * (index % RowScroll.COLUMNS),
                 y = space.channelStep * (index / RowScroll.COLUMNS),
-            )
-            // A layer of its own, so that a change of the focus doesn't record every card again.
-            .graphicsLayer()
-            .tvSpot(spot, model),
+            ).tvSpot(spot, model),
     )
 }
 

@@ -77,6 +77,12 @@ internal class TvScreen(
 
     fun left(spot: TvSpot): Float = with(compose.density) { place(spot).x.toDp() / 1.dp }
 
+    fun width(spot: TvSpot): Float =
+        compose
+            .onNodeWithTag(spot.tag, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .boundsInRoot.width
+
     private fun place(spot: TvSpot): Offset =
         compose.onNodeWithTag(spot.tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot
 

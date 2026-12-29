@@ -109,7 +109,7 @@ internal fun SpotlightRows(
 
 /**
  * Cuts the rows off above and below, and lets the cards that go by disappear before the menu. There the page is of one
- * colour, which is drawn over them.
+ * colour, which is drawn over them. The chosen card has grown, so there is little room for that beside it.
  */
 @Suppress("MagicNumber")
 @Composable
@@ -117,10 +117,10 @@ private fun Modifier.rowWindow(): Modifier {
     val page = Tokens.color.background
     return drawWithCache {
         val top = 280.dp.toPx()
-        val left = 107.dp.toPx()
+        val left = 98.dp.toPx()
         val bottom = 529.dp.toPx()
         val clear = page.copy(alpha = 0f)
-        val beforeMenu = Brush.horizontalGradient(0f to page, 96f / 107f to page, 1f to clear, endX = left)
+        val beforeMenu = Brush.horizontalGradient(0f to page, 96f / 98f to page, 1f to clear, endX = left)
         val atEnd =
             Brush.verticalGradient(
                 0f to clear,
@@ -195,8 +195,6 @@ private fun RowCard(
         now,
         Modifier
             .offset(x = SpaceTokens.Tv.contentStart + CARD_STEP * index)
-            // A layer of its own, so that a change of the focus doesn't record every card again.
-            .graphicsLayer()
             .tvSpot(spot, model),
     )
 }
