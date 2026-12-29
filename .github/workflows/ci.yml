@@ -9,16 +9,51 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # A newer push to a pull request replaces the run before it. Pushes to a branch each finish: the next one may change
+  # only documents, and then it tests nothing.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 jobs:
+  # The jobs below are skipped when only files that no build or test reads have changed. A skipped job counts as passed
+  # where it is required, which a workflow that never starts does not.
+  changes:
+    name: Look for Code Changes
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.look.outputs.code }}
+    steps:
+      - name: Check Out the Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Look at the Changed Files
+        id: look
+        env:
+          # A pull request is checked out merged into its base, which is then the first parent.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+          # Everything that isn't listed here counts as code.
+          DOCUMENTS: ^([^/]+\.md|LICENSE|renovate\.json|\.github/(ISSUE_TEMPLATE|assets)/.+|\.github/[^/]+\.md)$
+        run: |
+          code=true
+          if files=$(git diff --name-only --no-renames "$BASE" HEAD) && [ -n "$files" ]; then
+            echo "$files"
+            if ! grep -qvE "$DOCUMENTS" <<< "$files"; then code=false; fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   check:
+    name: Android and Shared Code
+    needs: changes
+    # Runs too when the job above fails, because then nobody knows what changed.
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check Out the Code
+        uses: actions/checkout@v4
       # Gradle daemon JDK, matching gradle/gradle-daemon-jvm.properties
-      - uses: actions/setup-java@v4
+      - name: Set Up Java 25 for Gradle
+        uses: actions/setup-java@v4
         with:
           distribution: jetbrains
           java-version: 25
@@ -26,24 +61,42 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
       # Compile toolchain for build-logic and tools; set last so it stays JAVA_HOME
-      - uses: actions/setup-java@v4
+      - name: Set Up Java 17 for Compiling
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build-logic tests
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      # Robolectric fetches its Android images itself while the tests run, outside Gradle's cache, and without a retry.
+      # The screen tests fail whenever one of those downloads does.
+      - name: Restore Robolectric's Android Images
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+      - name: Test the Build Logic
         run: ./gradlew -p build-logic :convention:test --stacktrace
-      - name: Lint, test and assemble
+      - name: Lint, Test and Build the Android Apps
         # One invocation: the unit tests run once, and with verifyRoborazziDebug in the graph the same run also checks
         # the screenshots.
-        run: ./gradlew spotlessCheck detekt checkModuleBoundaries checkPackageLayout allTests testDebugUnitTest verifyRoborazziDebug :androidApp:app:assembleDebug --stacktrace
-      - uses: actions/upload-artifact@v4
+        run: ./gradlew spotlessCheck detekt checkModuleBoundaries checkPackageLayout allTests testDebugUnitTest verifyRoborazziDebug :androidApp:app:assembleDebug :apps:android:app:assembleDebug --stacktrace
+      - name: Upload the Current Android App
+        uses: actions/upload-artifact@v4
         with:
           name: lurk-debug-apk
           path: androidApp/app/build/outputs/apk/debug/*.apk
           retention-days: 7
+      - name: Upload the New Android App
+        uses: actions/upload-artifact@v4
+        with:
+          name: lurk-android-debug-apk
+          path: apps/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 7
       # A failed screenshot check leaves the actual image and a diff next to each baseline; keep them to look at.
-      - uses: actions/upload-artifact@v4
+      - name: Upload Screenshot Differences and Test Reports
+        uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: lurk-screenshot-diffs
@@ -53,42 +106,132 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The shared core on iPhone and Apple TV, each on a machine of its own so that they run at the same time.
-  apple:
+  # The shared core on iPhone and Apple TV, each on a machine of its own so that they run at the same time. No matrix: a
+  # skipped one shows its name with the placeholder still in it.
+  core-iphone:
+    name: Shared Core on iPhone
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: xcode-27
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - system: ios
-            tests: iosSimulatorArm64Test
-          - system: tvos
-            tests: tvosSimulatorArm64Test
-    steps:
-      - uses: actions/checkout@v4
+    env:
+      SYSTEM: ios
+      TESTS: iosSimulatorArm64Test
+    steps: &core-steps
+      - name: Check Out the Code
+        uses: actions/checkout@v4
       # The same two JDKs as above
-      - uses: actions/setup-java@v4
+      - name: Set Up Java 25 for Gradle
+        uses: actions/setup-java@v4
         with:
           distribution: jetbrains
           java-version: 25
         # Looks up releases on GitHub; anonymous requests hit the rate limit on shared runners
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - uses: actions/setup-java@v4
+      - name: Set Up Java 17 for Compiling
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Test the shared core
-        run: ./gradlew ${{ matrix.tests }} --continue --stacktrace
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Test the Shared Core
+        run: ./gradlew "$TESTS" --continue --stacktrace
       # The tests don't go through Swift, and a Gradle build of the export succeeds even when an app can't use it.
-      - name: Link the core from Swift and read it
-        run: bash shared/apple/swift-check/run.sh ${{ matrix.system }}
-      - uses: actions/upload-artifact@v4
+      - name: Use the Shared Core from Swift
+        run: bash shared/apple/swift-check/run.sh "$SYSTEM"
+      - name: Upload the Test Reports
+        uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: lurk-apple-test-reports-${{ matrix.system }}
+          name: lurk-apple-test-reports-${{ env.SYSTEM }}
           path: "**/build/reports/tests/"
           retention-days: 7
           if-no-files-found: ignore
+
+  core-apple-tv:
+    name: Shared Core on Apple TV
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      SYSTEM: tvos
+      TESTS: tvosSimulatorArm64Test
+    steps: *core-steps
+
+  # The two Apple apps with their tests, beside the jobs above so that those don't wait.
+  app-iphone:
+    name: iPhone App
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      SCHEME: Lurk
+      DEVICE: platform=iOS Simulator,name=iPhone 17,OS=27.2
+      # The one the apps are developed with. Another one formats and draws a little differently.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      # The pictures of the pages are compared on one system. A run that would skip them fails.
+      TEST_RUNNER_LURK_PICTURES: required
+    steps: &app-steps
+      - name: Check Out the Code
+        uses: actions/checkout@v4
+      # The same two JDKs as above
+      - name: Set Up Java 25 for Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: jetbrains
+          java-version: 25
+        # Looks up releases on GitHub; anonymous requests hit the rate limit on shared runners
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Set Up Java 17 for Compiling
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Check the Swift Formatting
+        if: env.SCHEME == 'Lurk'
+        run: xcrun swift-format lint --strict --recursive apps/apple/{common,ios,tvos,tests}
+      # The build makes the shared core first.
+      - name: Build and Test the App
+        run: >
+          xcodebuild test -project apps/apple/Lurk.xcodeproj -scheme "$SCHEME"
+          -destination "$DEVICE" -derivedDataPath "apps/apple/build/$SCHEME"
+          -resultBundlePath "apps/apple/build/$SCHEME.xcresult"
+      - name: Upload the Test Results
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: lurk-apple-app-results-${{ env.SCHEME }}
+          path: apps/apple/build/${{ env.SCHEME }}.xcresult
+          retention-days: 7
+          if-no-files-found: ignore
+
+  app-apple-tv:
+    name: Apple TV App
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      SCHEME: LurkTV
+      DEVICE: platform=tvOS Simulator,name=Apple TV 4K (4th generation),OS=27.2
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TEST_RUNNER_LURK_PICTURES: required
+    steps: *app-steps
+
+  swiftlint:
+    name: Swift Code Style
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Out the Code
+        uses: actions/checkout@v4
+      - name: Lint the Swift Code
+        run: docker run --rm -v "$PWD:/lurk" -w /lurk ghcr.io/realm/swiftlint:0.65.1 swiftlint lint --strict

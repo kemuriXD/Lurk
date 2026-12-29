@@ -19,6 +19,7 @@ import io.github.kemurixd.lurk.core.model.Channel
 import io.github.kemurixd.lurk.designsystem.R
 import io.github.kemurixd.lurk.designsystem.time.offlineStatus
 import io.github.kemurixd.lurk.designsystem.time.rememberNow
+import io.github.kemurixd.lurk.feature.common.formatViewers
 import kotlin.time.Instant
 
 private val RowPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 24.dp, bottom = 12.dp)

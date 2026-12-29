@@ -19,6 +19,7 @@ import io.github.kemurixd.lurk.platform.twitch.fixture
 import io.github.kemurixd.lurk.platform.twitch.gql.DeviceId
 import io.github.kemurixd.lurk.platform.twitch.gql.GqlClient
 import io.github.kemurixd.lurk.playback.AdPolicy
+import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackGrant
 import io.github.kemurixd.lurk.playback.TokenFlags
 import io.ktor.client.engine.mock.MockEngine
@@ -205,7 +206,7 @@ class TwitchPlaybackSourceTest {
     fun anonymousFlagsAreNotAdFree() =
         runTest {
             val r = rig(signedIn = false) { reply(fixture("gql/playback-token-anon.json")) }
-            val grant = r.source.grant(channel).granted()
+            val grant = r.source.grant(channel, CodecSupport.H264_ONLY).granted()
 
             assertEquals(anonFlags, grant.tokenFlags)
             assertFalse(grant.tokenFlags!!.adFree)
@@ -221,7 +222,7 @@ class TwitchPlaybackSourceTest {
             val url =
                 Url(
                     r.source
-                        .grant(channel)
+                        .grant(channel, CodecSupport.H264_ONLY)
                         .granted()
                         .masterUrl,
                 )
@@ -236,7 +237,7 @@ class TwitchPlaybackSourceTest {
     fun requestsTheSiteWebTokenForTheLogin() =
         runTest {
             val r = rig(signedIn = false) { reply(fixture("gql/playback-token-anon.json")) }
-            r.source.grant(channel)
+            r.source.grant(channel, CodecSupport.H264_ONLY)
 
             val op =
                 Json
@@ -259,7 +260,7 @@ class TwitchPlaybackSourceTest {
     fun subscriberTokenIsAdFree() =
         runTest {
             val r = rig(signedIn = true) { reply(fixture("gql/playback-token-sub.json")) }
-            val grant = r.source.grant(channel).granted()
+            val grant = r.source.grant(channel, CodecSupport.H264_ONLY).granted()
 
             assertEquals(TokenFlags(subscriber = true, turbo = false, showAds = true), grant.tokenFlags)
             assertTrue(grant.tokenFlags!!.adFree)
@@ -272,7 +273,7 @@ class TwitchPlaybackSourceTest {
             val r = rig(signedIn = true) { reply(fixture("gql/playback-token-turbo.json")) }
             val flags =
                 r.source
-                    .grant(channel)
+                    .grant(channel, CodecSupport.H264_ONLY)
                     .granted()
                     .tokenFlags!!
 
@@ -300,7 +301,7 @@ class TwitchPlaybackSourceTest {
                         reply(fixture("gql/playback-token-anon.json"))
                     }
                 }
-            val grant = r.source.grant(channel).granted()
+            val grant = r.source.grant(channel, CodecSupport.H264_ONLY).granted()
 
             assertEquals(anonFlags, grant.tokenFlags)
             assertEquals(1, r.fetcher.calls)
@@ -320,7 +321,7 @@ class TwitchPlaybackSourceTest {
                         reply(fixture("gql/playback-token-anon.json"))
                     }
                 }
-            val grant = r.source.grant(channel).granted()
+            val grant = r.source.grant(channel, CodecSupport.H264_ONLY).granted()
 
             assertEquals(anonFlags, grant.tokenFlags)
             assertEquals(2, r.seen.size)
@@ -334,7 +335,7 @@ class TwitchPlaybackSourceTest {
         runTest {
             val r = rig(signedIn = false) { reply(fixture("gql/error-integrity.json")) }
 
-            assertEquals(Outcome.Failure(LurkError.IntegrityRequired), r.source.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.IntegrityRequired), r.source.grant(channel, CodecSupport.H264_ONLY))
             assertEquals(1, r.seen.size)
         }
 
@@ -344,7 +345,7 @@ class TwitchPlaybackSourceTest {
             val r = rig(signedIn = true) { awaitCancellation() }
             val start = currentTime
 
-            assertEquals(Outcome.Failure(LurkError.Timeout), r.source.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.Timeout), r.source.grant(channel, CodecSupport.H264_ONLY))
             assertEquals(10_000L, currentTime - start)
         }
 
@@ -352,7 +353,7 @@ class TwitchPlaybackSourceTest {
     fun unknownChannelIsNotFound() =
         runTest {
             val r = rig(signedIn = false) { reply(fixture("gql/playback-token-unknown.json")) }
-            assertEquals(Outcome.Failure(LurkError.NotFound), r.source.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.NotFound), r.source.grant(channel, CodecSupport.H264_ONLY))
         }
 
     @Test
@@ -360,7 +361,7 @@ class TwitchPlaybackSourceTest {
         runTest {
             val body = """[{"data":{"streamPlaybackAccessToken":{"value":null,"signature":"0"}}}]"""
             val r = rig(signedIn = false) { reply(body) }
-            assertEquals(Outcome.Failure(LurkError.SchemaChanged), r.source.grant(channel))
+            assertEquals(Outcome.Failure(LurkError.SchemaChanged), r.source.grant(channel, CodecSupport.H264_ONLY))
         }
 
     @Test
@@ -369,7 +370,7 @@ class TwitchPlaybackSourceTest {
             val r = rig(signedIn = false) { reply(fixture("gql/playback-token-anon.json")) }
             val text =
                 r.source
-                    .grant(channel)
+                    .grant(channel, CodecSupport.H264_ONLY)
                     .granted()
                     .toString()
 

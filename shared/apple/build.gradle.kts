@@ -18,6 +18,11 @@ kotlin {
                     moduleName = "LurkSharedPlayback"
                     visibility = SwiftExportVisibility.EXPOSED
                 }
+                // Its texts and rules are functions, which nothing in LurkCore's signatures leads to.
+                configure(project(":shared:feature:common")) {
+                    moduleName = "LurkSharedFeatureCommon"
+                    visibility = SwiftExportVisibility.EXPOSED
+                }
                 // The playback module's signatures reach the platforms, and through them chat. Nothing in Swift uses chat yet,
                 // and the bridge generated for its sender doesn't compile.
                 configure(project(":shared:chat")) { visibility = SwiftExportVisibility.HIDDEN }
@@ -41,8 +46,11 @@ kotlin {
             implementation(project(":shared:platform:twitch"))
             implementation(project(":shared:platform:kick"))
             implementation(project(":shared:feature:browse"))
+            implementation(project(":shared:feature:common"))
+            implementation(project(":shared:feature:player"))
         }
         appleTest.dependencies {
+            implementation(project(":shared:feature:testing"))
             implementation(libs.ktor.client.mock)
         }
     }

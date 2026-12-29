@@ -23,6 +23,7 @@ import coil3.compose.AsyncImage
 import io.github.kemurixd.lurk.core.model.Category
 import io.github.kemurixd.lurk.designsystem.R
 import io.github.kemurixd.lurk.designsystem.theme.LurkRadius
+import io.github.kemurixd.lurk.feature.common.formatViewers
 
 private const val TEXT_LINES = 2
 private val TextInset = 4.dp

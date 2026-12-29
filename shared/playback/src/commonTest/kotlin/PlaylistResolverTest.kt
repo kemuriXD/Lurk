@@ -34,6 +34,15 @@ class PlaylistResolverTest {
         }
 
     @Test
+    fun resolvePassesCodecsToSource() =
+        runTest {
+            val rig = Rig(this)
+            val stream = rig.resolve(PlaybackPrefs(codecs = CodecSupport(hevc = true)))
+            assertEquals(listOf(CodecSupport(hevc = true)), rig.source.codecsSeen)
+            stream.session.close()
+        }
+
+    @Test
     fun tokenIsAlwaysDirect() =
         runTest {
             val rig = Rig(this)

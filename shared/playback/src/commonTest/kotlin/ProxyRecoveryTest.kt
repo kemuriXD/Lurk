@@ -156,7 +156,7 @@ class ProxyRecoveryTest {
                     else -> null
                 }
             }
-            val stream = rig.resolve(prefs(ProxyMode.ALWAYS, A))
+            val stream = rig.resolve(prefs(ProxyMode.ALWAYS, A).copy(codecs = CodecSupport(hevc = true)))
             val session = stream.session
             val events = record(session.events)
             proxyDown = true
@@ -167,6 +167,7 @@ class ProxyRecoveryTest {
             session.fetch(MEDIA)
             runCurrent()
             assertEquals(2, rig.source.calls)
+            assertEquals(List(2) { CodecSupport(hevc = true) }, rig.source.codecsSeen)
             assertEquals(listOf(MASTER, MEDIA, MASTER, MASTER_2), rig.routes.urlsVia(via(A)))
             repeat(59) {
                 delay(2.seconds)

@@ -9,7 +9,7 @@ enum class AdPolicy {
     /** Parse the playlist for ad markers and use the proxy when configured. */
     TWITCH_DETECT_AND_PROXY,
 
-    /** Leave the stream alone: no proxy, no playlist parsing, no ad data kept. */
+    /** Leave the ads alone: no proxy, no looking for markers, no ad data kept. */
     UNTOUCHED,
 }
 
@@ -34,5 +34,9 @@ interface PlaybackSource {
     val platform: Platform
     val adPolicy: AdPolicy
 
-    suspend fun grant(channel: ChannelRef): Outcome<PlaybackGrant>
+    /** [codecs] is what the device can decode; a source that can't act on it ignores it. */
+    suspend fun grant(
+        channel: ChannelRef,
+        codecs: CodecSupport,
+    ): Outcome<PlaybackGrant>
 }

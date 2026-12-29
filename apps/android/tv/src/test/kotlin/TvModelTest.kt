@@ -1,0 +1,414 @@
+package io.github.kemurixd.lurk.android.tv
+
+import io.github.kemurixd.lurk.core.common.LurkError
+import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.model.Stream
+import io.github.kemurixd.lurk.feature.browse.LivePage
+import io.github.kemurixd.lurk.feature.browse.TopLiveIntent
+import io.github.kemurixd.lurk.feature.common.PlatformFilter
+import io.github.kemurixd.lurk.feature.common.TvBackStep
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
+
+/** What the TV decides about the focus, Back and the time away, without a screen. */
+class TvModelTest {
+    private val asked = mutableListOf<TopLiveIntent>()
+    private var now = 1_000L
+    private val model = TvModel(noList(LivePage.Loading), asked::add, noSpotlight(), now = { now })
+
+    private fun opened() {
+        model.openingEnded()
+        model.show(live())
+    }
+
+    private fun move(vararg ways: TvMove) = ways.forEach(model::move)
+
+    private fun down(times: Int) = repeat(times) { model.move(TvMove.DOWN) }
+
+    private val filter = TvSpot.Filter(PlatformFilter.KICK)
+    private val browse = TvSpot.Menu(TvPlace.BROWSE)
+    private val following = TvSpot.Menu(TvPlace.FOLLOWING)
+
+    @Test
+    fun theLoadingPageHoldsTheFocusAndThenTheFirstChannelGetsIt() {
+        assertEquals(TvSpot.Loading, model.focused)
+        opened()
+        assertEquals(card(0), model.focused)
+        assertEquals(TvPlace.BROWSE, model.place)
+    }
+
+    @Test
+    fun aRefreshOfEveryNumberMovesNothing() {
+        opened()
+        down(5)
+
+        model.show(live(streams = List(40) { channel(it).copy(viewers = 7, title = "New") }))
+
+        assertEquals(card(20), model.focused)
+        assertEquals(5, model.grid.top)
+        assertEquals(7L, model.live.streams[20].viewers)
+    }
+
+    @Test
+    fun whenTheFocusedChannelHasGoneTheOneInItsPlaceGetsTheFocus() {
+        opened()
+        down(2)
+
+        model.show(live(streams = List(40, ::channel) - channel(8)))
+
+        assertEquals(card(9), model.focused)
+    }
+
+    @Test
+    fun nearTheEndItAsksForMoreAndAFailedPageAgain() {
+        opened()
+        down(6)
+        assertEquals(emptyList<TopLiveIntent>(), asked)
+        down(1)
+        assertEquals(listOf(TopLiveIntent.LoadMore), asked)
+
+        model.show(live().copy(loadMoreErrors = mapOf(Platform.KICK to LurkError.Offline)))
+        assertEquals(Platform.KICK, model.notResponding)
+        move(TvMove.RIGHT)
+        assertEquals(listOf(TopLiveIntent.LoadMore, TopLiveIntent.Retry(Platform.KICK)), asked)
+    }
+
+    @Test
+    fun withNoMoreToLoadOrWhileItLoadsNothingIsAskedFor() {
+        opened()
+        model.show(live(canLoadMore = false))
+        down(8)
+        model.show(live().copy(loadingMore = true))
+        down(1)
+        assertEquals(emptyList<TopLiveIntent>(), asked)
+    }
+
+    @Test
+    fun theHeaderIsAboveTheFirstRowAndLeadsBackToTheSameCard() {
+        opened()
+        move(TvMove.UP)
+        assertEquals(TvSpot.LiveChannels, model.focused)
+        move(TvMove.DOWN)
+        assertEquals(card(0), model.focused)
+
+        move(TvMove.RIGHT, TvMove.RIGHT, TvMove.UP)
+        assertEquals(TvSpot.Filter(PlatformFilter.ALL), model.focused)
+        move(TvMove.DOWN)
+        assertEquals(card(2), model.focused)
+    }
+
+    @Test
+    fun belowTheHeaderIsTheCardUnderIt() {
+        opened()
+        move(TvMove.UP, TvMove.RIGHT, TvMove.RIGHT, TvMove.RIGHT, TvMove.RIGHT)
+        assertEquals(filter, model.focused)
+        move(TvMove.DOWN)
+        assertEquals(card(3), model.focused)
+
+        // Up goes to the chosen filter, which is "All".
+        move(TvMove.UP, TvMove.LEFT)
+        assertEquals(TvSpot.LiveChannels, model.focused)
+        move(TvMove.DOWN)
+        assertEquals(card(1), model.focused)
+    }
+
+    @Test
+    fun theMenuOpensOnTheCurrentPlaceAndSkipsWhatIsNotReady() {
+        opened()
+        down(6)
+        move(TvMove.LEFT)
+        assertEquals(browse, model.focused)
+        assertTrue(model.isMenuOpen)
+
+        move(TvMove.DOWN, TvMove.LEFT)
+        assertEquals(browse, model.focused)
+        move(TvMove.UP)
+        assertEquals(following, model.focused)
+        move(TvMove.UP, TvMove.UP)
+        assertEquals(TvSpot.Menu(TvPlace.SPOTLIGHT), model.focused)
+        assertEquals(TvPlace.BROWSE, model.place)
+
+        move(TvMove.RIGHT)
+        assertEquals(card(24), model.focused)
+        assertEquals(6, model.grid.top)
+    }
+
+    @Test
+    fun aPressInTheMenuMovesTheFocusIntoThePage() {
+        opened()
+        down(3)
+        move(TvMove.LEFT, TvMove.UP)
+        model.press()
+        assertEquals(TvPlace.FOLLOWING, model.place)
+        assertEquals(TvSpot.BrowseLive, model.focused)
+        assertEquals(TvPlace.FOLLOWING, model.followed)
+
+        move(TvMove.UP, TvMove.DOWN, TvMove.RIGHT)
+        assertEquals(TvSpot.BrowseLive, model.focused)
+        move(TvMove.LEFT)
+        assertEquals(following, model.focused)
+        move(TvMove.RIGHT)
+        model.press()
+        assertEquals(TvPlace.BROWSE, model.place)
+        assertEquals(card(12), model.focused)
+        assertEquals(TvPlace.BROWSE, model.followed)
+    }
+
+    @Test
+    fun whatIsNotReadyCannotGetTheFocusOrBePressed() {
+        opened()
+        model.focus(TvSpot.Menu(TvPlace.SETTINGS))
+        model.press(TvSpot.Menu(TvPlace.SEARCH))
+        assertEquals(card(0), model.focused)
+        assertEquals(TvPlace.BROWSE, model.place)
+    }
+
+    @Test
+    fun aCardThatHasGoneCannotGetTheFocus() {
+        opened()
+        model.focus(card(99))
+        assertEquals(card(0), model.focused)
+        model.focus(card(22))
+        assertEquals(card(22), model.focused)
+        assertEquals(5, model.grid.top)
+    }
+
+    @Test
+    fun whileTheMenuIsOpenAFreshListDoesNotTakeTheFocus() {
+        opened()
+        down(2)
+        move(TvMove.LEFT)
+        model.show(live(streams = List(40, ::channel) - channel(8)))
+        assertEquals(browse, model.focused)
+        move(TvMove.RIGHT)
+        assertEquals(card(9), model.focused)
+    }
+
+    @Test
+    fun anotherFilterStartsAtTheTopAndKeepsTheFocus() {
+        opened()
+        model.focus(filter)
+        model.press()
+        assertEquals(listOf(TopLiveIntent.SelectFilter(PlatformFilter.KICK)), asked)
+
+        model.show(noList(LivePage.Loading, PlatformFilter.KICK))
+        assertEquals(filter, model.focused)
+        model.show(live(filter = PlatformFilter.KICK))
+        assertEquals(filter, model.focused)
+        move(TvMove.DOWN)
+        assertEquals(card(3), model.focused)
+    }
+
+    @Test
+    fun aListWithAnotherFilterIsNotScrolledToWhereItsLastFirstChannelIs() {
+        opened()
+        model.focus(TvSpot.Filter(PlatformFilter.ALL))
+        model.show(live(filter = PlatformFilter.KICK, streams = List(20) { channel(30 + it) }))
+        model.press()
+        model.show(live(count = 60))
+        assertEquals(TvSpot.Filter(PlatformFilter.ALL), model.focused)
+        assertEquals(0, model.grid.top)
+        move(TvMove.DOWN)
+        assertEquals(card(3), model.focused)
+    }
+
+    @Test
+    fun messagesHaveOneAnswer() {
+        model.openingEnded()
+        model.show(noList(LivePage.Offline))
+        assertEquals(TvSpot.Answer, model.focused)
+        model.press()
+        model.show(noList(LivePage.NotResponding(null)))
+        model.press()
+        model.show(noList(LivePage.Quiet(on = null, instead = null)))
+        model.press()
+        model.show(noList(LivePage.Quiet(Platform.KICK, Platform.TWITCH), PlatformFilter.KICK))
+        model.press()
+        val again = TopLiveIntent.Refresh
+        assertEquals(listOf(again, again, again, TopLiveIntent.SelectFilter(PlatformFilter.TWITCH)), asked)
+
+        model.show(live(filter = PlatformFilter.TWITCH))
+        assertEquals(card(0), model.focused)
+    }
+
+    @Test
+    fun aMessageLiesBetweenTheHeaderAndTheMenu() {
+        model.openingEnded()
+        model.show(noList(LivePage.Offline))
+        move(TvMove.UP)
+        assertEquals(TvSpot.LiveChannels, model.focused)
+        move(TvMove.DOWN)
+        assertEquals(TvSpot.Answer, model.focused)
+        move(TvMove.LEFT)
+        assertEquals(browse, model.focused)
+        move(TvMove.RIGHT)
+        assertEquals(TvSpot.Answer, model.focused)
+    }
+
+    @Test
+    fun backGoesToTheFirstRowThenTheMenuThenOut() {
+        opened()
+        down(5)
+        move(TvMove.RIGHT, TvMove.RIGHT)
+        assertEquals(TvBackStep.FIRST_ROW, model.back)
+        model.goBack()
+        assertEquals(card(2), model.focused)
+        assertEquals(0, model.grid.top)
+        assertEquals(TvBackStep.TO_RAIL, model.back)
+        model.goBack()
+        assertEquals(browse, model.focused)
+        assertEquals(TvBackStep.EXIT, model.back)
+        model.goBack()
+        assertEquals(browse, model.focused)
+    }
+
+    @Test
+    fun inTheMenuBackLeavesWhateverRowThePageIsOn() {
+        opened()
+        down(5)
+        move(TvMove.LEFT)
+        assertEquals(TvBackStep.EXIT, model.back)
+    }
+
+    @Test
+    fun aPageWithoutRowsGoesStraightToTheMenu() {
+        opened()
+        down(5)
+        move(TvMove.LEFT, TvMove.UP)
+        model.press()
+        assertEquals(TvBackStep.TO_RAIL, model.back)
+        model.goBack()
+        assertEquals(following, model.focused)
+    }
+
+    @Test
+    fun aPressOpensAStreamAndClosingItReturnsToItsCard() {
+        opened()
+        down(5)
+        // Nothing opens streams yet.
+        model.press()
+        assertFalse(model.isWatching)
+
+        val watched = mutableListOf<Stream>()
+        model.onWatch = watched::add
+        model.press()
+        model.press()
+        assertEquals(listOf(channel(20)), watched)
+        assertTrue(model.isWatching)
+        assertNull(model.followed)
+        move(TvMove.DOWN)
+        model.focus(card(0))
+
+        model.streamClosed()
+        assertFalse(model.isWatching)
+        assertEquals(TvPlace.BROWSE, model.followed)
+        assertEquals(card(20), model.focused)
+        model.show(live(streams = List(40, ::channel) - channel(20)))
+        assertEquals(card(21), model.focused)
+    }
+
+    @Test
+    fun aCardPressedWithoutTheRemoteGetsTheFocusToo() {
+        opened()
+        model.onWatch = {}
+        model.press(card(9))
+        model.streamClosed()
+        assertEquals(card(9), model.focused)
+    }
+
+    @Test
+    fun duringTheOpeningAPressOnACardOpensNothing() {
+        model.onWatch = {}
+        model.show(live())
+        model.press()
+        assertFalse(model.isWatching)
+        model.openingEnded()
+        model.press()
+        assertTrue(model.isWatching)
+    }
+
+    private fun awayFor(minutes: Int) {
+        model.wentAway()
+        assertNull(model.followed)
+        now += minutes.minutes.inWholeMilliseconds
+        model.cameBack()
+    }
+
+    @Test
+    fun aMinuteBeforeHalfAnHourItIsWhereItWasLeft() {
+        opened()
+        down(5)
+        move(TvMove.LEFT, TvMove.UP)
+        model.press()
+        awayFor(29)
+        assertEquals(TvPlace.FOLLOWING, model.place)
+        assertEquals(TvSpot.BrowseLive, model.focused)
+        assertEquals(5, model.grid.top)
+    }
+
+    @Test
+    fun afterHalfAnHourItStartsAfresh() {
+        opened()
+        down(5)
+        move(TvMove.LEFT, TvMove.UP)
+        model.press()
+        awayFor(30)
+        assertEquals(TvPlace.BROWSE, model.place)
+        assertEquals(card(0), model.focused)
+        assertEquals(0, model.grid.top)
+        assertEquals(TvPlace.BROWSE, model.followed)
+    }
+
+    @Test
+    fun startedAfreshItIsOnWhicheverChannelIsFirstThen() {
+        opened()
+        down(5)
+        awayFor(30)
+        model.show(live(streams = List(40, ::channel).reversed()))
+        assertEquals(card(39), model.focused)
+        assertEquals(0, model.grid.top)
+    }
+
+    @Test
+    fun aStreamThatStoppedIsClosedAfterHalfAnHourAndOneThatPlaysIsNot() {
+        opened()
+        down(5)
+        model.onWatch = {}
+        model.onLeaveStream = model::streamClosed
+        model.press()
+        model.isPlaying = { true }
+        awayFor(60)
+        assertTrue(model.isWatching)
+        model.isPlaying = { false }
+        awayFor(60)
+        assertFalse(model.isWatching)
+        assertEquals(card(0), model.focused)
+    }
+
+    @Test
+    fun aRowThatIsNotFullYetWaitsForTheNextPage() {
+        model.openingEnded()
+        model.show(live(count = 38))
+        repeat(3) { move(TvMove.RIGHT) }
+        down(20)
+        assertEquals(card(35), model.focused)
+
+        model.show(live(count = 60))
+        down(1)
+        assertEquals(card(39), model.focused)
+    }
+
+    @Test
+    fun atTheEndOfEverythingTheLastRowShowsHoweverShortItIs() {
+        model.openingEnded()
+        model.show(live(count = 38, canLoadMore = false))
+        down(20)
+        assertEquals(card(36), model.focused)
+        model.show(live(count = 3))
+        assertEquals(card(2), model.focused)
+    }
+}

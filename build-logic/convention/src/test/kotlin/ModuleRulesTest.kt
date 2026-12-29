@@ -31,6 +31,16 @@ class ModuleRulesTest {
     }
 
     @Test
+    fun featurePlayerMayUsePlayback() {
+        assertNull(ModuleRules.violations(":shared:feature:player", ":shared:playback"))
+    }
+
+    @Test
+    fun playerUiMayNotUsePlayback() {
+        assertNotNull(ModuleRules.violations(":androidApp:feature-ui:player", ":shared:playback"))
+    }
+
+    @Test
     fun androidUiMayNotReachIntoSharedNonFeature() {
         assertNotNull(ModuleRules.violations(":androidApp:feature-ui:player", ":shared:chat"))
     }
@@ -86,5 +96,89 @@ class ModuleRulesTest {
     fun nothingInSharedDependsOnTheAppleModule() {
         assertNotNull(ModuleRules.violations(":shared:feature:browse", ":shared:apple"))
         assertNull(ModuleRules.violations(":shared:apple", ":shared:feature:browse"))
+    }
+
+    @Test
+    fun theCommonUiMayUseOnlyFeaturesAndItself() {
+        val ui = ":apps:android:common:ui"
+        assertNull(ModuleRules.violations(ui, ":shared:feature:common"))
+        assertNull(ModuleRules.violations(ui, ui))
+        listOf(
+            ":shared:playback",
+            ":shared:core:model",
+            ":apps:android:common:app",
+            ":apps:android:phone",
+            ":androidApp:designsystem",
+        ).forEach { assertNotNull(ModuleRules.violations(ui, it), it) }
+    }
+
+    @Test
+    fun thePhoneAndTvScreensMayNotUseEachOther() {
+        assertNotNull(ModuleRules.violations(":apps:android:phone", ":apps:android:tv"))
+        assertNotNull(ModuleRules.violations(":apps:android:tv", ":apps:android:phone"))
+        listOf(":apps:android:phone", ":apps:android:tv").forEach { screens ->
+            assertNull(ModuleRules.violations(screens, ":apps:android:common:ui"))
+            assertNull(ModuleRules.violations(screens, ":apps:android:common:app"))
+            assertNull(ModuleRules.violations(screens, screens))
+        }
+    }
+
+    @Test
+    fun onlyTheAppUsesThePhoneAndTvScreens() {
+        listOf(":apps:android:phone", ":apps:android:tv").forEach { screens ->
+            assertNull(ModuleRules.violations(":apps:android:app", screens))
+            listOf(":apps:android:common:app", ":apps:android:common:ui", ":androidApp:app", ":tools:smoke").forEach {
+                assertNotNull(ModuleRules.violations(it, screens), it)
+            }
+        }
+    }
+
+    @Test
+    fun nothingUsesTheAppItself() {
+        val app = ":apps:android:app"
+        listOf(
+            ":apps:android:phone",
+            ":apps:android:tv",
+            ":apps:android:common:app",
+            ":apps:android:common:ui",
+            ":androidApp:app",
+            ":shared:feature:browse",
+            ":tools:smoke",
+        ).forEach { assertNotNull(ModuleRules.violations(it, app), it) }
+        assertNull(ModuleRules.violations(app, app))
+    }
+
+    @Test
+    fun theAppJoinsTheScreensWithTheCore() {
+        listOf(":apps:android:common:app", ":apps:android:common:ui", ":shared:core:config").forEach {
+            assertNull(ModuleRules.violations(":apps:android:app", it), it)
+        }
+    }
+
+    @Test
+    fun nothingNewUsesTheOldApp() {
+        listOf(
+            ":apps:android:app",
+            ":apps:android:phone",
+            ":apps:android:common:app",
+            ":shared:feature:browse",
+        ).forEach { module ->
+            assertNotNull(ModuleRules.violations(module, ":androidApp:designsystem"), module)
+            assertNotNull(ModuleRules.violations(module, ":androidApp:app"), module)
+        }
+        assertNull(ModuleRules.violations(":androidApp:app", ":androidApp:designsystem"))
+    }
+
+    @Test
+    fun nothingInSharedUsesAnApp() {
+        listOf(":shared:feature:player", ":shared:core:network", ":shared:apple").forEach { module ->
+            assertNotNull(ModuleRules.violations(module, ":apps:android:common:app"), module)
+        }
+    }
+
+    @Test
+    fun theCommonAppModuleBindsConcretePlatforms() {
+        assertNull(ModuleRules.violations(":apps:android:common:app", ":shared:platform:twitch"))
+        assertNull(ModuleRules.violations(":apps:android:common:app", ":shared:platform:kick"))
     }
 }

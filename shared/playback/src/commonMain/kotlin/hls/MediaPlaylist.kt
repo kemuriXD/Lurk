@@ -54,13 +54,6 @@ internal data class MediaPlaylist(
         }
 
         private fun parseInstant(s: String): Instant? = runCatching { Instant.parse(s) }.getOrNull()
-
-        private fun seconds(s: String): Duration? =
-            s
-                .trim()
-                .toDoubleOrNull()
-                ?.takeIf { it.isFinite() && it >= 0 }
-                ?.seconds
     }
 
     private class Reader {
@@ -127,7 +120,15 @@ internal data class MediaPlaylist(
     }
 }
 
-private const val EXTINF = "#EXTINF:"
+/** A length in seconds, as playlists have it; null when it can't be read. */
+internal fun seconds(s: String): Duration? =
+    s
+        .trim()
+        .toDoubleOrNull()
+        ?.takeIf { it.isFinite() && it >= 0 }
+        ?.seconds
+
+internal const val EXTINF = "#EXTINF:"
 private const val DATERANGE = "#EXT-X-DATERANGE:"
-private const val PDT = "#EXT-X-PROGRAM-DATE-TIME:"
+internal const val PDT = "#EXT-X-PROGRAM-DATE-TIME:"
 private const val TARGET = "#EXT-X-TARGETDURATION:"

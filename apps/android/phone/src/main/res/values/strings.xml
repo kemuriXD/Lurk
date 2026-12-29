@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account">Account</string>
+
+    <string name="filter_title">Show channels from</string>
+    <string name="filter_label">Show channels from: %1$s</string>
+
+    <string name="retry">Retry</string>
+
+    <string name="following_text">Sign in to see who you follow on Twitch and Kick. You can watch without an account.</string>
+    <string name="sign_in_with">Sign in with %1$s</string>
+
+    <string name="controls_show">show the controls</string>
+    <string name="controls_hide">hide the controls</string>
+    <string name="close_stream">Close stream</string>
+    <string name="picture_in_picture">Picture in picture</string>
+    <string name="full_screen">Full screen</string>
+    <string name="full_screen_exit">Exit full screen</string>
+</resources>

@@ -18,25 +18,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.github.kemurixd.lurk.designsystem.R
+import io.github.kemurixd.lurk.feature.common.formatRunningTime
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Instant
 
-private const val SECONDS_PER_MINUTE = 60L
-private const val SECONDS_PER_HOUR = 3_600L
 private const val MINUTES_PER_HOUR = 60
 private const val MILLIS_PER_SECOND = 1_000L
 private const val MILLIS_PER_MINUTE = 60_000L
-
-/** How long a stream has run, as H:MM:SS ("1:47:59"). Hours keep counting past a day; a negative time reads zero. */
-fun formatUptime(elapsed: Duration): String {
-    val seconds = elapsed.inWholeSeconds.coerceAtLeast(0)
-    val hours = seconds / SECONDS_PER_HOUR
-    val minutes = seconds % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
-    val rest = seconds % SECONDS_PER_MINUTE
-    return "$hours:${minutes.twoDigits()}:${rest.twoDigits()}"
-}
 
 /**
  * How long a stream has run, as a screen reader should say it: "1 hour 49 minutes", never "1:49:00". Seconds are left
@@ -89,8 +79,6 @@ private fun minutesSince(
     startedAt: Instant?,
 ): Long = if (startedAt == null) 0L else (clock.now() - startedAt).inWholeMinutes.coerceAtLeast(0)
 
-private fun Long.twoDigits(): String = toString().padStart(2, '0')
-
 /**
  * The time since [startedAt], ticking each second on the second, but only while the app is at least started: in the
  * background it stands still, and on return it shows the right time at once before ticking again.
@@ -105,17 +93,18 @@ fun UptimeText(
     color: Color = Color.Unspecified,
 ) {
     val clock = LocalClock.current
-    var elapsed by remember(clock, startedAt) { mutableStateOf(clock.now() - startedAt) }
+    var now by remember(clock, startedAt) { mutableStateOf(clock.now()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(clock, startedAt, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            elapsed = clock.now() - startedAt
+            now = clock.now()
             while (true) {
                 val intoSecond = (clock.now() - startedAt).inWholeMilliseconds.mod(MILLIS_PER_SECOND)
                 delay(MILLIS_PER_SECOND - intoSecond)
-                elapsed = clock.now() - startedAt
+                now = clock.now()
             }
         }
     }
-    Text(text = formatUptime(elapsed), modifier = modifier, style = style, color = color, maxLines = 1)
+    val running = formatRunningTime(startedAt.toEpochMilliseconds(), now.toEpochMilliseconds())
+    Text(text = running, modifier = modifier, style = style, color = color, maxLines = 1)
 }

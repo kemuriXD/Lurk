@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        What the system shows while the app starts, then the app's own look. The opening starts on an empty screen, so
+        this is one too. With no icon named here the system would show the launcher's, so it gets one with nothing on it.
+    -->
+    <style name="Theme.Lurk.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/window_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="postSplashScreenTheme">@style/Theme.Lurk</item>
+    </style>
+</resources>

@@ -10,6 +10,7 @@ import io.github.kemurixd.lurk.platform.api.authed
 import io.github.kemurixd.lurk.platform.twitch.discovery.retryAnonymouslyOnIntegrity
 import io.github.kemurixd.lurk.platform.twitch.gql.GqlClient
 import io.github.kemurixd.lurk.playback.AdPolicy
+import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackGrant
 import io.github.kemurixd.lurk.playback.PlaybackSource
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,10 @@ class TwitchPlaybackSource(
     override val platform: Platform = Platform.TWITCH
     override val adPolicy: AdPolicy = AdPolicy.TWITCH_DETECT_AND_PROXY
 
-    override suspend fun grant(channel: ChannelRef): Outcome<PlaybackGrant> =
+    override suspend fun grant(
+        channel: ChannelRef,
+        codecs: CodecSupport,
+    ): Outcome<PlaybackGrant> =
         withTimeoutOrNull(grantTimeout) {
             val login = channel.login
             when (val result = sessions.authed(Platform.TWITCH, anonymousFallback = true) { token(login, it) }) {
@@ -42,7 +46,8 @@ class TwitchPlaybackSource(
                 }
 
                 is Outcome.Success -> {
-                    result.value?.let { Outcome.Success(grantFor(login, it)) } ?: Outcome.Failure(LurkError.NotFound)
+                    result.value?.let { Outcome.Success(grantFor(login, it, codecs)) }
+                        ?: Outcome.Failure(LurkError.NotFound)
                 }
             }
         } ?: Outcome.Failure(LurkError.Timeout)
@@ -68,9 +73,10 @@ class TwitchPlaybackSource(
     private fun grantFor(
         login: String,
         token: PlaybackToken,
+        codecs: CodecSupport,
     ): PlaybackGrant =
         PlaybackGrant(
-            masterUrl = usherUrl(config.value.twitch.usherBase, login, token, random),
+            masterUrl = usherUrl(config.value.twitch.usherBase, login, token, random, codecs),
             tokenFlags = token.flags,
             lowLatencyCapable = true,
         )

@@ -18,6 +18,7 @@ class OfflineGuardTest {
         online: Boolean,
     ) : NetworkStatus {
         override val isOnline: MutableStateFlow<Boolean> = MutableStateFlow(online)
+        override val isMetered: MutableStateFlow<Boolean> = MutableStateFlow(false)
     }
 
     @Test

@@ -12,6 +12,7 @@ import io.github.kemurixd.lurk.core.storage.androidStorageModule
 import io.github.kemurixd.lurk.core.storage.storageModule
 import io.github.kemurixd.lurk.emotes.emotesModule
 import io.github.kemurixd.lurk.feature.accounts.accountsModule
+import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.browseModule
 import io.github.kemurixd.lurk.feature.channel.channelModule
 import io.github.kemurixd.lurk.feature.common.featureCommonModule
@@ -59,6 +60,12 @@ fun androidNetworkModule(context: Context): Module =
         single<NetworkStatus> { AndroidNetworkStatus(context) }
     }
 
+/** A phone takes a live list's new order as soon as a refresh brings it. */
+val refreshStyleModule: Module =
+    module {
+        single { RefreshStyle.NEW_ORDER }
+    }
+
 /** The login WebView's cookie store. */
 val loginModule: Module =
     module {
@@ -85,6 +92,7 @@ fun appModules(context: Context): List<Module> =
         featureCommonModule,
         followingModule,
         browseModule,
+        refreshStyleModule,
         searchModule,
         channelModule,
         accountsModule,

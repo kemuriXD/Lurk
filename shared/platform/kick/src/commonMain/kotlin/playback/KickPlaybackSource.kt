@@ -12,6 +12,7 @@ import io.github.kemurixd.lurk.platform.kick.api.KickBase
 import io.github.kemurixd.lurk.platform.kick.api.asPathSegment
 import io.github.kemurixd.lurk.platform.kick.channel.decodeKickChannel
 import io.github.kemurixd.lurk.playback.AdPolicy
+import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackGrant
 import io.github.kemurixd.lurk.playback.PlaybackSource
 import kotlinx.coroutines.withTimeoutOrNull
@@ -21,7 +22,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Kick master playlists, taken from the channel reply's `playback_url`. A channel that is not live (no livestream,
  * or one marked as finished), or has no playback URL, is [LurkError.NotFound]. Kick streams are left alone: nothing
- * here reads ad data. Each grant is bounded by [grantTimeout].
+ * here reads ad data, and the codecs are ignored. Each grant is bounded by [grantTimeout].
  */
 class KickPlaybackSource(
     private val api: KickApi,
@@ -31,7 +32,10 @@ class KickPlaybackSource(
     override val platform: Platform = Platform.KICK
     override val adPolicy: AdPolicy = AdPolicy.UNTOUCHED
 
-    override suspend fun grant(channel: ChannelRef): Outcome<PlaybackGrant> =
+    override suspend fun grant(
+        channel: ChannelRef,
+        codecs: CodecSupport,
+    ): Outcome<PlaybackGrant> =
         withTimeoutOrNull(grantTimeout) {
             val slug = channel.login
             when (val result = sessions.authed(Platform.KICK, anonymousFallback = true) { fetch(slug, it) }) {

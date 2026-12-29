@@ -10,7 +10,7 @@ The four apps are built together from one shared core, each with its own native 
 
 | Step | What it adds | Status |
 |---|---|---|
-| 1. Watch | See who is live on Twitch and Kick, and watch without signing in | In progress |
+| 1. Watch | See who is live on Twitch and Kick, and watch without signing in | Done |
 | 2. Read chat | Twitch and Kick chat with 7TV, BTTV and FFZ emotes | Planned |
 | 3. Sign in | Your accounts, one Following list, and signing in on a TV from your phone | Planned |
 | 4. Full player | Quality, mini-player, picture-in-picture, background audio, audio-only mode, and your own proxies for Twitch | Planned |
@@ -18,7 +18,7 @@ The four apps are built together from one shared core, each with its own native 
 | 6. Send chat | Messages, replies and an emote picker, on phones | Planned |
 | 7. Alpha | Settings, themes, updates and the first release | Planned |
 
-The shared core for step 1 is done, and so are the live channel lists on Android phones and iPhone. The watching screens on phones are being built now. The TV screens come next.
+All four apps can list the live channels on Twitch and Kick and play them full screen, without signing in. The TV apps also have Spotlight, a page with the biggest live channels and categories. Next is a round of design work so that each app feels at home on its system, and then chat.
 
 Mini-player, picture-in-picture and background audio are for phones only. Notifications, clips and designed tablet layouts come after the alpha.
 
@@ -42,7 +42,21 @@ Join the [Lurk Discord](https://discord.gg/xGkSXG92sQ) for project updates, ques
 
 ## Building
 
-The apps are being built on the [`feat/slice-1`](https://github.com/kemuriXD/Lurk/tree/feat/slice-1) branch. Build instructions will be added here once that work is in `main`.
+You need JDK 17. Gradle downloads the newer Java it runs on by itself.
+
+For Android phones and TVs, install the Android SDK and run:
+
+```
+./gradlew :apps:android:app:assembleDebug
+```
+
+The app is then in `apps/android/app/build/outputs/apk/debug`.
+
+For iPhone and Apple TV, you need a Mac with Apple silicon and Xcode 27. Open `apps/apple/Lurk.xcodeproj` and run the `Lurk` scheme for iPhone or `LurkTV` for Apple TV. Xcode builds the shared core first, so the first build takes a while. Simulators need no signing. For a real device, create `apps/apple/Signing.local.xcconfig` with your team ID:
+
+```
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+```
 
 ## Disclaimer
 

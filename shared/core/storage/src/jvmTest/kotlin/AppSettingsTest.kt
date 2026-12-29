@@ -81,4 +81,61 @@ class AppSettingsTest {
                 settings,
             )
         }
+
+    @Test
+    fun oldJsonReadsPlaybackDefaults() =
+        runBlocking {
+            storeRaw("""{"crashReportsOptIn":true,"onboardingComplete":true,"followingSort":"NAME"}""")
+
+            val settings = SettingsStore(dataStore).settings.first()
+
+            assertEquals(QualitySetting.AUTO, settings.qualityWifi)
+            assertEquals(QualitySetting.P480, settings.qualityMobile)
+            assertEquals(true, settings.lowLatency)
+            assertEquals(1.05f, settings.catchUpCap)
+            assertEquals(1f, settings.defaultSpeed)
+            assertEquals(BufferProfileSetting.BALANCED, settings.bufferProfile)
+        }
+
+    @Test
+    fun automaticQualityOnMobileDataIsKeptWhenChosen() =
+        runBlocking {
+            val store = SettingsStore(dataStore)
+
+            store.update { it.copy(qualityMobile = QualitySetting.AUTO) }
+
+            assertEquals(QualitySetting.AUTO, store.settings.first().qualityMobile)
+        }
+
+    @Test
+    fun aSavedQualityOnMobileDataStaysAsItWas() =
+        runBlocking {
+            storeRaw("""{"qualityMobile":"P720"}""")
+            val store = SettingsStore(dataStore)
+            assertEquals(QualitySetting.P720, store.settings.first().qualityMobile)
+
+            // Still there after something else is saved.
+            store.update { it.copy(onboardingComplete = true) }
+
+            assertEquals(QualitySetting.P720, store.settings.first().qualityMobile)
+        }
+
+    @Test
+    fun playbackFieldsRoundTrip() =
+        runBlocking {
+            val custom =
+                AppSettings(
+                    qualityWifi = QualitySetting.P1080,
+                    qualityMobile = QualitySetting.AUDIO_ONLY,
+                    lowLatency = false,
+                    catchUpCap = 1.1f,
+                    defaultSpeed = 1.5f,
+                    bufferProfile = BufferProfileSetting.LOW_LATENCY,
+                )
+            val store = SettingsStore(dataStore)
+
+            store.update { custom }
+
+            assertEquals(custom, store.settings.first())
+        }
 }

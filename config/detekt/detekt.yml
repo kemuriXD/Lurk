@@ -16,6 +16,8 @@ Compose:
   CompositionLocalAllowlist:
     active: true
     allowedCompositionLocals:
+      - LocalColors
+      - LocalTurns
       - LocalSpacing
       - LocalPlatformColors
       - LocalHighlightColors

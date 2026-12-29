@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.playback.proxy
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.ChannelRef
+import io.github.kemurixd.lurk.playback.CodecSupport
 import io.github.kemurixd.lurk.playback.PlaybackGrant
 import io.github.kemurixd.lurk.playback.PlaybackSource
 import io.github.kemurixd.lurk.playback.ProxyEndpoint
@@ -59,7 +60,7 @@ class ProxyTester internal constructor(
         endpoint: ProxyEndpoint,
         sample: ChannelRef,
     ): ProxyTestResult =
-        when (val g = source.grant(sample)) {
+        when (val g = source.grant(sample, CodecSupport.H264_ONLY)) {
             is Outcome.Success -> probe(endpoint, sample, g.value)
             is Outcome.Failure -> ProxyTestResult.StreamFailed(g.error)
         }

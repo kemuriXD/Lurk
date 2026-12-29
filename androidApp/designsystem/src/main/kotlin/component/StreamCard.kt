@@ -51,6 +51,7 @@ import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.designsystem.R
 import io.github.kemurixd.lurk.designsystem.theme.LurkRadius
 import io.github.kemurixd.lurk.designsystem.theme.PlayerColors
+import io.github.kemurixd.lurk.feature.common.formatViewers
 
 private val ThumbnailWidth = 160.dp
 private val ThumbnailHeight = 90.dp

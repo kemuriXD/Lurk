@@ -90,7 +90,18 @@ class FakePlaybackSource(
         Outcome.Success(PlaybackGrant(masterUrl = if (call == 0) MASTER else MASTER_2, headers = HEADERS))
     }
 
-    override suspend fun grant(channel: ChannelRef): Outcome<PlaybackGrant> {
+    /** The codecs each grant was asked for, in order. */
+    private val seenCodecs = AtomicReference(emptyList<CodecSupport>())
+    val codecsSeen: List<CodecSupport> get() = seenCodecs.load()
+
+    override suspend fun grant(
+        channel: ChannelRef,
+        codecs: CodecSupport,
+    ): Outcome<PlaybackGrant> {
+        while (true) {
+            val before = seenCodecs.load()
+            if (seenCodecs.compareAndSet(before, before + codecs)) break
+        }
         onGrant()
         return next(count.fetchAndIncrement())
     }
@@ -178,12 +189,12 @@ internal fun Rig.script(fail: (Route, String) -> Reply?) {
     routes.reply = { route, url -> fail(route, url) ?: Reply.Text(routes.serve(url)) }
 }
 
-/** A resolver wired to fakes on the test's scheduler and virtual time. */
+/** A resolver wired to fakes on the test's virtual time, and on its scheduler unless [dispatcher] is another one. */
 internal class Rig(
     private val test: TestScope,
     val source: FakePlaybackSource = FakePlaybackSource(),
+    val dispatcher: CoroutineDispatcher = StandardTestDispatcher(test.testScheduler),
 ) {
-    val dispatcher = StandardTestDispatcher(test.testScheduler)
     val routes = FakeRoutes(dispatcher)
     val health = ProxyHealth(test.testScheduler.timeSource)
     private val dispatchers =

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tokens.dark.background, for the window before the first frame is drawn. A test compares the two. -->
+    <color name="window_background">#0E0F11</color>
+
+    <!-- The logo, on the launcher icon and on the banner of a TV. -->
+    <color name="logo_background">#0E0F11</color>
+    <color name="logo_letter">#F4F5F7</color>
+    <color name="logo_face">#4FD1DE</color>
+    <!-- Only its shape counts: the launcher gives it a colour of its own. -->
+    <color name="logo_themed">#000000</color>
+    <!-- The foot of the banner, which is black at the top. -->
+    <color name="logo_teal">#0F6B78</color>
+</resources>
