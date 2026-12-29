@@ -1,7 +1,9 @@
 package io.github.kemurixd.lurk.android.common.ui
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,10 +49,12 @@ fun StreamRow(
 ) {
     val said = remember(stream) { stream.spoken }
     val space = SpaceTokens.Phone
+    val presses = remember { MutableInteractionSource() }
     Row(
         modifier
+            .pressed(presses, Press.CARD)
             .heightIn(min = space.rowHeight)
-            .clickable(onClick = onClick)
+            .clickable(presses, LocalIndication.current, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = said },
     ) {
         Box(
