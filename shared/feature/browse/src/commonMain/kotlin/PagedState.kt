@@ -88,12 +88,15 @@ internal fun <T> PagedState<T>.freshTop(
     val seen = HashSet<String>()
     val top = Batch(batch, page.items.filter { seen.add(keyOf(it)) })
     val later = pages.drop(1).map { kept -> kept.copy(items = kept.items.filter { seen.add(keyOf(it)) }) }
+    // A next page that can't be asked for again took the cursor with it.
+    val stopped = moreError != null && cursor == null
     // With nothing below the first page, the next one follows the new first page.
-    val onlyTop = later.isEmpty() && moreError == null && !loadingMore
+    val onlyTop = later.isEmpty() && !loadingMore && (moreError == null || stopped)
     return copy(
         pages = listOf(top) + later,
         slice = PlatformSlice.Loaded(Unit),
         cursor = if (onlyTop) page.nextCursor else cursor,
+        moreError = if (onlyTop) null else moreError,
         latest = null,
         placedAs = emptyMap(),
     )
