@@ -25,13 +25,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -42,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.github.kemurixd.lurk.android.common.ui.PageButton
 import io.github.kemurixd.lurk.android.common.ui.SLIDE_MILLIS
-import io.github.kemurixd.lurk.android.common.ui.Spinner
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.logo
@@ -53,7 +50,6 @@ import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.common.Feature
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
-import kotlin.math.roundToInt
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val CATEGORIES = 0
@@ -121,29 +117,6 @@ private fun PageTab(
         color = if (selected) colors.text else colors.textQuiet,
         style = if (selected) TextTokens.Phone.name else TextTokens.Phone.tab,
     )
-}
-
-/** The room that opens above the list while it is pulled and while the new list is on its way. */
-@Composable
-internal fun Refreshing(
-    shown: () -> Float,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            // Outside the change of height, so that the spinner stays within the room that has opened.
-            .clipToBounds()
-            // Read while laying out, so that a pull doesn't compose the list again for every pixel.
-            .layout { measurable, constraints ->
-                val whole = measurable.measure(constraints)
-                val height = (whole.height * shown().coerceIn(0f, 1f)).roundToInt()
-                layout(whole.width, height) { whole.place(0, height - whole.height) }
-            }.height(50.dp),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Spinner(Modifier.padding(top = 3.dp).size(21.dp))
-    }
 }
 
 /** Says that one service's half of the list is missing, with a way to ask again. */

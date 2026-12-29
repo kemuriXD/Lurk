@@ -4,18 +4,26 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.android.phone.PhoneFrame
@@ -61,6 +69,7 @@ class LiveScreenTest {
     private fun answer(intent: TopLiveIntent) {
         intents += intent
         if (intent is TopLiveIntent.SelectFilter) state = state.copy(filter = intent.filter)
+        if (intent == TopLiveIntent.Refresh) state = state.copy(refreshing = true)
     }
 
     private fun row(index: Int) = hasContentDescription("${channel(index).displayName},", substring = true)
@@ -81,7 +90,7 @@ class LiveScreenTest {
         show()
 
         compose.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown(startY = centerY, endY = bottom) }
-        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(600)
 
         assertTrue(intents.toString(), TopLiveIntent.Refresh in intents)
     }
@@ -249,5 +258,154 @@ class LiveScreenTest {
                 .boundsInRoot.width / width,
             0.002f,
         )
+    }
+
+    private fun header() = compose.onNode(isHeading() and hasText("Browse")).getUnclippedBoundsInRoot()
+
+    private fun circle() = compose.onNodeWithTag(PULL_CIRCLE)
+
+    /** A spinner never comes to rest, so from here the test moves the clock. */
+    private fun showStill(first: TopLiveUiState = live()) {
+        show(first)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+    }
+
+    private fun settle() {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(600)
+        compose.waitForIdle()
+    }
+
+    private fun pull(
+        by: Dp = 300.dp,
+        millis: Long = 400,
+    ) {
+        compose.onNode(hasScrollToNodeAction()).performTouchInput {
+            swipeDown(startY = 300f, endY = 300f + by.toPx(), durationMillis = millis)
+        }
+        settle()
+    }
+
+    private fun refreshes() = intents.count { it == TopLiveIntent.Refresh }
+
+    @Test
+    fun pullingMovesThePageNameDownToo() {
+        showStill()
+        val before = header().top
+        val tabs = compose.onNodeWithText("Live channels").getUnclippedBoundsInRoot().top
+        val row = compose.onNode(row(0)).getUnclippedBoundsInRoot().top
+
+        pull()
+
+        assertEquals(1, refreshes())
+        assertEquals(44f, (header().top - before).value, 0.6f)
+        assertEquals(44f, (compose.onNodeWithText("Live channels").getUnclippedBoundsInRoot().top - tabs).value, 0.6f)
+        assertEquals(44f, (compose.onNode(row(0)).getUnclippedBoundsInRoot().top - row).value, 0.6f)
+
+        compose.runOnUiThread { state = state.copy(refreshing = false) }
+        settle()
+        assertEquals(before, header().top)
+        circle().assertDoesNotExist()
+    }
+
+    @Test
+    fun theCircleIsAboveThePageName() {
+        showStill()
+        val top = compose.onNode(hasScrollToNodeAction()).getUnclippedBoundsInRoot().top
+
+        pull()
+
+        val circle = circle().getUnclippedBoundsInRoot()
+        assertEquals(28f, circle.height.value, 0.6f)
+        assertEquals(28f, circle.width.value, 0.6f)
+        assertEquals(top.value + 8f, circle.top.value, 0.6f)
+        assertEquals(412f / 2, (circle.left + circle.right).value / 2, 0.6f)
+        assertTrue("$circle, name at ${header().top}", circle.bottom < header().top)
+    }
+
+    @Test
+    fun aShortPullGoesBackAndLoadsNothing() {
+        showStill()
+        val before = header().top
+        compose.onNode(hasScrollToNodeAction()).performTouchInput {
+            down(Offset(centerX, 300f))
+            repeat(8) { moveBy(Offset(0f, 10.dp.toPx())) }
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue("it follows the finger", header().top > before)
+
+        compose.onNode(hasScrollToNodeAction()).performTouchInput { up() }
+        settle()
+
+        assertEquals(before, header().top)
+        assertEquals(0, refreshes())
+    }
+
+    @Test
+    fun asksOnce() {
+        showStill()
+        pull()
+        pull()
+        assertEquals(1, refreshes())
+    }
+
+    @Test
+    fun aPullWhileItRefreshesByItselfOnlyShowsTheCircle() {
+        showStill(live(refreshing = true))
+        pull()
+        assertEquals(0, refreshes())
+        circle().assertExists()
+
+        compose.runOnUiThread { state = state.copy(refreshing = false) }
+        settle()
+        circle().assertDoesNotExist()
+    }
+
+    @Test
+    fun aRefreshByItselfShowsNoCircle() {
+        showStill()
+        val before = header().top
+        compose.runOnUiThread { state = state.copy(refreshing = true) }
+        settle()
+        assertEquals(before, header().top)
+        circle().assertDoesNotExist()
+    }
+
+    @Test
+    fun pullingFromFurtherDownScrollsFirst() {
+        showStill()
+        compose.mainClock.autoAdvance = true
+        scrollTo(14)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+
+        val before = compose.onNode(row(14)).getUnclippedBoundsInRoot().top
+
+        // Slowly, so that it doesn't go on by itself afterwards.
+        pull(by = 200.dp, millis = 3000)
+
+        assertEquals(0, refreshes())
+        val moved = compose.onNode(row(14)).getUnclippedBoundsInRoot().top - before
+        assertTrue("$moved", moved > 150.dp)
+        circle().assertDoesNotExist()
+    }
+
+    @Test
+    fun followingHasNothingToLoadYet() {
+        showStill()
+        compose.onNodeWithText("Following").performClick()
+        settle()
+        val name = compose.onNode(isHeading() and hasText("Following"))
+        val before = name.getUnclippedBoundsInRoot().top
+        compose.onNodeWithText("Your channels, in one place").performTouchInput {
+            down(center)
+            repeat(20) { moveBy(Offset(0f, 10.dp.toPx())) }
+        }
+        settle()
+        assertEquals(before, name.getUnclippedBoundsInRoot().top)
+        circle().assertDoesNotExist()
+        assertEquals(0, refreshes())
     }
 }

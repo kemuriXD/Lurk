@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.pullToRefresh
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -59,24 +56,25 @@ internal fun LiveScreen(
     modifier: Modifier = Modifier,
 ) {
     val top = room.calculateTopPadding()
-    when (state.page) {
-        is LivePage.Channels, LivePage.Loading -> {
-            Channels(state, onIntent, onOpenStream, list, room, modifier)
-        }
+    PullPage(state.refreshing, onRefresh = { onIntent(TopLiveIntent.Refresh) }, enabled = true, top, modifier) {
+        when (state.page) {
+            is LivePage.Channels, LivePage.Loading -> {
+                Channels(state, onIntent, onOpenStream, list, room)
+            }
 
-        else -> {
-            Box(modifier.fillMaxSize()) {
-                StatePage(state.page, onIntent, onSelectFilter)
-                Column(Modifier.padding(top = top)) {
-                    PageHeader(stringResource(CommonR.string.tab_browse))
-                    PageTabs()
+            else -> {
+                Box(Modifier.fillMaxSize()) {
+                    StatePage(state.page, onIntent, onSelectFilter)
+                    Column(Modifier.padding(top = top)) {
+                        PageHeader(stringResource(CommonR.string.tab_browse))
+                        PageTabs()
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Channels(
     state: TopLiveUiState,
@@ -86,8 +84,6 @@ private fun Channels(
     room: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    val pull = rememberPullToRefreshState()
-    val pulled by remember(pull) { derivedStateOf { pull.distanceFraction > 0f } }
     var pressedAt by remember { mutableLongStateOf(-SECOND_PRESS_MILLIS) }
     val open by rememberUpdatedState(onOpenStream)
     val press =
@@ -104,8 +100,7 @@ private fun Channels(
     Box(
         modifier
             .fillMaxSize()
-            .padding(top = room.calculateTopPadding())
-            .pullToRefresh(state.refreshing, pull, onRefresh = { onIntent(TopLiveIntent.Refresh) }),
+            .padding(top = room.calculateTopPadding()),
     ) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -114,9 +109,6 @@ private fun Channels(
         ) {
             item("header") { PageHeader(stringResource(CommonR.string.tab_browse)) }
             stickyHeader("tabs") { PageTabs() }
-            if (state.refreshing || pulled) {
-                item("refreshing") { Refreshing(shown = { if (state.refreshing) 1f else pull.distanceFraction }) }
-            }
             val page = state.page
             val down = (page as? LivePage.Channels)?.notResponding
             if (down != null) {
