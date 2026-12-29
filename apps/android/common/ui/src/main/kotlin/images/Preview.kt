@@ -32,10 +32,16 @@ private const val TWITCH_PICTURES = "static-cdn.jtvnw.net"
 private const val FADE_MILLIS = 150
 
 /** The loader for every picture in the app. */
-fun lurkImageLoader(context: Context): ImageLoader =
+fun lurkImageLoader(context: Context): ImageLoader = lurkImageLoader(context, firstDecode)
+
+internal fun lurkImageLoader(
+    context: Context,
+    first: FirstDecode,
+): ImageLoader =
     ImageLoader
         .Builder(context)
         .components {
+            add(first)
             add(
                 OkHttpNetworkFetcherFactory(
                     callFactory = {
