@@ -15,6 +15,8 @@ struct Shelves: Equatable {
         fileprivate(set) var index = 0
         /// The card at the start of the row.
         fileprivate(set) var first = 0
+        /// The card that came where the row had waited.
+        fileprivate(set) var heir: String?
         /// Nobody has been in the row yet: a new order of it starts at its first card too.
         fileprivate var isFresh = true
 
@@ -72,6 +74,7 @@ struct Shelves: Equatable {
         rows = new.map { content in
             guard var shelf = old[content.id] else { return Shelf(id: content.id, cards: content.cards) }
             let place = shelf.isFresh ? 0 : shelf.focusedID.flatMap(content.cards.firstIndex)
+            if shelf.cards.isEmpty { shelf.heir = content.cards.first }
             shelf.cards = content.cards
             shelf.focus(place ?? min(shelf.index, max(content.cards.count - 1, 0)))
             return shelf

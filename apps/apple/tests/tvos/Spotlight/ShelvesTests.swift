@@ -72,6 +72,11 @@ struct ShelvesTests {
         shelves.update(rows([3, 6]))
         #expect(shelves.current?.focusedID == "0")
         #expect(!shelves.leapt)
+        #expect(shelves.current?.heir == "0")
+        var new = rows([3, 6])
+        new[1] = .init(id: "b", cards: ["1", "0"])
+        shelves.update(new)
+        #expect(shelves.current?.heir == "0")
     }
 
     @Test func drawsWhatIsInViewAndWhatIsNextToIt() {

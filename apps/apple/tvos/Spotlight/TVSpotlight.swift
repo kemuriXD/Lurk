@@ -129,34 +129,29 @@ private struct SpotlightRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(10).onTV) {
             SpotlightRowTitle(title: row.title).opacity(isInPlace ? 1 : 0.45)
-            Group {
-                if row.channels.isEmpty { waiting } else { cards }
-            }
-            .frame(width: CGFloat(960 - Tokens.Space.TV.contentStart).onTV, alignment: .leading)
-            .padding(.leading, Tokens.Space.TV.contentStart.onTV)
-            // From the edge of the screen on, where cards come in. A press to the left doesn't find them outside of it.
-            .focusGroup()
+            cards
+                .frame(width: CGFloat(960 - Tokens.Space.TV.contentStart).onTV, alignment: .leading)
+                .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+                // From the edge of the screen on, where cards come in. A press to the left doesn't find them
+                // outside of it.
+                .focusGroup()
         }
-    }
-
-    private var waiting: some View {
-        TVButton(spot: .inRow(row.id, nil), focus: focus) {
-        } label: { _ in
-            LoadingCards()
-        }
-        .accessibilityLabel("Loading")
-        .accessibilityRemoveTraits(.isButton)
     }
 
     private var cards: some View {
         ZStack(alignment: .topLeading) {
             ForEach(drawn) { card in
-                TVButton(spot: .inRow(row.id, card.id), focus: focus) {
-                    focus.model.open(card.channel)
-                } label: {
-                    TVCard(row: card.channel, isFocused: $0, now: now)
+                TVButton(spot: .inRow(row.id, card.channel?.id), focus: focus) {
+                    if let channel = card.channel { focus.model.open(channel) }
+                } label: { isFocused in
+                    if let channel = card.channel {
+                        TVCard(row: channel, isFocused: isFocused, now: now)
+                    } else {
+                        LoadingCards()
+                    }
                 }
-                .accessibilityLabel(card.channel.spoken)
+                .accessibilityLabel(card.channel?.spoken ?? "Loading")
+                .accessibilityRemoveTraits(card.channel == nil ? .isButton : [])
                 .offset(x: CGFloat(card.index) * Shelves.column)
                 .transition(.identity)
             }
@@ -165,14 +160,22 @@ private struct SpotlightRow: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: shelf.first)
     }
 
+    /// While the row waits, one button stands for all of it. It then becomes the first card. If it went away instead,
+    /// a focus that had just reached it would be lost, and the system would put it in the menu.
     private var drawn: [Drawn] {
-        shelf.drawn.filter(row.channels.indices.contains).map { Drawn(index: $0, channel: row.channels[$0]) }
+        guard !row.channels.isEmpty else { return [Drawn(id: Self.waiting, index: 0, channel: nil)] }
+        return shelf.drawn.filter(row.channels.indices.contains).map {
+            let channel = row.channels[$0]
+            return Drawn(id: channel.id == shelf.heir ? Self.waiting : channel.id, index: $0, channel: channel)
+        }
     }
 
+    private static let waiting = "waiting"
+
     private struct Drawn: Identifiable {
+        let id: String
         let index: Int
-        let channel: StreamRowModel
-        var id: String { channel.id }
+        let channel: StreamRowModel?
     }
 }
 
