@@ -32,10 +32,6 @@ import kotlinx.coroutines.job
 import org.koin.core.Koin
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
-import kotlin.time.Duration.Companion.seconds
-
-private val PHONE_CONTROLS_STAY = 3.seconds
-private val TV_CONTROLS_STAY = 5.seconds
 
 /**
  * The shared core as the iPhone and Apple TV apps see it. The app makes one when it starts and keeps it. A second one
@@ -106,7 +102,7 @@ class LurkCore internal constructor(
                 nowPlaying = koin.get(),
                 platforms = koin.get(),
                 others = koin.get(LIVE_NOW),
-                controlsStay = { if (tv) TV_CONTROLS_STAY else PHONE_CONTROLS_STAY },
+                controlsStay = { controlsStay(tv, buttonsAreSteppedThrough()) },
                 dispatchers = koin.get(),
             )
         }
