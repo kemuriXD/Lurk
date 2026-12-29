@@ -8,12 +8,20 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.Press
+import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
+import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.tv.TV
 import io.github.kemurixd.lurk.android.tv.TvScreen
 import io.github.kemurixd.lurk.android.tv.card
 import io.github.kemurixd.lurk.android.tv.live
+import io.github.kemurixd.lurk.android.tv.noList
+import io.github.kemurixd.lurk.feature.browse.LivePage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +63,33 @@ class TvGridTest {
         }
         tv.press(Key.DirectionDown, times = 4)
         assertWhole(2)
+    }
+
+    /** Nothing may jump when the cards come: each grey picture lies exactly where one of theirs will be. */
+    @Test
+    fun theGreyShapesStandWhereTheCardsCome() {
+        tv.open(noList(LivePage.Loading))
+        val screen = compose.onRoot().captureToImage().asAndroidBitmap()
+        val space = SpaceTokens.Tv
+
+        fun isGrey(
+            x: Dp,
+            y: Dp,
+        ) = screen.at(x.value, y.value) > Tokens.dark.background.red + 0.02f
+        tv.show(live())
+        repeat(6) {
+            val left = tv.left(card(it)).dp
+            val top = tv.top(it).dp
+            val right = left + space.pictureWidth
+            val bottom = top + space.pictureHeight
+            val middle = left + space.pictureWidth / 2
+            val half = top + space.pictureHeight / 2
+            if (it == 0) return@repeat // It has the focus and has grown.
+            assertTrue("card $it", isGrey(left + 1.dp, half) && isGrey(right - 1.dp, half))
+            assertTrue("card $it", isGrey(middle, top + 1.dp) && isGrey(middle, bottom - 1.dp))
+            assertFalse("beside card $it", isGrey(left - 1.dp, half) || isGrey(right + 1.dp, half))
+            assertFalse("above or below card $it", isGrey(middle, top - 1.dp) || isGrey(middle, bottom + 1.dp))
+        }
     }
 
     @Test
