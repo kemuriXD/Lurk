@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.CategorySort
+import io.github.kemurixd.lurk.core.model.Page
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.feature.common.PlatformSlice
@@ -12,21 +13,27 @@ import io.github.kemurixd.lurk.feature.common.endingWith
 import io.github.kemurixd.lurk.feature.common.loadBoth
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.TimeSource
 
 /**
  * Spotlight: the biggest live channels, then the biggest categories of all services, under one picked channel. It
  * opens on the biggest channel. The pick follows focus once that has rested for a moment. Focus that goes on to no
  * channel of the same row, which is where Watch is, takes the card it passed at once.
+ *
+ * A slow service holds the page for [WAIT_FOR_OTHERS] at most. What it says after that goes to the end of its row, and
+ * its categories below the others, so that nothing on screen moves.
  *
  * A row is requested when it is the next one below focus. While [state] is collected, the requested rows are asked for
  * again each minute, and as soon as a lost network returns. Such a refresh only changes numbers in place: channels and
@@ -160,22 +167,25 @@ class SpotlightViewModel(
     ) {
         request(id, replace) {
             if (id == LIVE_ROW) {
-                val answers = askEach(platforms) { it.topLive(cursor = null) }
-                board.update { it.liveAnswered(answers, newOrder) }
+                askEach(platforms, { it.topLive(cursor = null) }) { answers, late ->
+                    board.update { it.liveAnswered(answers, newOrder && !late) }
+                    loadAhead()
+                }
             } else {
                 val category = board.value.categoryRows.firstOrNull { it.id == id } ?: return@request
                 val listing = platforms.filter { it.id in category.ids }
-                val answers =
-                    askEach(listing) {
-                        it.liveInCategory(category.ids.getValue(it.id), cursor = null, CategorySort.VIEWERS_HIGH)
+                askEach(
+                    listing,
+                    { it.liveInCategory(category.ids.getValue(it.id), cursor = null, CategorySort.VIEWERS_HIGH) },
+                ) { answers, late ->
+                    // The row may have dropped out of the top categories meanwhile.
+                    board.update { held ->
+                        val row = held.rows[id] ?: return@update held
+                        held.copy(rows = held.rows + (id to row.answered(answers, newOrder && !late)))
                     }
-                // The row may have dropped out of the top categories meanwhile.
-                board.update { held ->
-                    val row = held.rows[id] ?: return@update held
-                    held.copy(rows = held.rows + (id to row.answered(answers, newOrder)))
+                    loadAhead()
                 }
             }
-            loadAhead()
         }
     }
 
@@ -186,14 +196,16 @@ class SpotlightViewModel(
     ) {
         if (from.isEmpty()) return
         request(CATEGORY_LISTS, replace) {
-            val answers = askEach(from) { it.categories(cursor = null) }
-            val before = board.value.categoryRows.associate { it.id to it.ids }
-            board.update { it.categoriesAnswered(answers, newOrder) }
-            // A row that learnt of another service's ID is asked again, now with both.
-            board.value.categoryRows
-                .filter { row -> row.id in board.value.rows && before[row.id].let { it != null && it != row.ids } }
-                .forEach { load(it.id, newOrder, replace = true) }
-            loadAhead()
+            askEach(from, { it.categories(cursor = null) }) { answers, late ->
+                val inOrder = newOrder && !late
+                val before = board.value.categoryRows.associate { it.id to it.ids }
+                board.update { it.categoriesAnswered(answers, inOrder) }
+                // A row that learnt of another service's ID is asked again, now with both.
+                board.value.categoryRows
+                    .filter { row -> row.id in board.value.rows && before[row.id].let { it != null && it != row.ids } }
+                    .forEach { load(it.id, inOrder, replace = true) }
+                loadAhead()
+            }
         }
     }
 
@@ -210,10 +222,34 @@ class SpotlightViewModel(
         requests[id] = viewModelScope.launch { block() }
     }
 
+    /**
+     * Asks each of [from] and hands all answers to [show] at once. If they are not all in [WAIT_FOR_OTHERS] after the
+     * first with anything in it, that comes twice: first with the missing ones still loading, then complete and late.
+     */
     private suspend fun <T> askEach(
         from: List<StreamingPlatform>,
-        call: suspend (StreamingPlatform) -> Outcome<T>,
-    ): Map<Platform, PlatformSlice<T>> = withContext(dispatchers.io) { loadBoth(from, call) }
+        call: suspend (StreamingPlatform) -> Outcome<Page<T>>,
+        show: (answers: Map<Platform, PlatformSlice<Page<T>>>, late: Boolean) -> Unit,
+    ) = coroutineScope {
+        val answers =
+            MutableStateFlow<Map<Platform, PlatformSlice<Page<T>>>>(from.associate { it.id to PlatformSlice.Loading })
+        from.forEach { platform ->
+            launch {
+                val answer = withContext(dispatchers.io) { loadBoth(listOf(platform), call) }
+                answers.update { it + answer }
+            }
+        }
+        answers.first { it.isComplete || it.hasItems }
+        withTimeoutOrNull(WAIT_FOR_OTHERS) { answers.first { it.isComplete } }
+        val inTime = answers.value
+        show(inTime, false)
+        if (!inTime.isComplete) show(answers.first { it.isComplete }, true)
+    }
+
+    private val Map<Platform, PlatformSlice<*>>.isComplete get() = values.none { it == PlatformSlice.Loading }
+
+    private val <T> Map<Platform, PlatformSlice<Page<T>>>.hasItems
+        get() = values.any { it is PlatformSlice.Loaded && it.value.items.isNotEmpty() }
 
     private companion object {
         const val CATEGORY_LISTS = "categories"
