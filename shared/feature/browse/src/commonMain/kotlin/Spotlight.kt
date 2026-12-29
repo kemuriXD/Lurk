@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.feature.browse
 
+import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.model.Category
 import io.github.kemurixd.lurk.core.model.Page
 import io.github.kemurixd.lurk.core.model.Platform
@@ -36,6 +37,11 @@ sealed class SpotlightIntent {
 
     /** Asks for everything again and takes the new order. */
     data object Refresh : SpotlightIntent()
+
+    /** Asks [platform] again, and only it, for whatever it failed to answer. */
+    data class Retry(
+        val platform: Platform,
+    ) : SpotlightIntent()
 }
 
 internal const val LIVE_ROW = "live"
@@ -55,16 +61,20 @@ internal data class CategoryRow(
     val ids: Map<Platform, String>,
 )
 
-/** A requested row: each platform's latest answer, and the channels [shown] in the places they were given. */
+/**
+ * A requested row: each platform's latest answer, the channels [shown] in the places they were given, and the
+ * platforms that [failed] the last time they were asked.
+ */
 internal data class RowData(
     val latest: Map<Platform, List<Stream>> = emptyMap(),
     val shown: List<Stream> = emptyList(),
     val answered: Boolean = false,
+    val failed: Map<Platform, LurkError> = emptyMap(),
 ) {
     /**
      * The row after [answers]. With [newOrder], or when nothing is shown yet, it is ordered afresh. Otherwise nothing
      * moves or leaves: the numbers change in place, and only a platform answering for the first time adds channels,
-     * at the end.
+     * at the end. A platform that is not in [answers], or is still loading there, keeps what is known of it.
      */
     fun answered(
         answers: Map<Platform, PlatformSlice<Page<Stream>>>,
@@ -75,8 +85,13 @@ internal data class RowData(
                 .mapNotNull { (platform, slice) ->
                     (slice as? PlatformSlice.Loaded)?.let { platform to it.value.items }
                 }.toMap()
-        val known = latest + loaded
-        val row = copy(latest = known, answered = true)
+        val refused =
+            answers
+                .mapNotNull { (platform, slice) ->
+                    (slice as? PlatformSlice.Failed)?.let { platform to it.error }
+                }.toMap()
+        val stillFailed = failed.filterKeys { it !in answers || answers[it] == PlatformSlice.Loading }
+        val row = copy(latest = latest + loaded, answered = true, failed = stillFailed + refused)
         return if (newOrder || shown.isEmpty()) row.reordered() else row.copy(shown = updated(loaded))
     }
 
