@@ -9,7 +9,7 @@ enum class AdPolicy {
     /** Parse the playlist for ad markers and use the proxy when configured. */
     TWITCH_DETECT_AND_PROXY,
 
-    /** Leave the stream alone: no proxy, no playlist parsing, no ad data kept. */
+    /** Leave the ads alone: no proxy, no looking for markers, no ad data kept. */
     UNTOUCHED,
 }
 

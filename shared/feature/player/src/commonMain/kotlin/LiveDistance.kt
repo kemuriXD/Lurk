@@ -54,7 +54,7 @@ internal class LiveDistance(
         val stats = engine.stats.value
         if (!playback.hasPlayed && stats != null && stats == playback.oldStats) return
         playback.oldStats = null
-        // Kick's segment length is only known to the engine: the session never reads its playlists.
+        // Kick's segment length is only known to the engine: the session doesn't tell it.
         val segment = stats?.segment
         if (playback.segment == null && segment != null) {
             playback.segment = segment
