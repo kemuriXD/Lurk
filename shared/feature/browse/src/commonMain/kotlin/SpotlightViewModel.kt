@@ -37,7 +37,8 @@ import kotlin.time.TimeSource
  *
  * A row is requested when it is the next one below focus. While [state] is collected, the requested rows are asked for
  * again each minute, and as soon as a lost network returns. Such a refresh only changes numbers in place: channels and
- * rows move, appear or leave when the page is opened again. [state] follows what is loaded whether or not anyone
+ * rows move, appear or leave when the page is opened again. [SpotlightIntent.Retry] asks one service again for what it
+ * failed to answer, and changes as little. [state] follows what is loaded whether or not anyone
  * collects it, so a screen that comes back shows it at once. Collecting it ends when the view model is cleared.
  *
  * Call [onIntent] from the main thread.
@@ -54,8 +55,11 @@ class SpotlightViewModel(
     private val autoRefresh = AutoRefresh(network, timeSource)
     private var opened = false
 
-    /** The request in flight for each row, and for the category lists, by ID. */
-    private val requests = mutableMapOf<String, Job>()
+    /**
+     * The requests for each row, and for the category lists, by ID. The one under no platform is the whole request; the
+     * others ask one service again.
+     */
+    private val requests = mutableMapOf<String, MutableMap<Platform?, Job>>()
     private var picking: Job? = null
 
     /** The card that becomes the pick once focus has rested on it. */
@@ -91,6 +95,10 @@ class SpotlightViewModel(
             SpotlightIntent.Refresh -> {
                 autoRefresh.asked()
                 refresh(newOrder = true, replace = true)
+            }
+
+            is SpotlightIntent.Retry -> {
+                retry(intent.platform)
             }
         }
     }
@@ -153,6 +161,18 @@ class SpotlightViewModel(
         loadCategories(lists, newOrder, replace)
     }
 
+    /** Asks [platform] for the rows it failed to answer, and for its category list if that never came. */
+    private fun retry(platform: Platform) {
+        val source = platforms.firstOrNull { it.id == platform } ?: return
+        board.value.rows
+            .filterValues { platform in it.failed }
+            .keys
+            .forEach { load(it, newOrder = false, replace = false, only = platform) }
+        if (platform !in board.value.categories) {
+            loadCategories(listOf(source), newOrder = false, replace = false, only = platform)
+        }
+    }
+
     private fun loadAhead() {
         board.value.wanted.forEach { id ->
             board.update { it.copy(rows = it.rows + (id to RowData())) }
@@ -164,16 +184,18 @@ class SpotlightViewModel(
         id: String,
         newOrder: Boolean,
         replace: Boolean,
+        only: Platform? = null,
     ) {
-        request(id, replace) {
+        request(id, only, replace) {
+            val from = if (only == null) platforms else platforms.filter { it.id == only }
             if (id == LIVE_ROW) {
-                askEach(platforms, { it.topLive(cursor = null) }) { answers, late ->
+                askEach(from, { it.topLive(cursor = null) }) { answers, late ->
                     board.update { it.liveAnswered(answers, newOrder && !late) }
                     loadAhead()
                 }
             } else {
                 val category = board.value.categoryRows.firstOrNull { it.id == id } ?: return@request
-                val listing = platforms.filter { it.id in category.ids }
+                val listing = from.filter { it.id in category.ids }
                 askEach(
                     listing,
                     { it.liveInCategory(category.ids.getValue(it.id), cursor = null, CategorySort.VIEWERS_HIGH) },
@@ -193,33 +215,47 @@ class SpotlightViewModel(
         from: List<StreamingPlatform>,
         newOrder: Boolean,
         replace: Boolean,
+        only: Platform? = null,
     ) {
         if (from.isEmpty()) return
-        request(CATEGORY_LISTS, replace) {
+        request(CATEGORY_LISTS, only, replace) {
             askEach(from, { it.categories(cursor = null) }) { answers, late ->
                 val inOrder = newOrder && !late
                 val before = board.value.categoryRows.associate { it.id to it.ids }
                 board.update { it.categoriesAnswered(answers, inOrder) }
-                // A row that learnt of another service's ID is asked again, now with both.
+                // A row that learnt of another service's ID is asked again, now with both. After a Retry only that
+                // service is asked, unless a whole request is running with the old IDs and has to be replaced.
                 board.value.categoryRows
                     .filter { row -> row.id in board.value.rows && before[row.id].let { it != null && it != row.ids } }
-                    .forEach { load(it.id, inOrder, replace = true) }
+                    .forEach { row ->
+                        val again = only?.takeUnless { requests[row.id]?.get(null)?.isActive == true }
+                        load(row.id, inOrder, replace = true, only = again)
+                    }
                 loadAhead()
             }
         }
     }
 
+    /**
+     * Runs [block] as a request for [id]. A whole one ([only] null) takes over from single services, and from another
+     * whole one only with [replace]. One for a single service is dropped while that service is being asked already.
+     */
     private fun request(
         id: String,
+        only: Platform?,
         replace: Boolean,
         block: suspend () -> Unit,
     ) {
-        val running = requests[id]
-        if (running?.isActive == true) {
-            if (!replace) return
-            running.cancel()
+        val running = requests.getOrPut(id) { mutableMapOf() }
+        val whole = running[null]?.isActive == true
+        if (only == null) {
+            if (whole && !replace) return
+            running.values.forEach { it.cancel() }
+            running.clear()
+        } else if (whole || running[only]?.isActive == true) {
+            return
         }
-        requests[id] = viewModelScope.launch { block() }
+        running[only] = viewModelScope.launch { block() }
     }
 
     /**

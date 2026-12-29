@@ -3,25 +3,13 @@ package io.github.kemurixd.lurk.feature.browse
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Category
-import io.github.kemurixd.lurk.core.model.CategorySort
 import io.github.kemurixd.lurk.core.model.Platform
-import io.github.kemurixd.lurk.core.model.Stream
-import io.github.kemurixd.lurk.feature.testing.FakeStreamingPlatform
-import io.github.kemurixd.lurk.feature.testing.TestDispatchers
-import io.github.kemurixd.lurk.feature.testing.testStream
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -30,113 +18,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class SpotlightViewModelTest {
-    private val harness = BrowseTestHarness()
-    private val twitch = FakeStreamingPlatform(Platform.TWITCH)
-    private val kick = FakeStreamingPlatform(Platform.KICK)
-    private val network = FakeNetwork()
-
-    /** Every category whose channels were asked for, as platform and ID. */
-    private val asked = mutableListOf<String>()
-
-    @BeforeTest
-    fun setUp() {
-        Dispatchers.setMain(harness.dispatcher)
-        answerCategories(twitch)
-        answerCategories(kick)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        harness.store.clear()
-        Dispatchers.resetMain()
-    }
-
-    private fun viewModel(): SpotlightViewModel =
-        harness.create(SpotlightViewModel::class) {
-            SpotlightViewModel(
-                listOf(twitch, kick),
-                TestDispatchers(harness.dispatcher),
-                network,
-                harness.dispatcher.scheduler.timeSource,
-            )
-        }
-
-    private fun s(
-        login: String,
-        viewers: Long,
-        platform: Platform = Platform.TWITCH,
-    ): Stream = testStream(platform, login = login, viewers = viewers, displayName = login)
-
-    private fun category(
-        platform: Platform,
-        id: String,
-        name: String,
-        viewers: Long,
-    ) = Category(platform, id, name, boxArtUrl = null, viewers = viewers)
-
-    /** One channel in every category of [platform], named after the category's ID. */
-    private fun answerCategories(platform: FakeStreamingPlatform) {
-        platform.liveInCategory = { id, _, sort ->
-            assertEquals(CategorySort.VIEWERS_HIGH, sort)
-            asked += "${platform.id} $id"
-            pageOf(s("in$id", 10, platform.id))
-        }
-    }
-
-    private fun live(
-        platform: FakeStreamingPlatform,
-        vararg streams: Stream,
-    ) {
-        platform.topLive = { pageOf(*streams) }
-    }
-
-    private fun categories(
-        platform: FakeStreamingPlatform,
-        vararg categories: Category,
-    ) {
-        platform.categories = { pageOf(*categories) }
-    }
-
-    private fun twitchCategories(count: Int) {
-        categories(
-            twitch,
-            *Array(count) { category(Platform.TWITCH, "c${it + 1}", "Category ${it + 1}", 1_000L - it) },
-        )
-    }
-
-    private fun TestScope.look(vm: SpotlightViewModel): Job {
-        val visit = backgroundScope.launch { vm.state.collect {} }
-        runCurrent()
-        return visit
-    }
-
-    private fun TestScope.wait(seconds: Int) {
-        advanceTimeBy(seconds.seconds)
-        runCurrent()
-    }
-
-    private fun TestScope.focus(
-        vm: SpotlightViewModel,
-        row: String,
-        stream: Stream? = null,
-    ) {
-        vm.onIntent(SpotlightIntent.Focus(row, stream?.let { "${it.channel.platform}:${it.channel.login}" }))
-        runCurrent()
-    }
-
-    private val SpotlightViewModel.picked get() =
-        state.value.picked
-            ?.channel
-            ?.login
-
-    private fun SpotlightViewModel.logins(row: Int = 0) =
-        state.value.rows[row]
-            .streams
-            .map { it.channel.login }
-
-    private val SpotlightViewModel.categoryNames get() = state.value.rows.mapNotNull { it.category }
-
+class SpotlightViewModelTest : SpotlightTestBase() {
     @Test
     fun opensOnTheBiggestChannel() =
         runTest {

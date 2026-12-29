@@ -1,6 +1,5 @@
 package io.github.kemurixd.lurk.feature.browse
 
-import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.model.Category
 import io.github.kemurixd.lurk.core.model.Page
 import io.github.kemurixd.lurk.core.model.Platform
@@ -17,8 +16,6 @@ internal data class SpotlightBoard(
     val rows: Map<String, RowData> = emptyMap(),
     val categories: Map<Platform, List<Category>> = emptyMap(),
     val categoryRows: List<CategoryRow> = emptyList(),
-    /** The platforms whose half of the first row failed the last time it was asked for. */
-    val failed: Map<Platform, LurkError> = emptyMap(),
     /** The platforms whose half of the first row is still on its way while the other is shown. */
     val waiting: Set<Platform> = emptySet(),
     val picked: String? = null,
@@ -37,7 +34,7 @@ internal data class SpotlightBoard(
             return visible.take(at + 2).filter { it !in rows }
         }
 
-    /** The board after [answers] for the first row. A platform still loading keeps the failure it had. */
+    /** The board after [answers] for the first row, which may be those of one platform only. */
     fun liveAnswered(
         answers: Map<Platform, PlatformSlice<Page<Stream>>>,
         newOrder: Boolean,
@@ -46,13 +43,7 @@ internal data class SpotlightBoard(
         val loading = answers.filterValues { it == PlatformSlice.Loading }.keys
         return copy(
             rows = rows + (LIVE_ROW to row),
-            waiting = loading,
-            failed =
-                failed.filterKeys { it in loading } +
-                    answers
-                        .mapNotNull { (platform, slice) ->
-                            (slice as? PlatformSlice.Failed)?.let { platform to it.error }
-                        }.toMap(),
+            waiting = waiting - answers.keys + loading,
             picked = picked ?: row.shown.firstOrNull()?.key,
         )
     }
@@ -96,7 +87,7 @@ internal data class SpotlightBoard(
             platforms.associateWith { platform ->
                 when {
                     live?.answered != true -> PlatformSlice.Loading
-                    platform in failed -> PlatformSlice.Failed(failed.getValue(platform))
+                    platform in live.failed -> PlatformSlice.Failed(live.failed.getValue(platform))
                     platform in waiting -> PlatformSlice.Loading
                     else -> PlatformSlice.Loaded(Unit)
                 }
