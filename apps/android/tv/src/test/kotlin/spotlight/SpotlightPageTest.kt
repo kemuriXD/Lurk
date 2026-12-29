@@ -11,6 +11,7 @@ import io.github.kemurixd.lurk.android.tv.live
 import io.github.kemurixd.lurk.android.tv.noSpotlight
 import io.github.kemurixd.lurk.android.tv.row
 import io.github.kemurixd.lurk.android.tv.spotlight
+import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.SpotlightIntent
@@ -164,6 +165,43 @@ class SpotlightPageTest {
         assertEquals(emptyList<SpotlightIntent>(), asked)
         move(TvMove.RIGHT)
         assertEquals(TvSpot.Answer, model.focused)
+    }
+
+    private val oneDown = spotlight(page = LivePage.Channels(notResponding = Platform.KICK))
+
+    @Test
+    fun upFromWatchIsTryAgain() {
+        opened()
+        model.showSpotlight(oneDown)
+        assertEquals(TvSpot.Watch, model.focused)
+        move(TvMove.UP, TvMove.UP)
+        assertEquals(TvSpot.TryAgain, model.focused)
+        asked.clear()
+        model.press()
+        assertEquals(listOf<SpotlightIntent>(SpotlightIntent.Retry(Platform.KICK)), asked)
+
+        move(TvMove.LEFT)
+        assertEquals(menu, model.focused)
+        move(TvMove.RIGHT, TvMove.DOWN)
+        assertEquals(TvSpot.Watch, model.focused)
+    }
+
+    @Test
+    fun whenTheMessageGoesTheFocusIsOnWatch() {
+        opened()
+        model.showSpotlight(oneDown)
+        move(TvMove.UP)
+        model.showSpotlight(spotlight())
+        assertEquals(TvSpot.Watch, model.focused)
+        // The next one doesn't take it back.
+        model.showSpotlight(oneDown)
+        assertEquals(TvSpot.Watch, model.focused)
+
+        move(TvMove.UP, TvMove.LEFT)
+        model.showSpotlight(spotlight())
+        model.showSpotlight(oneDown)
+        move(TvMove.RIGHT)
+        assertEquals(TvSpot.Watch, model.focused)
     }
 
     @Test

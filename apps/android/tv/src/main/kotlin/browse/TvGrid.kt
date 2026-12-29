@@ -15,9 +15,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.TvCard
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
@@ -34,6 +36,7 @@ import io.github.kemurixd.lurk.android.tv.rowScroll
 import io.github.kemurixd.lurk.android.tv.tvSpot
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.common.key
+import kotlin.math.roundToInt
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val LOADING_ROWS = 3
@@ -51,6 +54,7 @@ internal fun TvGrid(
     model: TvModel,
     now: () -> Long,
     modifier: Modifier = Modifier,
+    room: () -> Float = { 0f },
 ) {
     val minute = rememberMinute(now)
     val space = SpaceTokens.Tv
@@ -60,7 +64,10 @@ internal fun TvGrid(
     val built = rememberBuilt(grid.drawn, grid.seen, spare = RowScroll.COLUMNS, turns)
     Box(modifier.fillMaxSize()) {
         Box(
-            Modifier.padding(start = space.contentStart, top = space.firstRow).rowScroll(grid, space.channelStep),
+            Modifier
+                .padding(start = space.contentStart, top = space.firstRow)
+                .offset { IntOffset(0, (room() * space.messageRoom.toPx()).roundToInt()) }
+                .rowScroll(grid, space.channelStep),
         ) {
             // Nothing may stand between the loop and the key, not even a "continue": the cards would lose their key
             // and be built anew with every row.
@@ -68,7 +75,7 @@ internal fun TvGrid(
                 key(streams[index].key) { GridCard(streams[index], index, model, minute) }
             }
         }
-        Edge()
+        Edge(room)
     }
 }
 
@@ -97,7 +104,7 @@ private fun GridCard(
 }
 
 @Composable
-private fun Edge() {
+private fun Edge(room: () -> Float) {
     val background = Tokens.color.background
     val fade =
         remember(background) {
@@ -106,7 +113,12 @@ private fun Edge() {
                 1f to background.copy(alpha = 0f),
             )
         }
-    Spacer(Modifier.fillMaxWidth().height(EDGE.dp).background(fade))
+    val space = SpaceTokens.Tv.messageRoom
+    // It begins as far above the screen as a message moves it down.
+    Column(Modifier.graphicsLayer { translationY = room() * space.toPx() }.offset(y = -space)) {
+        Spacer(Modifier.fillMaxWidth().height(space).background(background))
+        Spacer(Modifier.fillMaxWidth().height(EDGE.dp).background(fade))
+    }
 }
 
 /** The shape of the grid while its first page is on the way. */

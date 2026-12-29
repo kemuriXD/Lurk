@@ -30,6 +30,9 @@ internal sealed interface TvSpot {
     /** The page while its list is on the way. Nothing shows that it has the focus. */
     data object Loading : TvSpot
 
+    /** The button of the small message about a service that doesn't respond. */
+    data object TryAgain : TvSpot
+
     /** The button of a message that stands instead of a list. */
     data object Answer : TvSpot
 

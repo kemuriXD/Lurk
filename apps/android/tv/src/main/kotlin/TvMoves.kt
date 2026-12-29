@@ -14,6 +14,7 @@ internal fun TvModel.next(way: TvMove): TvSpot? =
         TvSpot.LiveChannels, is TvSpot.Filter -> inHeader(from, way)
         is TvSpot.Card -> grid.neighbour(way)?.let(TvSpot::Card) ?: beyondGrid(way)
         TvSpot.Watch, is TvSpot.InRow -> spotlight.next(way) ?: toMenu(way)
+        TvSpot.TryAgain -> if (place == TvPlace.SPOTLIGHT) spotlight.next(way) ?: toMenu(way) else inMessage(way)
         TvSpot.Loading, TvSpot.Answer -> if (hasHeader && way == TvMove.UP) TvSpot.LiveChannels else toMenu(way)
         TvSpot.BrowseLive -> toMenu(way)
     }
@@ -42,7 +43,7 @@ private fun TvModel.inHeader(
 ): TvSpot? =
     when (way) {
         TvMove.UP -> null
-        TvMove.DOWN -> below(from)
+        TvMove.DOWN -> if (message == null) below(from) else TvSpot.TryAgain
         TvMove.LEFT -> Header.getOrNull(Header.indexOf(from) - 1) ?: toMenu(way)
         TvMove.RIGHT -> Header.getOrNull(Header.indexOf(from) + 1)
     }
@@ -70,8 +71,17 @@ private fun TvModel.below(from: TvSpot): TvSpot {
 private fun TvModel.beyondGrid(way: TvMove): TvSpot? =
     when {
         way != TvMove.UP -> toMenu(way)
+        message != null -> TvSpot.TryAgain
         grid.index % RowScroll.COLUMNS < UNDER_FILTERS -> TvSpot.LiveChannels
         else -> TvSpot.Filter(live.filter)
+    }
+
+/** The message stands between the header and the first row, and is passed on the way up and down. */
+private fun TvModel.inMessage(way: TvMove): TvSpot? =
+    when (way) {
+        TvMove.UP -> TvSpot.LiveChannels
+        TvMove.DOWN -> home
+        else -> toMenu(way)
     }
 
 private fun TvModel.toMenu(way: TvMove): TvSpot? = if (way == TvMove.LEFT) TvSpot.Menu(place) else null

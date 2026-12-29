@@ -172,30 +172,6 @@ internal fun TvMessage(
     }
 }
 
-/** A line in the corner about something that goes wrong while the list can still be used. */
-@Composable
-internal fun TvNotice(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier
-            .height(40.dp)
-            .background(Tokens.color.surfaceHigh, RoundedCornerShape(18.dp))
-            .padding(start = 16.dp, end = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(
-            painterResource(CommonR.drawable.ic_alert),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = Tokens.color.text,
-        )
-        Text(text, color = Tokens.color.text, style = TextTokens.Tv.chip, maxLines = 1)
-    }
-}
-
 /** A part of the shape that a page has while it loads. */
 @Composable
 internal fun TvBlock(

@@ -55,8 +55,8 @@ internal class TvModel(
         private set
     private var leftAt by mutableStateOf<Long?>(null)
 
-    /** The control of Browse's header that had the focus last on that page, or null when it was in the page itself. */
-    private var inHeader by mutableStateOf<TvSpot?>(null)
+    /** What had the focus last above the list of Browse, or null when it was in the list itself. */
+    private var aboveList by mutableStateOf<TvSpot?>(null)
 
     /** Opens a stream; the lists stay as they are until [streamClosed]. While null a press on a card does nothing. */
     var onWatch: ((Stream) -> Unit)? = null
@@ -76,6 +76,15 @@ internal class TvModel(
     val notResponding: Platform?
         get() = (live.page as? LivePage.Channels)?.let { it.notResponding ?: live.loadMoreErrors.keys.firstOrNull() }
 
+    /** The service that the small message of this page is about, or null without one. */
+    val message: Platform?
+        get() =
+            when (place) {
+                TvPlace.SPOTLIGHT -> spotlight.notResponding
+                TvPlace.BROWSE -> notResponding
+                else -> null
+            }
+
     /** Where the focus goes on Browse below the header. */
     val home: TvSpot
         get() =
@@ -90,7 +99,7 @@ internal class TvModel(
         get() =
             when (place) {
                 TvPlace.SPOTLIGHT -> spotlight.spot
-                TvPlace.BROWSE -> inHeader ?: home
+                TvPlace.BROWSE -> aboveList ?: home
                 else -> TvSpot.BrowseLive
             }
 
@@ -116,7 +125,14 @@ internal class TvModel(
     fun show(state: TopLiveUiState) {
         live = state
         grid = grid.update(state.wholeRows())
+        if (aboveList == TvSpot.TryAgain && notResponding == null) leaveMessage()
         if (!isMenuOpen) focused = onPage
+    }
+
+    /** The message has gone from under the focus. It was reached from the first row, whose first card gets it now. */
+    private fun leaveMessage() {
+        aboveList = null
+        if (grid.isAtFirstRow) grid.ids.firstOrNull()?.let { grid = grid.focus(it) }
     }
 
     /** Takes in what Spotlight has become. The core is told when that puts the focus on something else. */
@@ -138,7 +154,7 @@ internal class TvModel(
     }
 
     private fun focusInBrowse(spot: TvSpot) {
-        inHeader = spot.takeIf { it == TvSpot.LiveChannels || it is TvSpot.Filter }
+        aboveList = spot.takeIf { it == TvSpot.LiveChannels || it is TvSpot.Filter || it == TvSpot.TryAgain }
         if (spot is TvSpot.Card) {
             grid = grid.focus(spot.id)
             loadAhead()
@@ -159,6 +175,7 @@ internal class TvModel(
             is TvSpot.Card -> watch(live.streams.firstOrNull { it.key == spot.id })
             TvSpot.Watch, is TvSpot.InRow -> watch(spotlight.stream(spot))
             TvSpot.Answer -> if (place == TvPlace.SPOTLIGHT) spotlight.answer() else answer()
+            TvSpot.TryAgain -> tryAgain()
             TvSpot.BrowseLive -> open(TvPlace.BROWSE)
             TvSpot.LiveChannels, TvSpot.Loading -> Unit
         }
@@ -207,7 +224,7 @@ internal class TvModel(
             pressed = null
         }
         grid = grid.startOver()
-        inHeader = null
+        aboveList = null
         spotlight.startOver()
         open(TvPlace.BROWSE)
     }
@@ -220,6 +237,15 @@ internal class TvModel(
     private fun choose(spot: TvSpot.Filter) {
         if (spot.filter != live.filter) grid = grid.startOver()
         onIntent(TopLiveIntent.SelectFilter(spot.filter))
+    }
+
+    /** Asks the service of the message again, and only that one. While it is being asked a press does nothing. */
+    private fun tryAgain() {
+        val platform = message ?: return
+        when {
+            place == TvPlace.SPOTLIGHT -> spotlight.tryAgain(platform)
+            platform !in live.retrying -> onIntent(TopLiveIntent.Retry(platform))
+        }
     }
 
     private fun answer() {
@@ -250,6 +276,7 @@ internal class TvModel(
         when (spot) {
             is TvSpot.Menu -> spot.place.isReady
             TvSpot.BrowseLive -> place == TvPlace.FOLLOWING
+            TvSpot.TryAgain -> message != null
             TvSpot.LiveChannels, is TvSpot.Filter -> place == TvPlace.BROWSE
             is TvSpot.Card -> place == TvPlace.BROWSE && home is TvSpot.Card && spot.id in grid.ids
             TvSpot.Watch, is TvSpot.InRow -> place == TvPlace.SPOTLIGHT && spotlight.stands(spot)

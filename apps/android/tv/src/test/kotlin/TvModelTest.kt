@@ -133,6 +133,103 @@ class TvModelTest {
         assertEquals(card(35), model.focused)
     }
 
+    private val oneDown = live(page = LivePage.Channels(notResponding = Platform.KICK))
+
+    @Test
+    fun upFromTheFirstRowIsTryAgain() {
+        opened()
+        model.show(oneDown)
+        move(TvMove.RIGHT, TvMove.RIGHT, TvMove.UP)
+        assertEquals(TvSpot.TryAgain, model.focused)
+        move(TvMove.RIGHT)
+        assertEquals(TvSpot.TryAgain, model.focused)
+        move(TvMove.DOWN)
+        assertEquals(card(2), model.focused)
+
+        down(1)
+        move(TvMove.UP)
+        assertEquals(card(2), model.focused)
+        move(TvMove.UP, TvMove.LEFT)
+        assertEquals(browse, model.focused)
+        move(TvMove.RIGHT)
+        assertEquals(TvSpot.TryAgain, model.focused)
+    }
+
+    @Test
+    fun upAgainIsTheHeader() {
+        opened()
+        model.show(oneDown)
+        move(TvMove.UP, TvMove.UP)
+        assertEquals(TvSpot.LiveChannels, model.focused)
+        move(TvMove.DOWN)
+        assertEquals(TvSpot.TryAgain, model.focused)
+    }
+
+    @Test
+    fun aMessageNeverTakesTheFocus() {
+        opened()
+        down(3)
+        model.show(oneDown)
+        assertEquals(card(9), model.focused)
+        model.show(live())
+        assertEquals(card(9), model.focused)
+
+        // Not even when it comes back after it went from under the focus while the menu was open.
+        repeat(3) { move(TvMove.UP) }
+        model.show(oneDown)
+        move(TvMove.UP, TvMove.LEFT)
+        model.show(live())
+        model.show(oneDown)
+        move(TvMove.RIGHT)
+        assertEquals(card(0), model.focused)
+    }
+
+    @Test
+    fun whenItGoesTheFocusIsOnTheFirstCard() {
+        opened()
+        move(TvMove.RIGHT)
+        model.show(oneDown)
+        move(TvMove.UP)
+        model.show(live())
+        assertEquals(card(0), model.focused)
+        assertNull(model.notResponding)
+        move(TvMove.UP)
+        assertEquals(TvSpot.LiveChannels, model.focused)
+    }
+
+    @Test
+    fun pressingTwiceAsksOnce() {
+        opened()
+        model.show(oneDown)
+        move(TvMove.UP)
+        model.press()
+        model.show(oneDown.copy(retrying = setOf(Platform.KICK)))
+        model.press()
+        assertEquals(listOf<TopLiveIntent>(TopLiveIntent.Retry(Platform.KICK)), asked)
+    }
+
+    @Test
+    fun failingAgainKeepsTheFocusOnIt() {
+        opened()
+        model.show(oneDown)
+        move(TvMove.UP)
+        model.press()
+        model.show(oneDown.copy(retrying = setOf(Platform.KICK)))
+        model.show(oneDown)
+        assertEquals(TvSpot.TryAgain, model.focused)
+        model.press()
+        assertEquals(List<TopLiveIntent>(2) { TopLiveIntent.Retry(Platform.KICK) }, asked)
+    }
+
+    @Test
+    fun withoutAMessageThereIsNothingToTryAgain() {
+        opened()
+        model.focus(TvSpot.TryAgain)
+        assertEquals(card(0), model.focused)
+        model.press(TvSpot.TryAgain)
+        assertEquals(emptyList<TopLiveIntent>(), asked)
+    }
+
     @Test
     fun belowTheHeaderIsTheCardUnderIt() {
         opened()

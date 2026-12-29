@@ -76,6 +76,7 @@ internal val TvSpot.tag: String
             TvSpot.Watch -> "watch"
             is TvSpot.InRow -> "$row ${card ?: "loading"}"
             TvSpot.Loading -> "loading"
+            TvSpot.TryAgain -> "try again"
             TvSpot.Answer -> "answer"
             TvSpot.BrowseLive -> "browse live"
         }

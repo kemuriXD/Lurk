@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.unit.height
 import io.github.kemurixd.lurk.android.tv.SpotlightRows
 import io.github.kemurixd.lurk.android.tv.TV
 import io.github.kemurixd.lurk.android.tv.TvPlace
@@ -172,9 +174,26 @@ class TvSpotlightTest {
     }
 
     @Test
-    fun aServiceThatIsDownIsNamedInTheCorner() {
-        tv.openSpotlight(spotlight(page = LivePage.Channels(Platform.KICK)))
-        compose.onNodeWithText("Kick isn't responding. Trying again.").assertExists()
+    fun inSpotlightItGoesToWatch() {
+        tv.openSpotlight()
+        val row = tv.top(inRow(0, 0))
+        tv.showSpotlight(spotlight(page = LivePage.Channels(Platform.KICK)))
+        compose.onNodeWithText("Kick isn't responding").assertExists()
+        tv.assertFocused(TvSpot.Watch)
+        assertEquals(row, tv.top(inRow(0, 0)), 0.5f)
+        // In the middle of the space beside the menu.
+        val message = compose.onNodeWithTag("message").getUnclippedBoundsInRoot()
+        assertEquals(20f, message.top.value, 0.5f)
+        assertEquals(38f, message.height.value, 0.5f)
+        assertEquals(526f, (message.left.value + message.right.value) / 2, 0.5f)
+
+        tv.press(Key.DirectionUp)
+        tv.assertFocused(TvSpot.TryAgain)
+        tv.press(Key.DirectionCenter)
+        assertEquals(SpotlightIntent.Retry(Platform.KICK), tv.askedOfSpotlight.last())
+        tv.showSpotlight(spotlight())
+        tv.assertFocused(TvSpot.Watch)
+        compose.onNodeWithTag("message").assertDoesNotExist()
     }
 
     /** Building a card takes a slow TV as long as several frames. */

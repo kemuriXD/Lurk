@@ -75,6 +75,10 @@ class TvScreenshotTest {
     fun t7OneServiceDown() = shoot("T7_one_down", live(page = LivePage.Channels(notResponding = Platform.KICK)))
 
     @Test
+    fun tryAgainHasTheFocus() =
+        shoot("try_again_focused", live(page = LivePage.Channels(notResponding = Platform.KICK))) { move(TvMove.UP) }
+
+    @Test
     fun t7TheNextPageFailed() =
         shoot("T7_next_page_failed", live().copy(loadMoreErrors = mapOf(Platform.TWITCH to LurkError.Timeout))) {
             repeat(9) { move(TvMove.DOWN) }
