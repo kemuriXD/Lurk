@@ -2,10 +2,6 @@ package io.github.kemurixd.lurk.android.phone.watch
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,7 +32,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.common.ui.CONTROLS_IN
+import io.github.kemurixd.lurk.android.common.ui.CONTROLS_OUT
+import io.github.kemurixd.lurk.android.common.ui.Fading
+import io.github.kemurixd.lurk.android.common.ui.PlayPauseIcon
+import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.later
+import io.github.kemurixd.lurk.android.common.ui.pressed
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.R
@@ -47,8 +49,6 @@ import io.github.kemurixd.lurk.feature.player.WatchUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
 import kotlin.time.Instant
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
-
-private const val FADE_MILLIS = 150
 
 /** Makes the controls readable on any picture: darker towards the bottom, and at the very top. */
 private val UprightShade =
@@ -72,7 +72,7 @@ internal fun UprightPicture(
         return
     }
     Buffering(state)
-    Fading(state.controls) {
+    Fading(state.controls, CONTROLS_IN, CONTROLS_OUT, Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -101,19 +101,6 @@ private const val DIM_OVER = 0.9f
 
 private fun uprightDim(view: WatchView): Float =
     if (view == WatchView.STARTING || view == WatchView.RECONNECTING) DIM_WAITING else DIM_OVER
-
-@Composable
-internal fun Fading(
-    visible: Boolean,
-    content: @Composable () -> Unit,
-) {
-    AnimatedVisibility(
-        visible,
-        Modifier.fillMaxSize(),
-        enter = fadeIn(tween(FADE_MILLIS)),
-        exit = fadeOut(tween(FADE_MILLIS)),
-    ) { content() }
-}
 
 /** The picture waits for more of the stream. The pause button has this place while the controls are up. */
 @Composable
@@ -189,12 +176,10 @@ internal fun PlayPause(
 ) {
     val paused = state.view == WatchView.PAUSED
     VideoButton(
-        if (paused) R.drawable.ic_play else R.drawable.ic_pause,
         if (paused) CommonR.string.play else CommonR.string.pause,
         onClick = { onIntent(WatchIntent.PlayPause) },
         modifier = modifier.semantics { traversalIndex = MIDDLE },
-        size = size,
-    )
+    ) { PlayPauseIcon(playing = !paused, size, Tokens.color.onVideo) }
 }
 
 /**
@@ -210,18 +195,28 @@ internal fun VideoButton(
     size: Dp = 22.dp,
     later: Feature? = null,
 ) {
-    Icon(
-        painterResource(icon),
-        contentDescription = stringResource(label),
-        modifier =
-            modifier
-                .then(later?.let { Modifier.later(it) } ?: Modifier)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = false, radius = 24.dp),
-                    role = Role.Button,
-                    onClick = onClick,
-                ).size(size),
-        tint = Tokens.color.onVideo,
-    )
+    VideoButton(label, onClick, modifier.then(later?.let { Modifier.later(it) } ?: Modifier)) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(size), tint = Tokens.color.onVideo)
+    }
+}
+
+@Composable
+private fun VideoButton(
+    @StringRes label: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+) {
+    val presses = remember { MutableInteractionSource() }
+    val said = stringResource(label)
+    Box(
+        modifier
+            .pressed(presses, Press.BUTTON)
+            .clickable(
+                interactionSource = presses,
+                indication = ripple(bounded = false, radius = 24.dp),
+                role = Role.Button,
+                onClick = onClick,
+            ).semantics { contentDescription = said },
+    ) { icon() }
 }

@@ -27,6 +27,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.kemurixd.lurk.android.common.ui.CONTROLS_IN
+import io.github.kemurixd.lurk.android.common.ui.CONTROLS_OUT
+import io.github.kemurixd.lurk.android.common.ui.Fading
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.core.model.Stream
@@ -61,7 +64,7 @@ internal fun BoxScope.SidewaysPicture(
     val view = state.view
     if (view.hasControls) {
         Buffering(state)
-        Fading(state.controls) {
+        Fading(state.controls, CONTROLS_IN, CONTROLS_OUT, Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Shade)) {
                 DarkTop()
                 PlayPause(state, onIntent, size = 52.8.dp, Modifier.align(Alignment.Center))

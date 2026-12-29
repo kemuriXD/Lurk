@@ -35,6 +35,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.player.WatchIntent
@@ -414,5 +415,38 @@ class WatchScreenTest {
 
         assertPreview(false)
         compose.onNodeWithTag(WatchTags.BLANK).assertExists()
+    }
+
+    @Test
+    fun theControlsComeFastAndGoSlowly() {
+        show(watching(WatchView.PLAYING, controls = false))
+
+        change(watching(WatchView.PLAYING))
+        compose.mainClock.advanceTimeBy(48)
+        compose.onNodeWithContentDescription("Pause").assertExists()
+        settle()
+
+        change(watching(WatchView.PLAYING, controls = false))
+        compose.mainClock.advanceTimeBy(224)
+        compose.onNodeWithContentDescription("Pause").assertExists()
+        compose.mainClock.advanceTimeBy(80)
+        compose.onAllNodesWithContentDescription("Pause").assertCountEquals(0)
+    }
+
+    private fun change(next: WatchUiState) {
+        compose.runOnUiThread { state = next }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aButtonGivesWayUnderAFinger() {
+        show()
+        val pause = compose.onNodeWithContentDescription("Pause")
+        val width = pause.fetchSemanticsNode().boundsInRoot.width
+
+        pause.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(300)
+
+        assertEquals(Press.BUTTON, pause.fetchSemanticsNode().boundsInRoot.width / width, 0.01f)
     }
 }

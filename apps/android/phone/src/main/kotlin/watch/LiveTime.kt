@@ -1,7 +1,9 @@
 package io.github.kemurixd.lurk.android.phone.watch
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,7 +30,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.LiveDot
+import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.RunningTime
+import io.github.kemurixd.lurk.android.common.ui.pressed
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.core.model.Stream
@@ -67,12 +72,14 @@ private const val PILL_ALPHA = 0.18f
 
 @Composable
 private fun BackToLive(onClick: () -> Unit) {
+    val presses = remember { MutableInteractionSource() }
     Row(
         Modifier
+            .pressed(presses, Press.BUTTON)
             .heightIn(min = 28.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = PILL_ALPHA))
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(presses, LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
