@@ -170,6 +170,63 @@ class TopLiveRefreshTest {
             assertEquals(listOf("t1", "k1"), vm.logins())
         }
 
+    /** Kick fails, and is back below Twitch at the first refresh. */
+    private fun TestScope.kickComesBack(vm: TopLiveViewModel): Job {
+        answerWith(s("t1", 900))
+        kick.topLive = { Outcome.Failure(LurkError.Timeout) }
+        val visit = look(vm)
+        kick.topLive = { pageOf(s("k1", 950, Platform.KICK)) }
+        wait(60)
+        assertEquals(listOf("t1", "k1"), vm.logins())
+        return visit
+    }
+
+    @Test
+    fun aServiceThatCameBackTakesItsPlaceWhenTheListIsOpenedAgain() =
+        runTest {
+            val vm = viewModel(RefreshStyle.SAME_PLACES)
+            val visit = kickComesBack(vm)
+            wait(60)
+            assertEquals(listOf("t1", "k1"), vm.logins(), "nothing moves while someone looks")
+
+            visit.cancel()
+            wait(60)
+            look(vm)
+
+            assertEquals(listOf("k1", "t1"), vm.logins())
+        }
+
+    @Test
+    fun aServiceThatCameBackTakesItsPlaceWithoutBeingAskedAgain() =
+        runTest {
+            val vm = viewModel(RefreshStyle.SAME_PLACES)
+            val visit = kickComesBack(vm)
+
+            visit.cancel()
+            wait(10)
+            look(vm)
+
+            assertEquals(listOf("k1", "t1"), vm.logins())
+            assertEquals(2, kick.topLiveCalls)
+        }
+
+    @Test
+    fun aRetriedServiceTakesItsPlaceAtTheNextRefresh() =
+        runTest {
+            answerWith(s("t1", 900))
+            kick.topLive = { Outcome.Failure(LurkError.Timeout) }
+            val vm = viewModel()
+            look(vm)
+            kick.topLive = { pageOf(s("k1", 950, Platform.KICK)) }
+            vm.onIntent(TopLiveIntent.Retry(Platform.KICK))
+            runCurrent()
+            assertEquals(listOf("t1", "k1"), vm.logins())
+
+            wait(60)
+
+            assertEquals(listOf("k1", "t1"), vm.logins())
+        }
+
     @Test
     fun aRefreshLeavesARetryToFinish() =
         runTest {

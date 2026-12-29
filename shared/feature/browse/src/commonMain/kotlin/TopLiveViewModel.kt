@@ -145,7 +145,7 @@ class TopLiveViewModel(
     private fun select(selected: PlatformFilter) {
         if (selected != filter.value) {
             held.release()
-            feeds.values.forEach { it.retake() }
+            retake()
         }
         filter.value = selected
         viewModelScope.launch { settings.update { it.copy(browseFilter = selected.toSetting()) } }
@@ -160,17 +160,23 @@ class TopLiveViewModel(
             autoRefresh.asked()
             return
         }
-        feeds.values.forEach { it.retake() }
+        retake()
         if (autoRefresh.due) {
             autoRefresh.asked()
             revalidate(keepPlaces = false)
         }
     }
 
+    /** The latest order, with every platform's first page at the top. */
+    private fun retake() {
+        val top = topBatch() ?: return
+        feeds.values.forEach { it.retake(top) }
+    }
+
     private fun revalidate(keepPlaces: Boolean) {
         // A platform with nothing loaded yet joins the top of the list, unless that would move what is shown.
         val top = topBatch()
-        val batch = if (keepPlaces && top != null) ({ nextBatch++ }) else ({ top ?: FIRST_BATCH })
+        val batch = if (keepPlaces && top != null) ({ nextBatch++ }) else ({ topBatch() ?: FIRST_BATCH })
         feeds.values.forEach { it.revalidate(batch, keepPlaces) }
     }
 
