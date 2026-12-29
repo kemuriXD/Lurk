@@ -10,14 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.withContext
-
-/** For what takes its time even when the viewer has asked for less motion, because nothing moves. */
-private object UsualTime : MotionDurationScale {
-    override val scaleFactor = 1f
-}
 
 /** How long the player's buttons take to come after a press, and to go again. */
 const val CONTROLS_IN = 150

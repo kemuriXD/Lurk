@@ -64,7 +64,15 @@ fun StreamRow(
                 .clip(RoundedCornerShape(space.pictureCorner))
                 .background(Tokens.color.surface),
         ) {
-            stream.thumbnailUrl?.let { Preview(it, stream.channel, Modifier.matchParentSize(), ContentScale.Crop) }
+            stream.thumbnailUrl?.let {
+                Preview(
+                    it,
+                    stream.channel,
+                    Modifier.matchParentSize(),
+                    ContentScale.Crop,
+                    fadesIn = true,
+                )
+            }
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f).padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
