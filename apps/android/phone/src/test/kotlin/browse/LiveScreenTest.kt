@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.android.phone.PhoneFrame
 import io.github.kemurixd.lurk.android.phone.channel
@@ -205,5 +206,48 @@ class LiveScreenTest {
         compose.onNode(hasText("Categories")).performClick()
         compose.onNodeWithContentDescription("Account").assertIsNotEnabled()
         compose.onNode(row(0)).assertIsDisplayed()
+    }
+
+    @Test
+    fun thePagesCrossOver() {
+        show()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+
+        compose.onNodeWithText("Following").performClick()
+        compose.mainClock.advanceTimeBy(96)
+        compose.onNodeWithText("Your channels, in one place").assertExists()
+        compose.onNode(row(0)).assertExists()
+        // What is on its way out opens nothing any more.
+        compose.onNode(row(0)).performClick()
+        assertEquals(emptyList<Stream>(), opened)
+
+        compose.mainClock.advanceTimeBy(150 - 96 + 48)
+        compose.onNode(row(0)).assertDoesNotExist()
+        compose.onNodeWithText("Your channels, in one place").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRowGivesWayUnderAFinger() {
+        show()
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val width =
+            compose
+                .onNode(row(1))
+                .fetchSemanticsNode()
+                .boundsInRoot.width
+
+        compose.onNode(row(1)).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(300)
+
+        assertEquals(
+            Press.CARD,
+            compose
+                .onNode(row(1))
+                .fetchSemanticsNode()
+                .boundsInRoot.width / width,
+            0.002f,
+        )
     }
 }
