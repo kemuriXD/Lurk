@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -24,13 +25,17 @@ import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.TvCard
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
+import io.github.kemurixd.lurk.android.tv.BuildTurns
 import io.github.kemurixd.lurk.android.tv.RowScroll
 import io.github.kemurixd.lurk.android.tv.TvBlock
 import io.github.kemurixd.lurk.android.tv.TvModel
 import io.github.kemurixd.lurk.android.tv.TvSpot
+import io.github.kemurixd.lurk.android.tv.rememberBuilt
+import io.github.kemurixd.lurk.android.tv.rememberFocused
 import io.github.kemurixd.lurk.android.tv.rememberMinute
 import io.github.kemurixd.lurk.android.tv.rowScroll
 import io.github.kemurixd.lurk.android.tv.tvSpot
+import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.common.key
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
@@ -52,32 +57,47 @@ internal fun TvGrid(
     val space = SpaceTokens.Tv
     val grid = model.grid
     val streams = model.live.streams
+    val turns = remember { BuildTurns() }
+    val built = rememberBuilt(grid.drawn, grid.seen, spare = RowScroll.COLUMNS, turns)
     Box(modifier.fillMaxSize()) {
         Box(
             Modifier.padding(start = space.contentStart, top = space.firstRow).rowScroll(grid, space.channelStep),
         ) {
-            for (index in grid.drawn) {
-                val stream = streams.getOrNull(index) ?: continue
-                key(stream.key) {
-                    val spot = remember { TvSpot.Card(stream.key) }
-                    TvCard(
-                        stream,
-                        focused = { model.focused == spot },
-                        now = minute,
-                        Modifier
-                            .offset(
-                                x = (space.pictureWidth + GAP) * (index % RowScroll.COLUMNS),
-                                y = space.channelStep * (index / RowScroll.COLUMNS),
-                            )
-                            // A layer of its own, so that a change of the focus doesn't record every card again.
-                            .graphicsLayer()
-                            .tvSpot(spot, model),
-                    )
-                }
+            // Nothing may stand between the loop and the key, not even a "continue": the cards would lose their key
+            // and be built anew with every row.
+            for (index in built.first..minOf(built.last, streams.lastIndex)) {
+                key(streams[index].key) { GridCard(streams[index], index, model, minute) }
             }
         }
         Edge()
     }
+}
+
+/** One channel in its place. On its own, so that a step through the list composes nothing of the cards that stay. */
+@Composable
+private fun GridCard(
+    stream: Stream,
+    index: Int,
+    model: TvModel,
+    now: () -> Long,
+) {
+    val space = SpaceTokens.Tv
+    val spot = remember(stream.key) { TvSpot.Card(stream.key) }
+    // Not asked of the model while drawing: then every card would be drawn anew with every move of the focus.
+    val focused by model.rememberFocused(spot)
+    TvCard(
+        stream,
+        focused = { focused },
+        now,
+        Modifier
+            .offset(
+                x = (space.pictureWidth + GAP) * (index % RowScroll.COLUMNS),
+                y = space.channelStep * (index / RowScroll.COLUMNS),
+            )
+            // A layer of its own, so that a change of the focus doesn't record every card again.
+            .graphicsLayer()
+            .tvSpot(spot, model),
+    )
 }
 
 @Composable

@@ -35,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 /** Where the pictures of the row in its place are, and the next one below it. */
 private const val ROW = 331f
@@ -174,5 +175,48 @@ class TvSpotlightTest {
     fun aServiceThatIsDownIsNamedInTheCorner() {
         tv.openSpotlight(spotlight(page = LivePage.Channels(Platform.KICK)))
         compose.onNodeWithText("Kick isn't responding. Trying again.").assertExists()
+    }
+
+    /** Building a card takes a slow TV as long as several frames. */
+    @Test
+    fun aCardThatStaysOnThePageIsNotBuiltAgain() {
+        tv.openSpotlight()
+        tv.press(Key.DirectionDown, times = 4)
+        tv.press(Key.DirectionRight, times = 6)
+        val inOtherRows = listOf(2, 4).flatMap { row -> (0..4).map { tv.built(inRow(row, it)) } }
+        val inThisRow = (3..8).map { tv.built(inRow(3, it)) }
+        assertTrue((inOtherRows + inThisRow).none { it == null })
+
+        tv.press(Key.DirectionRight)
+        assertEquals(inThisRow, (3..8).map { tv.built(inRow(3, it)) })
+
+        tv.press(Key.DirectionDown)
+        assertEquals(inOtherRows, listOf(2, 4).flatMap { row -> (0..4).map { tv.built(inRow(row, it)) } })
+        tv.press(Key.DirectionUp)
+        assertEquals(inThisRow, (3..8).map { tv.built(inRow(3, it)) })
+    }
+
+    @Test
+    fun aPressBuildsNothingOfTheRowsThatCannotBeSeenYet() {
+        tv.openSpotlight()
+        tv.press(Key.DirectionDown, times = 3)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+
+        fun rows() = (1..5).map(::drawn)
+        var before = rows()
+
+        tv.press(Key.DirectionDown)
+        repeat(12) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("frame $it", before, rows())
+        }
+        repeat(40) {
+            compose.mainClock.advanceTimeByFrame()
+            val now = rows()
+            assertTrue("$before, then $now", now.zip(before).sumOf { (a, b) -> abs(a - b) } <= 1)
+            before = now
+        }
+        assertEquals(listOf(7, 7, 7, 7, 7), rows())
     }
 }

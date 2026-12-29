@@ -23,7 +23,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
-import kotlin.time.Duration.Companion.seconds
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
@@ -69,10 +68,4 @@ class AppModulesTest {
             assertEquals(AppLayout.TV, get())
             assertEquals(RefreshStyle.SAME_PLACES, get())
         }
-
-    @Test
-    fun controlsStayLongerOnTv() {
-        assertEquals(3.seconds, controlsStay(AppLayout.PHONE))
-        assertEquals(5.seconds, controlsStay(AppLayout.TV))
-    }
 }

@@ -43,7 +43,7 @@ class WatchViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.screen(controlsStay: Duration = 3.seconds) = WatchRig(this, store, controlsStay)
+    private fun TestScope.screen(controlsStay: () -> Duration = { 3.seconds }) = WatchRig(this, store, controlsStay)
 
     // What is on screen
 
@@ -277,7 +277,7 @@ class WatchViewModelTest {
     fun controlsHideLaterOnTv() = runTest { assertControlsHideAfter(5.seconds) }
 
     private fun TestScope.assertControlsHideAfter(stay: Duration) {
-        val screen = screen(stay)
+        val screen = screen { stay }
         screen.open()
         screen.player.wait(8.seconds)
         assertTrue(screen.ui.controls, "they stay until there is a picture")
@@ -288,6 +288,24 @@ class WatchViewModelTest {
         screen.player.wait(1.milliseconds)
         assertFalse(screen.ui.controls)
     }
+
+    /** TalkBack can be switched on while a stream plays. */
+    @Test
+    fun howLongControlsStayIsAskedEachTime() =
+        runTest {
+            var stay = 3.seconds
+            val screen = screen { stay }
+            screen.watch()
+            screen.player.wait(3.seconds)
+            assertFalse(screen.ui.controls)
+
+            stay = 10.seconds
+            screen.send(WatchIntent.Press)
+            screen.player.wait(10.seconds - 1.milliseconds)
+            assertTrue(screen.ui.controls)
+            screen.player.wait(1.milliseconds)
+            assertFalse(screen.ui.controls)
+        }
 
     @Test
     fun controlsStayWhilePausedOrSwitching() =

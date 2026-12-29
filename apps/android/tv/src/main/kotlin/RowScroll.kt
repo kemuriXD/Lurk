@@ -13,11 +13,15 @@ import androidx.compose.ui.unit.IntOffset
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val STEP_MILLIS = 250
+/** How long a list takes to move by one step. */
+internal const val STEP_MILLIS = 250
 
 /** Rows drawn beyond the screen: enough for what still moves away and for the next presses either way. */
 private const val DRAWN_ABOVE = 2
 private const val DRAWN_BELOW = 4
+
+/** Rows that can be seen below the top one, the last of them only in part. */
+private const val SEEN_BELOW = 2
 
 /** How many rows before the end of what is loaded the next page is asked for. */
 private const val NEAR_END = 3
@@ -52,10 +56,10 @@ internal data class RowScroll(
     val isNearEnd: Boolean get() = row + NEAR_END >= rows
 
     /** The cards to draw. */
-    val drawn: IntRange
-        get() =
-            ((top - DRAWN_ABOVE) * COLUMNS).coerceAtLeast(0) until
-                ((top + DRAWN_BELOW + 1) * COLUMNS).coerceAtMost(ids.size)
+    val drawn: IntRange get() = cards(top - DRAWN_ABOVE, top + DRAWN_BELOW)
+
+    /** Those of them that can be seen once the grid has come to rest. */
+    val seen: IntRange get() = cards(top, top + SEEN_BELOW)
 
     /** The focus has moved to a card. */
     fun focus(id: String): RowScroll {
@@ -98,6 +102,11 @@ internal data class RowScroll(
             }
         return ids.getOrNull(next)
     }
+
+    private fun cards(
+        firstRow: Int,
+        lastRow: Int,
+    ): IntRange = (firstRow * COLUMNS).coerceAtLeast(0) until ((lastRow + 1) * COLUMNS).coerceAtMost(ids.size)
 
     private fun at(
         place: Int,

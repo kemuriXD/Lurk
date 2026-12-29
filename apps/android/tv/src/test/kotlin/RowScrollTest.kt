@@ -17,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
 
 private const val FIRST_ROW = 92f
 private const val STEP = 175f
@@ -127,5 +128,64 @@ class RowScrollTest {
         assertEquals(20, tv.drawnCards())
         tv.press(Key.DirectionDown, times = 50)
         assertEquals(28, tv.drawnCards())
+    }
+
+    /** Building a card takes a slow TV as long as several frames. */
+    @Test
+    fun aCardThatStaysOnThePageIsNotBuiltAgain() {
+        tv.open(live(120))
+        tv.press(Key.DirectionDown, times = 4)
+        val before = (16 until 32).map { tv.built(card(it)) }
+        assertTrue(before.none { it == null })
+
+        tv.press(Key.DirectionDown)
+        assertEquals(before, (16 until 32).map { tv.built(card(it)) })
+
+        tv.press(Key.DirectionUp, times = 2)
+        assertEquals(before, (16 until 32).map { tv.built(card(it)) })
+    }
+
+    @Test
+    fun aCardThatMovesInARefreshedListIsNotBuiltAgain() {
+        tv.open(live(120))
+        tv.press(Key.DirectionDown, times = 4)
+        val before = (20 until 28).map { tv.built(card(it)) }
+
+        tv.show(live(streams = List(120, ::channel).let { it.drop(9).take(1) + it.take(9) + it.drop(10) }.drop(1)))
+
+        assertEquals(before, (20 until 28).map { tv.built(card(it)) })
+    }
+
+    @Test
+    fun aPressBuildsNothingOfTheRowsThatCannotBeSeenYet() {
+        tv.open(live(120))
+        tv.press(Key.DirectionDown, times = 4)
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        var before = tv.drawnCards()
+
+        tv.press(Key.DirectionDown)
+        // The rows move for a quarter of a second.
+        repeat(12) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("frame $it", before, tv.drawnCards())
+        }
+        repeat(20) {
+            compose.mainClock.advanceTimeByFrame()
+            val now = tv.drawnCards()
+            assertTrue("$before, then $now", abs(now - before) <= 1)
+            before = now
+        }
+        assertEquals((12..39).toList(), (0 until 120).filter { tv.built(card(it)) != null })
+    }
+
+    @Test
+    fun aListThatHasJustComeIsBuiltAsFarAsItCanBeSeenAndTheRestAfterwards() {
+        compose.mainClock.autoAdvance = false
+        tv.open(live(120))
+        assertEquals(12, tv.drawnCards())
+
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals(20, tv.drawnCards())
     }
 }
