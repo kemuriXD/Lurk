@@ -196,6 +196,92 @@ class SpotlightViewModelTest {
         }
 
     @Test
+    fun watchTakesTheCardPassedOnTheWayUpToIt() =
+        runTest {
+            live(twitch, s("a", 900), s("b", 100))
+            twitchCategories(1)
+            val vm = viewModel()
+            look(vm)
+            val category = vm.state.value.rows[1]
+            focus(vm, category.id, category.streams.first())
+            wait(1)
+            assertEquals("inc1", vm.picked)
+
+            focus(vm, "live", s("b", 100))
+            advanceTimeBy(200.milliseconds)
+            focus(vm, "live")
+
+            assertEquals("b", vm.picked)
+        }
+
+    @Test
+    fun watchStillTakesThatCardAfterARefreshInBetween() =
+        runTest {
+            live(twitch, s("a", 900), s("b", 100))
+            val vm = viewModel()
+            look(vm)
+
+            focus(vm, "live", s("b", 100))
+            vm.onIntent(SpotlightIntent.Refresh)
+            runCurrent()
+            focus(vm, "live")
+
+            assertEquals("b", vm.picked)
+        }
+
+    @Test
+    fun goingStraightDownFromWatchPicksFromTheRowAgain() =
+        runTest {
+            live(twitch, s("a", 900), s("b", 100))
+            val vm = viewModel()
+            look(vm)
+            focus(vm, "live", s("b", 100))
+            focus(vm, "live")
+
+            focus(vm, "live", s("a", 900))
+            assertEquals("b", vm.picked)
+            wait(1)
+
+            assertEquals("a", vm.picked)
+        }
+
+    @Test
+    fun aRowStillLoadingDropsAPickThatWaitsInAnotherRow() =
+        runTest {
+            live(twitch, s("a", 900), s("b", 100))
+            twitchCategories(1)
+            val vm = viewModel()
+            look(vm)
+
+            focus(vm, "live", s("b", 100))
+            focus(
+                vm,
+                vm.state.value.rows[1]
+                    .id,
+            )
+            wait(1)
+            // Nor does Watch bring it back.
+            focus(vm, "live")
+
+            assertEquals("a", vm.picked)
+        }
+
+    @Test
+    fun watchKeepsItsChannelWhenNothingWaits() =
+        runTest {
+            live(twitch, s("a", 900), s("b", 100))
+            val vm = viewModel()
+            look(vm)
+            focus(vm, "live", s("b", 100))
+            wait(1)
+
+            focus(vm, "live")
+            wait(1)
+
+            assertEquals("b", vm.picked)
+        }
+
+    @Test
     fun aRefreshKeepsThePick() =
         runTest {
             live(twitch, s("a", 900), s("b", 100))

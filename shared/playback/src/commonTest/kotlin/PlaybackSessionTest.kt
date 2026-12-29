@@ -6,6 +6,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.playback.proxy.Route
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -18,6 +19,10 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,7 +32,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalAtomicApi::class)
 class PlaybackSessionTest {
     private val live = fixture("twitch/media-live.m3u8")
     private val cue = fixture("twitch/media-cue.m3u8")
@@ -195,6 +200,96 @@ class PlaybackSessionTest {
             assertEquals(Route.Direct, session.route.value)
             assertTrue(rig.routes.requests.all { it.route == Route.Direct })
             assertNull(session.typicalSegment.value)
+            session.close()
+        }
+
+    /** Made up: two new pieces came in one answer, and Kick dated the last a second too early. */
+    private fun kickPlaylist(lastDate: String) =
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:500\n" +
+            "#EXT-X-PROGRAM-DATE-TIME:2026-11-07T16:20:28.531Z\n#EXTINF:3.000,live\nhttps://pieces.example/500.ts\n" +
+            "#EXT-X-PROGRAM-DATE-TIME:$lastDate\n#EXTINF:2.000,live\nhttps://pieces.example/501.ts\n"
+
+    private val misdated = kickPlaylist("2026-11-07T16:20:30.531Z")
+    private val rightlyDated = kickPlaylist("2026-11-07T16:20:31.531Z")
+
+    private fun kickSource() = FakePlaybackSource(Platform.KICK, AdPolicy.UNTOUCHED)
+
+    @Test
+    fun kicksDatesAreCorrected() =
+        runTest {
+            val rig = Rig(this, kickSource())
+            rig.routes.media = misdated
+            val stream = rig.resolve(PlaybackPrefs(), channel = KICK)
+            val session = stream.session
+
+            assertEquals(Outcome.Success(rightlyDated), session.fetch(MEDIA))
+            assertEquals(Outcome.Success(rig.routes.master), session.fetch(stream.masterUrl), "a master has no dates")
+
+            // The next answer has the mistake in every date, and only the session knows the one before.
+            rig.routes.media = LATER
+            assertEquals(Outcome.Success(LATER_RIGHT), session.fetch(MEDIA))
+            session.close()
+        }
+
+    /** What is known about Twitch's ads has the dates of its playlists, so those have to stay. */
+    @Test
+    fun twitchsPlaylistsStayLetterForLetter() =
+        runTest {
+            val rig = Rig(this)
+            val stream = rig.resolve(PlaybackPrefs())
+            for (text in listOf(misdated, misdated.replace("\n", "\r\n"), live, cue, preroll)) {
+                rig.routes.media = text
+                assertEquals(Outcome.Success(text), stream.session.fetch(MEDIA))
+            }
+            assertEquals(Outcome.Success(rig.routes.master), stream.session.fetch(stream.masterUrl))
+            stream.session.close()
+        }
+
+    @Test
+    fun aKickPlaylistDoesNotWaitForAnother() =
+        runTest {
+            val rig = Rig(this, kickSource())
+            val gate = CompletableDeferred<Unit>()
+            rig.routes.reply = { _, url ->
+                if (url == MEDIA) gate.await()
+                Reply.Text(if (url == MASTER) rig.routes.master else misdated)
+            }
+            val session = rig.resolve(PlaybackPrefs(), channel = KICK).session
+            val slow = async { session.fetch(MEDIA) }
+            val fast = async { session.fetch(MEDIA_480) }
+            runCurrent()
+
+            assertFalse(slow.isCompleted)
+            assertTrue(fast.isCompleted, "it does not wait for the slow one")
+            gate.complete(Unit)
+            assertEquals(List(2) { Outcome.Success(rightlyDated) }, awaitAll(slow, fast))
+            session.close()
+        }
+
+    /** On real threads, because the test's own dispatcher never runs two of them at once. */
+    @Test
+    fun kicksDatesAreCorrectedForManyFetchesAtOnce() =
+        runTest {
+            val rig = Rig(this, kickSource(), Dispatchers.Default)
+            val session = rig.resolve(PlaybackPrefs(), channel = KICK).session
+
+            suspend fun fetchAll(text: String): List<Outcome<String>> {
+                val asked = AtomicInt(0)
+                val allAsked = CompletableDeferred<Unit>()
+                // The answers come together, so that they are read at the same time.
+                rig.routes.reply = { _, _ ->
+                    if (asked.incrementAndFetch() == PARALLEL) allAsked.complete(Unit)
+                    allAsked.await()
+                    Reply.Text(text)
+                }
+                return withContext(Dispatchers.Default) {
+                    List(PARALLEL) { async { session.fetch("$MEDIA?quality=$it") } }.awaitAll()
+                }
+            }
+
+            assertEquals(List(PARALLEL) { Outcome.Success(rightlyDated) }, fetchAll(misdated))
+            // Only right if every playlist before it was remembered.
+            assertEquals(List(PARALLEL) { Outcome.Success(LATER_RIGHT) }, fetchAll(LATER))
             session.close()
         }
 
@@ -554,5 +649,12 @@ class PlaybackSessionTest {
 
     private companion object {
         val TEMPLATE = ProxyEndpoint.UrlTemplate("https://lol.example/live/{channel}?x=1")
+        const val PARALLEL = 500
+
+        /** The piece after those in [kickPlaylist], with the mistake before it still in its date. */
+        const val LATER =
+            "#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:502\n#EXT-X-PROGRAM-DATE-TIME:2026-11-07T16:20:32.531Z\n" +
+                "#EXTINF:2.000,live\nhttps://pieces.example/502.ts\n"
+        val LATER_RIGHT = LATER.replace("32.531Z", "33.531Z")
     }
 }
