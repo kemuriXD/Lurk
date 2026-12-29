@@ -54,7 +54,7 @@ internal fun <T> PagedState<T>.revalidated(
         }
 
         else -> {
-            freshTop(result.value, keyOf)
+            freshTop(result.value, batch, keyOf)
         }
     }
 
@@ -74,29 +74,44 @@ private fun <T> PagedState<T>.inPlace(
 
 /**
  * [page], a new first page, in place of the first page shown, with the later pages kept below it minus the items it
- * already has. It keeps its batch, so it stays above every later batch of a merged list. The cursor stays the
- * later pages' own.
+ * already has. It goes to [batch], the top one of a merged list: a service that came back late may have been put below
+ * the others until now. The cursor stays the later pages' own.
  *
  * An item that slid from the first page to the server's second is in neither, so it is missing until the next
  * reload of the whole list.
  */
 internal fun <T> PagedState<T>.freshTop(
     page: Page<T>,
+    batch: Int,
     keyOf: (T) -> String,
 ): PagedState<T> {
     val seen = HashSet<String>()
-    val top = Batch(pages.first().id, page.items.filter { seen.add(keyOf(it)) })
+    val top = Batch(batch, page.items.filter { seen.add(keyOf(it)) })
     val later = pages.drop(1).map { kept -> kept.copy(items = kept.items.filter { seen.add(keyOf(it)) }) }
+    // A next page that can't be asked for again took the cursor with it.
+    val stopped = moreError != null && cursor == null
     // With nothing below the first page, the next one follows the new first page.
-    val onlyTop = later.isEmpty() && moreError == null && !loadingMore
+    val onlyTop = later.isEmpty() && !loadingMore && (moreError == null || stopped)
     return copy(
         pages = listOf(top) + later,
         slice = PlatformSlice.Loaded(Unit),
         cursor = if (onlyTop) page.nextCursor else cursor,
+        moreError = if (onlyTop) null else moreError,
         latest = null,
         placedAs = emptyMap(),
     )
 }
+
+/** The first page in its own order and in [batch], the top one, now that places may move. */
+internal fun <T> PagedState<T>.retaken(
+    batch: Int,
+    keyOf: (T) -> String,
+): PagedState<T> =
+    when {
+        latest != null -> freshTop(latest, batch, keyOf)
+        pages.isEmpty() -> this
+        else -> copy(pages = listOf(pages.first().copy(id = batch)) + pages.drop(1))
+    }
 
 internal fun <T> PagedState<T>.settled(
     result: PlatformSlice<Page<T>>,

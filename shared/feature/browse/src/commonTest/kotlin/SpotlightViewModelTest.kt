@@ -12,6 +12,7 @@ import io.github.kemurixd.lurk.feature.testing.testStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -23,6 +24,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -448,6 +450,138 @@ class SpotlightViewModelTest {
             assertEquals(listOf("in1", "in2"), vm.logins(1))
             assertEquals("t1", vm.picked)
             assertEquals(LivePage.Channels(null), vm.state.value.page)
+        }
+
+    /** Twitch has a channel and a category, and Kick bigger ones, with [after] before each of Kick's answers. */
+    private fun slowKick(after: Duration) {
+        live(twitch, s("t1", 900))
+        categories(twitch, category(Platform.TWITCH, "1", "Chess", 100))
+        kick.topLive = {
+            delay(after)
+            pageOf(s("k1", 5_000, Platform.KICK))
+        }
+        kick.categories = {
+            delay(after)
+            pageOf(category(Platform.KICK, "2", "chess", 900), category(Platform.KICK, "3", "Music", 800))
+        }
+        kick.liveInCategory = { id, _, _ ->
+            delay(after)
+            pageOf(s("in$id", 5_000, Platform.KICK))
+        }
+    }
+
+    @Test
+    fun aServiceThatNeverAnswersHoldsThePageForAMomentOnly() =
+        runTest {
+            slowKick(after = Duration.INFINITE)
+            val vm = viewModel()
+            look(vm)
+
+            advanceTimeBy(1_499.milliseconds)
+            runCurrent()
+            assertEquals(LivePage.Loading, vm.state.value.page)
+            advanceTimeBy(1.milliseconds)
+            runCurrent()
+
+            assertEquals(LivePage.Channels(null), vm.state.value.page)
+            assertEquals("t1", vm.picked)
+            assertEquals(listOf("t1"), vm.logins())
+            assertEquals(listOf("Chess"), vm.categoryNames)
+            assertEquals(listOf("in1"), vm.logins(1))
+        }
+
+    @Test
+    fun aLateServiceGoesToTheEndOfTheRows() =
+        runTest {
+            slowKick(after = 10.seconds)
+            val vm = viewModel()
+            look(vm)
+            wait(2)
+            focus(vm, "live", s("t1", 900))
+
+            wait(20)
+
+            assertEquals(listOf("t1", "k1"), vm.logins())
+            assertEquals("t1", vm.picked)
+            assertEquals(listOf("Chess", "Music"), vm.categoryNames)
+            assertEquals(listOf("in1", "in2"), vm.logins(1))
+        }
+
+    @Test
+    fun aLateServiceMovesNothingAfterARefreshEither() =
+        runTest {
+            slowKick(after = 100.milliseconds)
+            val vm = viewModel()
+            look(vm)
+            wait(1)
+            assertEquals(listOf("k1", "t1"), vm.logins())
+
+            slowKick(after = 5.seconds)
+            live(twitch, s("t1", 6_000), s("t2", 1))
+            vm.onIntent(SpotlightIntent.Refresh)
+            wait(2)
+            assertEquals(listOf("t1", "k1", "t2"), vm.logins())
+            wait(10)
+
+            assertEquals(listOf("t1", "k1", "t2"), vm.logins())
+        }
+
+    @Test
+    fun aServiceIsToBlameOnlyOnceItHasFailed() =
+        runTest {
+            slowKick(after = Duration.INFINITE)
+            kick.topLive = {
+                delay(30.seconds)
+                Outcome.Failure(LurkError.Timeout)
+            }
+            val vm = viewModel()
+            look(vm)
+            wait(29)
+            assertEquals(LivePage.Channels(null), vm.state.value.page)
+            wait(1)
+            assertEquals(LivePage.Channels(Platform.KICK), vm.state.value.page)
+
+            // Asked again, and still no better answer than that.
+            vm.onIntent(SpotlightIntent.Refresh)
+            wait(10)
+            assertEquals(LivePage.Channels(Platform.KICK), vm.state.value.page)
+        }
+
+    @Test
+    fun aFailureDoesNotCutTheOtherServiceShort() =
+        runTest {
+            kick.topLive = { Outcome.Failure(LurkError.Timeout) }
+            twitch.topLive = {
+                delay(5.seconds)
+                pageOf(s("t1", 900))
+            }
+            val vm = viewModel()
+            look(vm)
+            wait(4)
+            assertEquals(LivePage.Loading, vm.state.value.page)
+
+            wait(1)
+
+            assertEquals(listOf("t1"), vm.logins())
+            assertEquals(LivePage.Channels(Platform.KICK), vm.state.value.page)
+        }
+
+    @Test
+    fun aServiceWithNobodyLiveWaitsForTheOther() =
+        runTest {
+            slowKick(after = 5.seconds)
+            live(twitch)
+            val vm = viewModel()
+            look(vm)
+            wait(4)
+            val first =
+                vm.state.value.rows
+                    .first()
+            assertEquals("live" to true, first.id to first.loading)
+
+            wait(1)
+
+            assertEquals(listOf("k1"), vm.logins())
         }
 
     @Test

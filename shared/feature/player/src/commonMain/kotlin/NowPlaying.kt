@@ -60,8 +60,9 @@ import kotlin.time.TimeSource
  *   doubling back-off while online; a resolve that fails for a reason that can pass keeps it reconnecting. So does any
  *   such resolve without a network, also the first one. Playing again resets the back-off.
  * - A stream that should play and shows no picture is resolved again too: after [STUCK_FIRST], and then after waits
- *   that double up to [STUCK_MAX] until there is one. While offline it waits for the network instead. The wait belongs
- *   to one playback, and every way to resolve again closes that first, so two reloads never overlap.
+ *   that double up to [STUCK_MAX] until there is one. After [STUCK_TRIES] reloads without any it is [Phase.Failed].
+ *   While offline it waits for the network instead, for as long as that takes, and has all its tries again after it.
+ *   The wait belongs to one playback, and every way to resolve again closes that first, so two reloads never overlap.
  * - The end of the stream, or a watched stream the platform has no playlist for, needs a no from [LiveCheck] before it
  *   is [Phase.Ended]. Any other answer, or none, reconnects, at most [END_TRIES] times without a steady minute in
  *   between, and then it is [Phase.Failed]. A stream that was never watched and has no playlist is [Phase.Offline].
@@ -114,7 +115,7 @@ class NowPlaying(
     private var retry: Job? = null
     private var retries = 0
 
-    /** Reloads for want of a picture since the last one. */
+    /** Reloads for want of a picture since the last one, or since the network was away. */
     private var stuckReloads = 0
 
     /** Reconnects spent on a stream that seems over; see [askIfLive]. */
@@ -645,8 +646,8 @@ class NowPlaying(
     }
 
     /**
-     * Resolves the stream again if no picture has come by then. A wait that is already running goes on, whatever the
-     * engine reports in between, and lasts until the network is there.
+     * Resolves the stream again if no picture has come by then, or gives up after [STUCK_TRIES] of those. A wait that
+     * is already running goes on, whatever the engine reports in between, and lasts until the network is there.
      */
     private fun waitForPicture(playback: Playback) {
         if (playback.stuck?.isActive == true) return
@@ -657,10 +658,14 @@ class NowPlaying(
                 if (!network.isOnline.value) {
                     setPhase(Phase.Reconnecting)
                     network.isOnline.first { it }
+                    stuckReloads = 0
                 }
                 // A state that has not been collected yet decides for itself.
                 val now = engine.state.value
-                if (now == EngineState.Idle || now == EngineState.Buffering) {
+                if (now != EngineState.Idle && now != EngineState.Buffering) return@launch
+                if (stuckReloads >= STUCK_TRIES) {
+                    finish(playback, Phase.Failed(LurkError.Unexpected))
+                } else {
                     stuckReloads++
                     startAgain(playback)
                 }
@@ -712,7 +717,12 @@ class NowPlaying(
         retryNow = { startAgain(playback) }
         retry =
             scope.launch(dispatchers.main) {
-                if (network.isOnline.value) delay(wait) else network.isOnline.first { it }
+                if (network.isOnline.value) {
+                    delay(wait)
+                } else {
+                    network.isOnline.first { it }
+                    stuckReloads = 0
+                }
                 retry = null
                 startAgain(playback)
             }
@@ -793,6 +803,7 @@ class NowPlaying(
         val STUCK_FIRST = 10.seconds
         val STUCK_MAX = 60.seconds
         const val STUCK_DOUBLINGS = 3
+        const val STUCK_TRIES = 5
 
         /** How long a rebuffer shows only the spinner before it says the stream was interrupted. */
         val REBUFFER_GRACE = 3.seconds

@@ -19,6 +19,8 @@ internal data class SpotlightBoard(
     val categoryRows: List<CategoryRow> = emptyList(),
     /** The platforms whose half of the first row failed the last time it was asked for. */
     val failed: Map<Platform, LurkError> = emptyMap(),
+    /** The platforms whose half of the first row is still on its way while the other is shown. */
+    val waiting: Set<Platform> = emptySet(),
     val picked: String? = null,
     val focused: String = LIVE_ROW,
 ) {
@@ -35,18 +37,22 @@ internal data class SpotlightBoard(
             return visible.take(at + 2).filter { it !in rows }
         }
 
+    /** The board after [answers] for the first row. A platform still loading keeps the failure it had. */
     fun liveAnswered(
         answers: Map<Platform, PlatformSlice<Page<Stream>>>,
         newOrder: Boolean,
     ): SpotlightBoard {
         val row = (rows[LIVE_ROW] ?: RowData()).answered(answers, newOrder)
+        val loading = answers.filterValues { it == PlatformSlice.Loading }.keys
         return copy(
             rows = rows + (LIVE_ROW to row),
+            waiting = loading,
             failed =
-                answers
-                    .mapNotNull { (platform, slice) ->
-                        (slice as? PlatformSlice.Failed)?.let { platform to it.error }
-                    }.toMap(),
+                failed.filterKeys { it in loading } +
+                    answers
+                        .mapNotNull { (platform, slice) ->
+                            (slice as? PlatformSlice.Failed)?.let { platform to it.error }
+                        }.toMap(),
             picked = picked ?: row.shown.firstOrNull()?.key,
         )
     }
@@ -90,7 +96,9 @@ internal data class SpotlightBoard(
             platforms.associateWith { platform ->
                 when {
                     live?.answered != true -> PlatformSlice.Loading
-                    else -> failed[platform]?.let { PlatformSlice.Failed(it) } ?: PlatformSlice.Loaded(Unit)
+                    platform in failed -> PlatformSlice.Failed(failed.getValue(platform))
+                    platform in waiting -> PlatformSlice.Loading
+                    else -> PlatformSlice.Loaded(Unit)
                 }
             }
         val streams = shown.flatMap { it.streams }

@@ -170,6 +170,63 @@ class TopLiveRefreshTest {
             assertEquals(listOf("t1", "k1"), vm.logins())
         }
 
+    /** Kick fails, and is back below Twitch at the first refresh. */
+    private fun TestScope.kickComesBack(vm: TopLiveViewModel): Job {
+        answerWith(s("t1", 900))
+        kick.topLive = { Outcome.Failure(LurkError.Timeout) }
+        val visit = look(vm)
+        kick.topLive = { pageOf(s("k1", 950, Platform.KICK)) }
+        wait(60)
+        assertEquals(listOf("t1", "k1"), vm.logins())
+        return visit
+    }
+
+    @Test
+    fun aServiceThatCameBackTakesItsPlaceWhenTheListIsOpenedAgain() =
+        runTest {
+            val vm = viewModel(RefreshStyle.SAME_PLACES)
+            val visit = kickComesBack(vm)
+            wait(60)
+            assertEquals(listOf("t1", "k1"), vm.logins(), "nothing moves while someone looks")
+
+            visit.cancel()
+            wait(60)
+            look(vm)
+
+            assertEquals(listOf("k1", "t1"), vm.logins())
+        }
+
+    @Test
+    fun aServiceThatCameBackTakesItsPlaceWithoutBeingAskedAgain() =
+        runTest {
+            val vm = viewModel(RefreshStyle.SAME_PLACES)
+            val visit = kickComesBack(vm)
+
+            visit.cancel()
+            wait(10)
+            look(vm)
+
+            assertEquals(listOf("k1", "t1"), vm.logins())
+            assertEquals(2, kick.topLiveCalls)
+        }
+
+    @Test
+    fun aRetriedServiceTakesItsPlaceAtTheNextRefresh() =
+        runTest {
+            answerWith(s("t1", 900))
+            kick.topLive = { Outcome.Failure(LurkError.Timeout) }
+            val vm = viewModel()
+            look(vm)
+            kick.topLive = { pageOf(s("k1", 950, Platform.KICK)) }
+            vm.onIntent(TopLiveIntent.Retry(Platform.KICK))
+            runCurrent()
+            assertEquals(listOf("t1", "k1"), vm.logins())
+
+            wait(60)
+
+            assertEquals(listOf("k1", "t1"), vm.logins())
+        }
+
     @Test
     fun aRefreshLeavesARetryToFinish() =
         runTest {
@@ -264,6 +321,58 @@ class TopLiveRefreshTest {
 
             assertEquals(listOf("t3", "t1", "t5"), vm.logins())
             assertEquals(listOf(901L, 890L, 700L), vm.viewers())
+        }
+
+    /** Twitch shows t1, and its second page fails in a way that asking again would not help. */
+    private fun TestScope.secondPageBreaks(vm: TopLiveViewModel): Job {
+        twitch.topLive = { cursor ->
+            if (cursor == null) pageOf(s("t1", 900), next = "old") else Outcome.Failure(LurkError.SchemaChanged)
+        }
+        val visit = look(vm)
+        vm.onIntent(TopLiveIntent.LoadMore)
+        runCurrent()
+        assertEquals(mapOf(Platform.TWITCH to LurkError.SchemaChanged), vm.state.value.loadMoreErrors)
+        assertEquals(false, vm.state.value.canLoadMore)
+        twitch.topLive = { cursor ->
+            when (cursor) {
+                null -> pageOf(s("t1", 900), next = "new")
+                "new" -> pageOf(s("t2", 800))
+                else -> Outcome.Failure(LurkError.SchemaChanged)
+            }
+        }
+        return visit
+    }
+
+    private fun TestScope.assertPagesOn(vm: TopLiveViewModel) {
+        assertEquals(emptyMap(), vm.state.value.loadMoreErrors)
+        vm.onIntent(TopLiveIntent.LoadMore)
+        runCurrent()
+        assertEquals(listOf("t1", "t2"), vm.logins())
+    }
+
+    @Test
+    fun aRefreshLetsAListPageOnAfterAPageThatBroke() =
+        runTest {
+            val vm = viewModel()
+            secondPageBreaks(vm)
+
+            wait(60)
+
+            assertPagesOn(vm)
+        }
+
+    @Test
+    fun openingAgainLetsAListPageOnAfterAPageThatBroke() =
+        runTest {
+            val vm = viewModel(RefreshStyle.SAME_PLACES)
+            val visit = secondPageBreaks(vm)
+            wait(60)
+
+            visit.cancel()
+            wait(10)
+            look(vm)
+
+            assertPagesOn(vm)
         }
 
     @Test

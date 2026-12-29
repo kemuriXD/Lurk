@@ -45,6 +45,9 @@ internal const val CATEGORY_ROWS = 5
 /** How long focus has to rest on a channel before it becomes the big one. */
 internal val PICK_AFTER = 300.milliseconds
 
+/** How long the answers of the other services are waited for once one has something to show. */
+internal val WAIT_FOR_OTHERS = 1500.milliseconds
+
 /** One category on both services, with its ID on each that lists it. */
 internal data class CategoryRow(
     val id: String,

@@ -45,12 +45,13 @@ internal class PagedFeed<T>(
     /** True while a load the viewer can see is running. */
     val busy: Boolean get() = running?.isActive == true
 
-    /** Loads the first page unless it already has been, or is on its way. */
-    fun start(batch: () -> Int = { 0 }) {
+    /** Loads the first page, and returns null if it already has been or is on its way. */
+    fun start(batch: () -> Int = { 0 }): Job? =
         if (running == null && mutableState.value.slice == PlatformSlice.Loading) {
             launch(cursor = null, first = true, batch = batch)
+        } else {
+            null
         }
-    }
 
     /**
      * Fetches the page after the cursor. Does nothing, and returns null, while a load runs or when there is no next
@@ -99,7 +100,7 @@ internal class PagedFeed<T>(
      * Asks for the first page again, replacing an earlier such request. The answer takes the first page's place and
      * the later pages stay below it. With [keepPlaces] it only brings the items on screen up to date, and the new
      * order waits for [retake]. A failure keeps the pages and shows as the first page's, and a failed list recovers
-     * this way without a Retry. [batch] is used only when no page has loaded yet.
+     * this way without a Retry. [batch] is where the first page goes, unless it keeps its place.
      */
     fun revalidate(
         batch: () -> Int,
@@ -121,9 +122,9 @@ internal class PagedFeed<T>(
             }
     }
 
-    /** Puts a held back first page in its own order. */
-    fun retake() {
-        mutableState.update { current -> current.latest?.let { current.freshTop(it, keyOf) } ?: current }
+    /** Puts the first page in its own order, a held back one too, and into [batch], the top one of the list. */
+    fun retake(batch: Int) {
+        mutableState.update { it.retaken(batch, keyOf) }
     }
 
     /** Drops whatever is loaded or loading and starts again from the first page, with the skeleton. */

@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.feature.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.kemurixd.lurk.core.common.DeviceTime
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.getOrNull
 import io.github.kemurixd.lurk.core.model.Stream
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
@@ -35,8 +37,10 @@ import kotlin.time.TimeSource
  *   time, because a screen reader that is switched on meanwhile needs them for longer.
  * - [others] is collected only while the channels to switch to are shown.
  * - Leaving the app pauses the stream, and until the app is back nothing plays: a stream opened meanwhile waits, and
- *   the other playback commands are dropped. Coming back goes to live and plays only what played or was opened. What
- *   was over, or ended meanwhile, stays as it is.
+ *   the other playback commands are dropped. Coming back goes to live. What played or was opened plays on by itself
+ *   after at most [SHORT_AWAY] with the device awake; after a longer time or a sleep it stays paused. What the viewer
+ *   did last from outside the app, such as in the notification, wins over that. What was over, or ended meanwhile,
+ *   stays as it is.
  * - Sound without a watching screen doesn't exist yet, so clearing this view model stops the stream just as
  *   [WatchIntent.Close] does. Keep one for the whole app window: clearing an old one would stop the stream that a newer
  *   one has opened.
@@ -51,7 +55,8 @@ class WatchViewModel(
     private val others: Flow<List<Stream>>,
     private val controlsStay: () -> Duration,
     private val dispatchers: DispatcherProvider,
-    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+    // Has to go on while the device sleeps, or a night away would look short.
+    private val timeSource: TimeSource.WithComparableMarks = DeviceTime,
 ) : ViewModel() {
     private val shown = MutableStateFlow(WatchUiState())
     val state: StateFlow<WatchUiState> = shown.asStateFlow().endingWith(viewModelScope)
@@ -66,10 +71,16 @@ class WatchViewModel(
     private var hiding: Job? = null
     private var switching = false
 
-    private var away = false
+    /** When the app left, or null while it is on screen, and whether the device has gone to sleep since. */
+    private var leftAt: TimeMark? = null
+    private var slept = false
+    private val away: Boolean get() = leftAt != null
 
-    /** The stream plays again when the app returns. */
+    /** The stream plays again when the app returns, if that is soon. */
     private var playOnReturn = false
+
+    /** The stream has been paused since the app left. If it plays after that, the viewer did it from outside. */
+    private var pausedAway = false
 
     /** The stream as it was opened, the same with its latest details, and when those were asked for. */
     private var opened: Stream? = null
@@ -84,7 +95,12 @@ class WatchViewModel(
 
     init {
         show()
-        launchOnMain { merge(nowPlaying.state, nowPlaying.behindLive).collect { show() } }
+        launchOnMain {
+            merge(nowPlaying.state, nowPlaying.behindLive).collect {
+                noticeOutside()
+                show()
+            }
+        }
         launchOnMain {
             combine(refreshing, shown.subscriptionCount) { stream, collectors -> stream.takeIf { collectors > 0 } }
                 .distinctUntilChanged()
@@ -113,6 +129,7 @@ class WatchViewModel(
             WatchIntent.Press -> press()
             is WatchIntent.ShowSwitch -> showSwitch(intent.on)
             WatchIntent.AppLeft -> leave()
+            WatchIntent.DeviceSleeps -> sleep()
             WatchIntent.AppReturned -> comeBack()
             else -> onPlaybackIntent(intent)
         }
@@ -134,7 +151,10 @@ class WatchViewModel(
     }
 
     private fun open(stream: Stream) {
-        if (away) playOnReturn = true
+        if (away) {
+            playOnReturn = true
+            pausedAway = false
+        }
         nowPlaying.open(stream, play = !away)
         switching = false
         press()
@@ -149,7 +169,8 @@ class WatchViewModel(
 
     private fun leave() {
         if (away) return
-        away = true
+        leftAt = timeSource.markNow()
+        pausedAway = false
         show()
         afterEarlierCommands {
             val now = nowPlaying.state.value
@@ -159,16 +180,34 @@ class WatchViewModel(
         }
     }
 
+    private fun sleep() {
+        slept = true
+        leave()
+    }
+
     private fun comeBack() {
-        if (!away) return
-        away = false
+        val left = leftAt ?: return
+        val soon = !slept && left.elapsedNow() <= SHORT_AWAY
+        leftAt = null
+        slept = false
         show()
         afterEarlierCommands {
+            if (!soon) playOnReturn = false
             // Gone again already: the next return decides.
             if (away) return@afterEarlierCommands
             val play = playOnReturn
             playOnReturn = false
             if (!view.isOver) nowPlaying.resync(play)
+        }
+    }
+
+    /** Notes when the viewer has taken over from outside the app, where the controls go straight to the engine. */
+    private fun noticeOutside() {
+        if (!away) return
+        if (nowPlaying.state.value.paused) {
+            pausedAway = true
+        } else if (pausedAway) {
+            playOnReturn = false
         }
     }
 
@@ -277,5 +316,8 @@ class WatchViewModel(
 
     private companion object {
         val REFRESH_EVERY = 1.minutes
+
+        /** A look at another app. After a longer time away nobody expects sound from a return. */
+        val SHORT_AWAY = 30.seconds
     }
 }

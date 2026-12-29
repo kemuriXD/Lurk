@@ -5,6 +5,7 @@ import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Page
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
+import io.github.kemurixd.lurk.core.storage.PlatformFilterSetting
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
 import io.github.kemurixd.lurk.feature.testing.FakeStreamingPlatform
 import io.github.kemurixd.lurk.feature.testing.TestDispatchers
@@ -35,6 +36,7 @@ class TopLiveRefreshOrderTest {
     private val twitch = FakeStreamingPlatform(Platform.TWITCH)
     private val kick = FakeStreamingPlatform(Platform.KICK)
     private val network = FakeNetwork()
+    private val settings = inMemorySettingsStore()
 
     /** Every list that was on screen, in order, each one once. */
     private val seen = mutableListOf<List<Long>>()
@@ -59,7 +61,7 @@ class TopLiveRefreshOrderTest {
                     listOf(twitch, kick),
                     TestDispatchers(harness.dispatcher),
                     network,
-                    inMemorySettingsStore(),
+                    settings,
                     style,
                     harness.dispatcher.scheduler.timeSource,
                 )
@@ -113,6 +115,78 @@ class TopLiveRefreshOrderTest {
     }
 
     private fun TopLiveViewModel.viewers() = state.value.streams.map { it.viewers }
+
+    @Test
+    fun theFirstPagesAppearInOneStep() =
+        runTest {
+            twitch.answers(900, 700, after = 300)
+            val vm = opened(RefreshStyle.SAME_PLACES)
+
+            wait(299)
+            assertEquals(LivePage.Loading, vm.state.value.page)
+            wait(1)
+
+            assertEquals(listOf(emptyList(), listOf(900L, 800L, 700L, 600L)), seen)
+        }
+
+    @Test
+    fun aServiceThatIsTooLateAtOpeningHoldsNothingBackAndMovesNothing() =
+        runTest {
+            twitch.answers(900, 700, after = 3_000)
+            val vm = opened(RefreshStyle.SAME_PLACES)
+
+            wait(999)
+            assertEquals(LivePage.Loading, vm.state.value.page)
+            wait(1)
+            assertEquals(listOf(800L, 600L), vm.viewers())
+            wait(2_000)
+
+            assertEquals(listOf(800L, 600L, 900L, 700L), vm.viewers())
+        }
+
+    @Test
+    fun aLateServiceAtOpeningIsMixedInWhereTheOrderMayChange() =
+        runTest {
+            twitch.answers(900, 700, after = 3_000)
+            val vm = opened()
+
+            wait(3_000)
+
+            assertEquals(listOf(900L, 800L, 700L, 600L), vm.viewers())
+        }
+
+    @Test
+    fun aServiceThatFailsAtOpeningHoldsNothingBack() =
+        runTest {
+            twitch.fails()
+            val vm = opened(RefreshStyle.SAME_PLACES)
+            assertEquals(listOf(800L, 600L), vm.viewers())
+        }
+
+    @Test
+    fun aServiceThatFailsWhileTheOtherWaitsAtOpeningEndsTheWait() =
+        runTest {
+            twitch.fails(after = 300)
+            val vm = opened(RefreshStyle.SAME_PLACES)
+
+            wait(300)
+
+            assertEquals(listOf(800L, 600L), vm.viewers())
+        }
+
+    @Test
+    fun aRememberedFilterDoesNotWaitForTheHiddenService() =
+        runTest {
+            settings.update { it.copy(browseFilter = PlatformFilterSetting.KICK) }
+            twitch.answers(900, 700, after = 3_000)
+            val vm = opened(RefreshStyle.SAME_PLACES)
+
+            assertEquals(listOf(800L, 600L), vm.viewers())
+            wait(3_000)
+            send(vm, TopLiveIntent.SelectFilter(PlatformFilter.ALL))
+
+            assertEquals(listOf(900L, 800L, 700L, 600L), vm.viewers())
+        }
 
     @Test
     fun aRefreshGoesToTheNewOrderInOneStep() =

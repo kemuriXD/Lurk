@@ -35,7 +35,8 @@ enum class RefreshStyle {
 /**
  * The Top Live list: every platform's live streams, merged by viewers.
  *
- * The first page of each platform loads when [state] first has a collector. [TopLiveIntent.LoadMore] fetches the next
+ * The first page of each platform loads when [state] first has a collector, and they too appear in one step.
+ * [TopLiveIntent.LoadMore] fetches the next
  * page of every shown platform that still has a cursor, sorts that batch and appends it below what is already there,
  * so nothing on screen moves. A platform that answers first waits a moment for the others, and a slow one lands below.
  * [TopLiveIntent.Refresh] starts over from the first pages. They wait for each other too, but a slow one keeps its
@@ -101,7 +102,9 @@ class TopLiveViewModel(
         viewModelScope.launch {
             val saved = settings.settings.first().browseFilter
             // A choice made while this was read wins.
-            filter.compareAndSet(null, saved.toFilter())
+            val taken = filter.compareAndSet(null, saved.toFilter())
+            // The first pages may be waiting for a platform that turns out to be hidden.
+            if (taken && filter.value != PlatformFilter.ALL) held.release()
         }
         viewModelScope.launch {
             autoRefresh.run(
@@ -145,32 +148,44 @@ class TopLiveViewModel(
     private fun select(selected: PlatformFilter) {
         if (selected != filter.value) {
             held.release()
-            feeds.values.forEach { it.retake() }
+            retake()
         }
         filter.value = selected
         viewModelScope.launch { settings.update { it.copy(browseFilter = selected.toSetting()) } }
     }
 
-    /** The first opening loads the first pages. A later one takes the latest order, and asks again if that is due. */
+    /**
+     * The first opening loads the first pages, and the shown ones appear in one step. One that is late is mixed in,
+     * unless that would move what is shown. A later opening takes the latest order, and asks again if that is due.
+     */
     private fun open() {
-        val again = opened
-        opened = true
-        feeds.values.forEach { it.start { FIRST_BATCH } }
-        if (!again) {
+        if (!opened) {
+            opened = true
             autoRefresh.asked()
+            val shown = shownFeeds()
+            held.start(shown, FIRST_BATCH) {
+                if (style == RefreshStyle.SAME_PLACES && topBatch() != null) nextBatch++ else FIRST_BATCH
+            }
+            (feeds.values - shown).forEach { it.start { FIRST_BATCH } }
             return
         }
-        feeds.values.forEach { it.retake() }
+        retake()
         if (autoRefresh.due) {
             autoRefresh.asked()
             revalidate(keepPlaces = false)
         }
     }
 
+    /** The latest order, with every platform's first page at the top. */
+    private fun retake() {
+        val top = topBatch() ?: return
+        feeds.values.forEach { it.retake(top) }
+    }
+
     private fun revalidate(keepPlaces: Boolean) {
         // A platform with nothing loaded yet joins the top of the list, unless that would move what is shown.
         val top = topBatch()
-        val batch = if (keepPlaces && top != null) ({ nextBatch++ }) else ({ top ?: FIRST_BATCH })
+        val batch = if (keepPlaces && top != null) ({ nextBatch++ }) else ({ topBatch() ?: FIRST_BATCH })
         feeds.values.forEach { it.revalidate(batch, keepPlaces) }
     }
 

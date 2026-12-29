@@ -49,6 +49,65 @@ class NowPlayingStuckTest {
         }
 
     @Test
+    fun givesUpAfterFiveReloadsWithoutAPicture() =
+        runTest {
+            val rig = PlayerRig(this)
+            rig.open()
+            rig.emit(EngineState.Buffering)
+
+            // 10, 20, 40, 60 and 60 s before the reloads, and 60 s after the last one.
+            rig.wait(250.seconds - 1.milliseconds)
+            assertEquals(Phase.Reconnecting, rig.state.phase)
+            rig.wait(1.milliseconds)
+            assertEquals(Phase.Failed(LurkError.Unexpected), rig.state.phase)
+            rig.wait(10.minutes)
+            assertEquals(6, rig.source.calls)
+
+            // "Try again" gets all the tries again.
+            rig.run { reload() }
+            rig.wait(10.seconds)
+            assertEquals(8, rig.source.calls)
+            assertEquals(Phase.Reconnecting, rig.state.phase)
+        }
+
+    @Test
+    fun aPictureInBetweenGivesAllTheTriesBack() =
+        runTest {
+            val rig = PlayerRig(this)
+            rig.watch()
+            rig.emit(EngineState.Buffering)
+            rig.wait(190.seconds)
+            assertEquals(6, rig.source.calls)
+
+            rig.emit(EngineState.Playing)
+            rig.emit(EngineState.Buffering)
+            rig.wait(190.seconds)
+
+            assertEquals(11, rig.source.calls)
+            assertEquals(Phase.Reconnecting, rig.state.phase)
+        }
+
+    @Test
+    fun waitingForTheNetworkUsesUpNoTries() =
+        runTest {
+            val rig = PlayerRig(this)
+            rig.watch()
+            rig.emit(EngineState.Buffering)
+            rig.wait(190.seconds)
+            assertEquals(6, rig.source.calls)
+
+            rig.network.isOnline.value = false
+            rig.wait(60.minutes)
+            assertEquals(Phase.Reconnecting, rig.state.phase)
+            assertEquals(6, rig.source.calls)
+
+            rig.network.isOnline.value = true
+            rig.wait(0.seconds)
+            assertEquals(7, rig.source.calls)
+            assertEquals(Phase.Reconnecting, rig.state.phase)
+        }
+
+    @Test
     fun aPictureResetsTheWait() =
         runTest {
             val rig = PlayerRig(this)

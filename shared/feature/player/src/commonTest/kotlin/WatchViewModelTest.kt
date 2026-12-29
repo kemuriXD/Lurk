@@ -594,7 +594,7 @@ class WatchViewModelTest {
             screen.send(WatchIntent.AppLeft)
             assertEquals(1, screen.player.engine.pauseCalls)
             screen.player.emit(EngineState.Paused)
-            screen.player.wait(10.minutes)
+            screen.player.wait(30.seconds)
             assertEquals(0, screen.player.engine.playCalls)
 
             screen.send(WatchIntent.AppReturned)

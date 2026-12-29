@@ -84,7 +84,13 @@ sealed class WatchIntent {
     /** The app is not on screen any more. Not for a turned phone or a dialog over the app. */
     data object AppLeft : WatchIntent()
 
-    /** The app is back on screen. Means nothing without an [AppLeft] before it. */
+    /**
+     * The device goes to sleep, so nothing plays by itself when the app returns. It means [AppLeft] too, and counts
+     * just as much when the app has left already.
+     */
+    data object DeviceSleeps : WatchIntent()
+
+    /** The app is back on screen. Means nothing without an [AppLeft] or [DeviceSleeps] before it. */
     data object AppReturned : WatchIntent()
 }
 
