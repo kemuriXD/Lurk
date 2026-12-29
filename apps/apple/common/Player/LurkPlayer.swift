@@ -72,9 +72,13 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         self.log = log
         self.makeScreen = makeScreen
         super.init()
-        // Stream sound is what the viewer came for: it plays with the phone on silent, and other apps' sound stops.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        setUpSound()
         system = SystemEvents { [weak self] in self?.handle($0) }
+    }
+
+    /// Stream sound is what the viewer came for: it plays with the phone on silent, and other apps' sound stops.
+    private func setUpSound() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
     }
 
     // MARK: Orders
@@ -331,8 +335,9 @@ extension LurkPlayer {
         wasPausedBySystem = false
     }
 
-    /// Every player made before this is dead. A new load works.
+    /// Every player made before this is dead, and the sound is as if it had never been set up. A new load works.
     private func lostMediaServices() {
+        setUpSound()
         guard let current, !current.isOver else { return }
         log("load \(current.id) failed: media services were reset")
         finish(current, .NETWORK_FAILED)

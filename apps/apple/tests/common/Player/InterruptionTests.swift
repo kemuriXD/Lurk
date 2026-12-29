@@ -163,6 +163,17 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// A reset takes the category with it, also while nothing is open. Without it the next stream is silent on a
+        /// phone that is on silent.
+        @Test func theSoundIsSetUpAgainAfterAReset() async throws {
+            let session = AVAudioSession.sharedInstance()
+            _ = player
+            try session.setCategory(.ambient)
+            post(AVAudioSession.mediaServicesWereResetNotification, [:])
+            try await until("set up again") { session.category == .playback }
+            #expect(session.mode == .moviePlayback)
+        }
+
         @Test func theScreenStaysOnOnlyWhilePlaying() async throws {
             let app = UIApplication.shared
             await load(1, .silent)
