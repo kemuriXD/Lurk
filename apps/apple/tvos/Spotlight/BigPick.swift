@@ -93,6 +93,7 @@ struct BigPicture: View {
         .overlay { fade([(1, 0), (0.86, 0.3), (0.25, 0.62), (0, 1)], from: .leading, to: .trailing) }
         .overlay { fade([(0, 0), (0.1, 0.45), (0.8, 0.72), (1, 1)], from: .top, to: .bottom) }
         .frame(width: CGFloat(832).onTV, height: CGFloat(468).onTV)
+        .placed(TVSpot.watch.place(of: pick.id))
         .padding(.leading, CGFloat(128).onTV)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

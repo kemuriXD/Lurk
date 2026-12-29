@@ -145,7 +145,10 @@ private struct SpotlightRow: View {
                     if let channel = card.channel { focus.model.open(channel) }
                 } label: { isFocused in
                     if let channel = card.channel {
-                        TVCard(row: channel, isFocused: isFocused, now: now)
+                        TVCard(
+                            row: channel, isFocused: isFocused, now: now,
+                            place: TVSpot.inRow(row.id, channel.id).place(of: channel.id)
+                        )
                     } else {
                         LoadingCards()
                     }

@@ -11,6 +11,7 @@ struct StreamRow: View {
                 Picture(address: row.picture, channel: row.id)
                     .frame(width: Tokens.Space.Phone.pictureWidth, height: Tokens.Space.Phone.pictureHeight)
                     .clipShape(RoundedRectangle(cornerRadius: Tokens.Space.Phone.pictureCorner))
+                    .placed(row.id)
                 StreamLines(row: row)
             }
             .frame(minHeight: Tokens.Space.Phone.rowHeight)

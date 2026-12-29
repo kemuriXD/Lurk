@@ -6,6 +6,7 @@ struct TVWatch: View {
     let snapshot: WatchSnapshot
     @State private var remote: WatchRemote
     @FocusState private var focused: WatchSpot?
+    @Environment(\.flight) private var flight
 
     static let size = CGSize(width: CGFloat(960).onTV, height: CGFloat(540).onTV)
 
@@ -19,15 +20,18 @@ struct TVWatch: View {
     var body: some View {
         let focus = WatchFocus(remote: remote, state: $focused)
         ZStack(alignment: .topLeading) {
-            WatchBackdrop(watch: watch, snapshot: remote.snapshot)
+            WatchBackdrop(watch: watch, snapshot: remote.snapshot).opacity(flight == nil ? 1 : 0)
             WatchButton(spot: .picture, focus: focus) { Color.clear }
                 .accessibilityLabel("Video")
                 .accessibilityValue(remote.snapshot.stage == .starting ? "Loading" : "")
-            if remote.snapshot.stage.hasControls {
-                OverPicture(focus: focus)
-            } else {
-                TVWatchMessage(focus: focus)
+            Group {
+                if remote.snapshot.stage.hasControls {
+                    OverPicture(focus: focus)
+                } else {
+                    TVWatchMessage(focus: focus)
+                }
             }
+            .opacity(flight?.page ?? 1)
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .onMoveCommand { _ in remote.moved() }

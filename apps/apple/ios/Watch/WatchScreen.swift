@@ -10,16 +10,18 @@ struct WatchScreen: View {
     let screen: CGSize
     let insets: EdgeInsets
     @Environment(\.colors) private var colors
+    @Environment(\.flight) private var flight
 
     var body: some View {
         ZStack(alignment: .top) {
-            isSideways ? Color.black : colors.background
+            (isSideways ? Color.black : colors.background).opacity(flight == nil ? 1 : 0)
             VideoArea(watch: watch, snapshot: snapshot, turning: turning, isSideways: isSideways, insets: insets)
-                .frame(width: screen.width, height: videoHeight)
-                .padding(.top, videoTop)
+                .frame(width: video.width, height: video.height)
+                .padding(.top, video.minY)
             if !isSideways {
                 ChannelBar(channel: snapshot.channel, isOver: snapshot.stage.isOver)
-                    .padding(.top, videoTop + videoHeight)
+                    .padding(.top, video.maxY)
+                    .opacity(flight?.page ?? 1)
             }
         }
         .frame(width: screen.width, height: screen.height)
@@ -31,8 +33,29 @@ struct WatchScreen: View {
     }
 
     private var isSideways: Bool { screen.width > screen.height }
-    private var videoTop: CGFloat { isSideways ? 0 : PhoneEdges(insets).top }
-    private var videoHeight: CGFloat { isSideways ? screen.height : (screen.width * 9 / 16).rounded() }
+    private var video: CGRect { VideoPlace.frame(on: screen, insets: insets) }
+}
+
+extension WatchSnapshot {
+    /// Whether something lies on the picture.
+    var showsControls: Bool { stage != .playing || hasControlsUp }
+}
+
+/// Where a stream has its video: under what the device keeps at the top, or on the whole screen when that is sideways.
+enum VideoPlace {
+    static func frame(on screen: CGSize, insets: EdgeInsets) -> CGRect {
+        guard screen.width < screen.height else { return CGRect(origin: .zero, size: screen) }
+        return CGRect(
+            x: 0, y: PhoneEdges(insets).top, width: screen.width, height: (screen.width * 9 / 16).rounded()
+        )
+    }
+
+    /// The part of it that a preview fills. Sideways the screen is wider than any picture.
+    static func preview(on screen: CGSize, insets: EdgeInsets) -> CGRect {
+        let video = frame(on: screen, insets: insets)
+        let width = min(video.width, video.height * 16 / 9)
+        return CGRect(x: video.midX - width / 2, y: video.minY, width: width, height: video.height)
+    }
 }
 
 /// The picture and everything that lies over it. Always in the dark colours, because a video is no lighter by day.
@@ -42,26 +65,25 @@ private struct VideoArea: View {
     let turning: Turning
     let isSideways: Bool
     let insets: EdgeInsets
+    @Environment(\.flight) private var flight
 
     var body: some View {
         ZStack {
-            PlayerSurface(player: watch.player).accessibilityHidden(true)
-            if !watch.hasPlayed || snapshot.stage.isOver {
-                Picture(address: snapshot.channel.preview, channel: snapshot.channel.id)
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .allowsHitTesting(false)
-            }
+            picture.opacity(flight == nil ? 1 : 0)
             touch
-            if showsControls {
-                VideoControls(
-                    watch: watch, snapshot: snapshot, turning: turning, isSideways: isSideways, insets: insets
-                )
-                .transition(.opacity)
-            } else if snapshot.isBuffering {
-                Spinner(side: 34, line: 2.2).allowsHitTesting(false).accessibilityHidden(true)
+            Group {
+                if snapshot.showsControls {
+                    VideoControls(
+                        watch: watch, snapshot: snapshot, turning: turning, isSideways: isSideways, insets: insets
+                    )
+                    .transition(.opacity)
+                } else if snapshot.isBuffering {
+                    Spinner(side: 34, line: 2.2).allowsHitTesting(false).accessibilityHidden(true)
+                }
             }
+            .opacity(flight?.page ?? 1)
         }
-        .animation(ControlsFade.animation(showing: showsControls), value: showsControls)
+        .animation(ControlsFade.animation(showing: snapshot.showsControls), value: snapshot.showsControls)
         .simultaneousGesture(
             DragGesture().onEnded { if SwipeDown.leaves($0.translation) { watch.close() } }
         )
@@ -69,7 +91,18 @@ private struct VideoArea: View {
         .environment(\.colors, Tokens.dark)
     }
 
-    private var showsControls: Bool { snapshot.stage != .playing || snapshot.hasControlsUp }
+    /// The preview stays until the video has a picture of its own.
+    private var picture: some View {
+        ZStack {
+            // On the way back the preview has it.
+            if flight?.isLeaving != true { PlayerSurface(player: watch.player).accessibilityHidden(true) }
+            if !watch.hasPlayed || snapshot.stage.isOver {
+                Picture(address: snapshot.channel.preview, channel: snapshot.channel.id)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
 
     /// Takes the taps that no control does.
     private var touch: some View {

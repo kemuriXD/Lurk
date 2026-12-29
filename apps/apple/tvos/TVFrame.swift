@@ -6,18 +6,28 @@ struct TVRoot<Stream: View>: View {
     /// What is on screen while a stream is open. It takes the focus and Back, and ends with `model.streamClosed()`.
     @ViewBuilder let stream: Stream
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colors) private var colors
 
     var body: some View {
         ZStack {
+            // What the lists fade into, and out of.
+            colors.background
             TVFrame(model: model)
-                .opacity(model.isWatching ? 0 : 1)
+                .fades(behind: model.flight)
                 .accessibilityHidden(model.isWatching || model.isOpening)
-            if model.isWatching { stream }
+            FlightLayer(
+                flight: model.flight, video: CGRect(origin: .zero, size: TVWatch.size),
+                corner: Tokens.Space.TV.pictureCorner.onTV
+            ) {
+                if model.isWatching { stream }
+            } shade: {
+            }
             if model.isOpening {
                 Opening { model.openingEnded() }
             }
         }
         .ignoresSafeArea()
+        .environment(\.places, model.places)
         .task(id: model.followed) {
             if let place = model.followed { await model.page(of: place).follow() }
         }
