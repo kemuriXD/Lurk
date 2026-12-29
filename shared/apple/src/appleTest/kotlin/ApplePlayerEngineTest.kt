@@ -493,17 +493,6 @@ class ApplePlayerEngineTest {
         }
     }
 
-    /** What is known about Twitch's ads has the dates of its playlists, so those have to stay. */
-    @Test
-    fun twitchsDatesStayAsTheyAre() {
-        val start = Instant.fromEpochSeconds(1_700_000_000)
-        misdatedTest(start) { engine, rig ->
-            engine.prepare(rig.stream().copy(channel = ChannelRef(Platform.TWITCH, "somechannel")), options())
-
-            assertEquals(listOf(start, start + 2.seconds), engine.dates())
-        }
-    }
-
     /** Dates that are a minute old are no reason to be behind: that is as near as the stream can be played. */
     @Test
     fun datesThatAreLateCountAsNearToLive() =

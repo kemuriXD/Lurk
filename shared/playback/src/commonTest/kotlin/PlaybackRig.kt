@@ -189,12 +189,12 @@ internal fun Rig.script(fail: (Route, String) -> Reply?) {
     routes.reply = { route, url -> fail(route, url) ?: Reply.Text(routes.serve(url)) }
 }
 
-/** A resolver wired to fakes on the test's scheduler and virtual time. */
+/** A resolver wired to fakes on the test's virtual time, and on its scheduler unless [dispatcher] is another one. */
 internal class Rig(
     private val test: TestScope,
     val source: FakePlaybackSource = FakePlaybackSource(),
+    val dispatcher: CoroutineDispatcher = StandardTestDispatcher(test.testScheduler),
 ) {
-    val dispatcher = StandardTestDispatcher(test.testScheduler)
     val routes = FakeRoutes(dispatcher)
     val health = ProxyHealth(test.testScheduler.timeSource)
     private val dispatchers =

@@ -1,17 +1,18 @@
-package io.github.kemurixd.lurk.apple
+package io.github.kemurixd.lurk.playback.hls
 
-import kotlin.math.abs
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 private const val NUMBER = "#EXT-X-MEDIA-SEQUENCE:"
 private const val BREAK = "#EXT-X-DISCONTINUITY"
 
-/** Lengths and dates are rounded on their own, so they may differ by this much, in seconds. */
-private const val ROUNDING = 0.005
+/** Lengths and dates are rounded on their own, so they may differ by this much. */
+private val ROUNDING = 5.milliseconds
 
-/** A mistake is as big as two pieces differ in length, at most. More than this, in seconds, is a real gap. */
-private const val LONGEST_MISTAKE = 6.0
+/** A mistake is as big as two pieces differ in length, at most. More than this is a real gap. */
+private val LONGEST_MISTAKE = 6.seconds
 
 /**
  * Puts the dates in Kick's playlists right, for one playback session.
@@ -20,13 +21,15 @@ private const val LONGEST_MISTAKE = 6.0
  * dates after that are off by the same, and the mistakes add up for as long as the playlist is asked for. On channels
  * with uneven pieces they were 20 s too old after an hour, or 7 s too new after six minutes. The lengths are right, and
  * so are the dates in a playlist that is asked for the first time. So the dates are counted on from there.
+ *
+ * Not safe for use from two threads at once.
  */
 internal class KickDates {
     private class Piece(
         val number: Long,
         /** As Kick says. */
         val given: Instant,
-        val length: Double,
+        val length: Duration,
         val right: Instant,
     )
 
@@ -43,17 +46,17 @@ internal class KickDates {
         val pieces = mutableListOf<Piece>()
         var number = lines.firstNotNullOfOrNull { it.after(NUMBER)?.toLongOrNull() } ?: return text
         var dateLine = -1
-        var length = 0.0
+        var length = Duration.ZERO
         var afterBreak = false
         val result = lines.toMutableList()
         lines.forEachIndexed { index, line ->
             when {
-                line.startsWith(DATE) -> {
+                line.startsWith(PDT) -> {
                     dateLine = index
                 }
 
-                line.startsWith(PIECE) -> {
-                    length = pieceSeconds(line) ?: 0.0
+                line.startsWith(EXTINF) -> {
+                    length = seconds(line.removePrefix(EXTINF).substringBefore(',')) ?: Duration.ZERO
                 }
 
                 line.trim() == BREAK -> {
@@ -61,13 +64,13 @@ internal class KickDates {
                 }
 
                 line.isNotBlank() && !line.startsWith("#") -> {
-                    val given = lines.getOrNull(dateLine)?.after(DATE)?.let(Instant::parseOrNull)
+                    val given = lines.getOrNull(dateLine)?.after(PDT)?.let(Instant::parseOrNull)
                     if (given != null) {
                         val last = pieces.lastOrNull() ?: before.lastOrNull { it.number < number }
                         val right =
                             before.find { it.number == number }?.right ?: rightDate(number, given, afterBreak, last)
                         pieces += Piece(number, given, length, right)
-                        if (right != given) result[dateLine] = DATE + right + if (line.endsWith('\r')) "\r" else ""
+                        if (right != given) result[dateLine] = PDT + right + if (line.endsWith('\r')) "\r" else ""
                     }
                     number++
                     dateLine = -1
@@ -87,9 +90,9 @@ internal class KickDates {
     ): Instant {
         if (last == null) return given
         val step = given - last.given
-        val mistake = abs((step - last.length.seconds).inWholeMilliseconds) / 1000.0
+        val mistake = (step - last.length).absoluteValue.inWholeMilliseconds.milliseconds
         val isWrong = number == last.number + 1 && !afterBreak && mistake > ROUNDING && mistake < LONGEST_MISTAKE
-        return last.right + if (isWrong) last.length.seconds else step
+        return last.right + if (isWrong) last.length else step
     }
 
     private fun String.after(tag: String): String? = if (startsWith(tag)) removePrefix(tag).trim() else null

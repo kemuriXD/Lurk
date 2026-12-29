@@ -1,4 +1,4 @@
-package io.github.kemurixd.lurk.apple
+package io.github.kemurixd.lurk.playback.hls
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
