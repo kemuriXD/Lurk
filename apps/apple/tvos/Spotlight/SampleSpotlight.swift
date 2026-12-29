@@ -19,6 +19,9 @@
         private var pickedRow = 0
         private var picking: Task<Void, Never>?
         private var gone: Set<String> = []
+        /// `lateRows`: the last row that has been asked for, and those that are here.
+        private var asked = 1
+        private var arrived: Set<Int> = [0, 1]
 
         init(_ start: SampleFeed.Start) {
             self.start = start
@@ -45,6 +48,7 @@
 
         func focus(row id: String, channel: String?) {
             row = names.firstIndex { Self.id($0) == id }.map { $0 + 1 } ?? 0
+            if start == .lateRows { ask() }
             show()
             picking?.cancel()
             guard let channel else { return }
@@ -62,6 +66,18 @@
             moveOn()
         }
 
+        private func ask() {
+            while asked <= row {
+                asked += 1
+                let next = asked
+                Task {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    arrived.insert(next)
+                    show()
+                }
+            }
+        }
+
         private func show() {
             follower?.yield(state())
         }
@@ -77,8 +93,13 @@
                 return State(picked: nil, rows: [], page: page)
             }
             let rows = (0...names.count).map { place in
-                // `slowRows`: nothing below the first row arrives before the test says so.
-                let isHere = place == 0 || (start == .slowRows ? minutes > 0 : place <= row + 1)
+                let isHere =
+                    switch start {
+                    // Nothing below the first row arrives before the test says so.
+                    case .slowRows: place == 0 || minutes > 0
+                    case .lateRows: arrived.contains(place)
+                    default: place <= row + 1
+                    }
                 return Lurk.feature.browse.SpotlightRow(
                     id: place == 0 ? "live" : Self.id(names[place - 1]), category: place == 0 ? nil : names[place - 1],
                     streams: isHere ? channels(in: place) : [], loading: !isHere

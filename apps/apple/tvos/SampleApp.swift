@@ -57,6 +57,8 @@
             case leaving
             /// The rows of Spotlight below the first take their time.
             case slowRows
+            /// Each of them arrives a while after the one above it had the focus.
+            case lateRows
             /// The first Kick channel is in the second row.
             case kickLater
             /// Every step of the focus takes the app longer than the viewer takes to press again.
@@ -79,7 +81,7 @@
             case .quiet:
                 filter = .KICK
                 current = Self.state([], filter: .KICK, page: Page.Quiet(on: .KICK, instead: .TWITCH))
-            case .channels, .oneDown, .leaving, .slowRows, .kickLater, .busy: current = channels()
+            case .channels, .oneDown, .leaving, .slowRows, .lateRows, .kickLater, .busy: current = channels()
             }
         }
 
