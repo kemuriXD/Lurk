@@ -31,25 +31,35 @@ struct PressLook: ViewModifier {
     let kind: PressStyle.Kind
     let lessMotion: Bool
     @State private var isDown = false
-    @State private var wentDownAt = ContinuousClock.now
+    @State private var isHeld = false
+    /// All the way down, so that it may come back.
+    @State private var hasArrived = false
 
-    private static let down = 0.08
-    private static let back = 0.2
+    private static let down = Animation.easeOut(duration: 0.08)
+    private static let back = Animation.easeOut(duration: 0.2)
 
     func body(content: Content) -> some View {
         content
             .scaleEffect(isDown && !lessMotion ? kind.size : 1)
-            .animation(.easeOut(duration: isDown ? Self.down : Self.back), value: isDown)
-            .opacity(isPressed ? (lessMotion ? 0.6 : 0.8) : 1)
-            .task(id: isPressed) {
-                if isPressed {
-                    wentDownAt = .now
-                    isDown = true
-                } else {
-                    // A quick tap is seen as well: it goes all the way down first.
-                    try? await Task.sleep(until: wentDownAt + .seconds(Self.down))
-                    if !Task.isCancelled { isDown = false }
-                }
+            .opacity(isDown ? (lessMotion ? 0.6 : 0.8) : 1)
+            .onChange(of: isPressed) { _, isPressed in
+                isHeld = isPressed
+                if isPressed { press() } else if hasArrived { release() }
             }
+    }
+
+    private func press() {
+        hasArrived = false
+        withAnimation(Self.down) {
+            isDown = true
+        } completion: {
+            hasArrived = true
+            // A quick tap has let go by now. It is seen as well, because it goes all the way down first.
+            if !isHeld { release() }
+        }
+    }
+
+    private func release() {
+        withAnimation(Self.back) { isDown = false }
     }
 }

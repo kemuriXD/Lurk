@@ -54,8 +54,31 @@ struct PictureTests {
         #expect(try !isRed(screen))
     }
 
-    /// The colour in the middle of the screen.
+    @Test func fadesInWhenItArrives() async throws {
+        let pictures = Pictures { _ in
+            try? await Task.sleep(for: .milliseconds(300))
+            return await plainPicture(width: 40, height: 40, colour: .red)
+        }
+        let screen = try Screen(Host(row: row).environment(\.pictures, pictures))
+        defer { screen.close() }
+        var between = false
+        await settle(
+            until: {
+                guard let red = try? middle(screen)[0] else { return false }
+                between = between || (60...180).contains(red)
+                return red > 230
+            }, for: 20)
+        #expect(between)
+        #expect(try isRed(screen))
+    }
+
     private func isRed(_ screen: Screen) throws -> Bool {
+        let bytes = try middle(screen)
+        return bytes[0] > 180 && bytes[1] < 80 && bytes[2] < 80
+    }
+
+    /// The colour in the middle of the screen.
+    private func middle(_ screen: Screen) throws -> [UInt8] {
         let image = try #require(screen.image().cgImage)
         let dot = CGRect(x: image.width / 2, y: image.height / 2, width: 1, height: 1)
         let middle = try #require(image.cropping(to: dot))
@@ -67,6 +90,6 @@ struct PictureTests {
             )
         )
         context.draw(middle, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return bytes[0] > 180 && bytes[1] < 80 && bytes[2] < 80
+        return bytes
     }
 }

@@ -32,6 +32,9 @@ enum GlassLook: Equatable {
 extension EnvironmentValues {
     /// Set to show the look of another system or setting than the one in use.
     @Entry var glassLook: GlassLook?
+
+    /// Whether nothing may shine through.
+    var asksForSolid: Bool { accessibilityReduceTransparency || glassLook == .solid }
 }
 
 extension View {
@@ -47,7 +50,7 @@ private struct LurkGlass<Outline: InsettableShape>: ViewModifier {
     @Environment(\.colors) private var colors
     @Environment(\.colorScheme) private var scheme
     @Environment(\.glassLook) private var given
-    @Environment(\.accessibilityReduceTransparency) private var lessTransparency
+    @Environment(\.asksForSolid) private var asksForSolid
 
     func body(content: Content) -> some View {
         switch look {
@@ -56,6 +59,8 @@ private struct LurkGlass<Outline: InsettableShape>: ViewModifier {
                 content
                     .background(.black.opacity(dark), in: shape)
                     .glassEffect(.regular, in: shape)
+            } else {
+                content
             }
         case .frosted:
             content.background(.ultraThinMaterial, in: shape).overlay { edge(0.08) }
@@ -67,7 +72,7 @@ private struct LurkGlass<Outline: InsettableShape>: ViewModifier {
     }
 
     private var look: GlassLook {
-        given ?? GlassLook(over: ground, hasGlass: Self.hasGlass, lessTransparency: lessTransparency)
+        given ?? GlassLook(over: ground, hasGlass: Self.hasGlass, lessTransparency: asksForSolid)
     }
 
     private static var hasGlass: Bool {

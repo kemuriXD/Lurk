@@ -21,6 +21,7 @@ struct Picture: View {
     @Environment(\.colors) private var colors
     @Environment(\.pictures) private var pictures
     @Environment(\.displayScale) private var scale
+    @Environment(\.holdsStill) private var holdsStill
     @State private var loaded: Loaded?
 
     /// The picture last loaded here, and what it was asked for.
@@ -40,8 +41,11 @@ struct Picture: View {
                         .scaledToFill()
                         .frame(width: space.size.width, height: space.size.height)
                         .clipped()
+                        .transition(.opacity)
                 }
             }
+            // It fades in over the ground when it arrives. One that is here already is there at once.
+            .animation(holdsStill ? nil : .easeOut(duration: 0.15), value: shown != nil)
             .task(id: address) {
                 guard let address else { return }
                 let pixels = max(space.size.width, space.size.height) * scale
