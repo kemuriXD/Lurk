@@ -4,8 +4,11 @@ import android.content.Context
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.platform.LocalContext
@@ -46,28 +49,19 @@ internal fun OneDotClock(
 /** Null outside of a page. A dot has its own clock there. */
 internal val LocalDotClock = staticCompositionLocalOf<DotClock?> { null }
 
-/** Something that beats with a [DotClock]. */
-internal fun interface Dot {
-    fun redraw()
-}
-
 internal class DotClock(
     private val context: Context,
     private val scope: CoroutineScope,
     private val woken: () -> Unit = {},
 ) {
     /**
-     * Where the rings are in their beat, or null while they stand still at the size drawn in the designs. No state: a
-     * step only has the dots drawn again, and nothing else of the app needs to hear of it.
+     * Where the rings are in their beat, or null while they stand still at the size drawn in the designs. To be read in
+     * layers only, so that a step neither composes nor draws anything.
      */
-    var step: Int? = null
-        private set(value) {
-            if (field == value) return
-            field = value
-            dots.forEach { it.redraw() }
-        }
+    var step by mutableStateOf<Int?>(null)
+        private set
 
-    private val dots = mutableSetOf<Dot>()
+    private val dots = mutableSetOf<Any>()
     private var started = false
     private var ticking: Job? = null
 
@@ -81,12 +75,12 @@ internal class DotClock(
         ticking?.cancel()
     }
 
-    fun join(dot: Dot) {
+    fun join(dot: Any) {
         dots += dot
         tick()
     }
 
-    fun leave(dot: Dot) {
+    fun leave(dot: Any) {
         dots -= dot
         if (dots.isEmpty()) ticking?.cancel()
     }
