@@ -18,6 +18,7 @@ Compose:
     allowedCompositionLocals:
       - LocalColors
       - LocalTurns
+      - LocalDotClock
       - LocalSpacing
       - LocalPlatformColors
       - LocalHighlightColors

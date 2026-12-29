@@ -17,6 +17,7 @@ import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
 import io.github.kemurixd.lurk.android.common.app.player.Presence
 import io.github.kemurixd.lurk.android.common.app.player.isOnItsWay
 import io.github.kemurixd.lurk.android.common.app.player.rememberScreenAwake
+import io.github.kemurixd.lurk.android.common.ui.OneDotClock
 import io.github.kemurixd.lurk.android.common.ui.WithOpening
 import io.github.kemurixd.lurk.android.common.ui.images.lurkImageLoader
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
@@ -77,12 +78,14 @@ fun PhoneApp(modifier: Modifier = Modifier) {
             // After the fresh start, which may close the stream that would otherwise play on here.
             if (watch != null) Presence(watch::onIntent)
             val turning = rememberTurning(watching = state?.stream != null)
-            if (watch != null && state?.stream != null) {
-                Watching(state, watch::onIntent, turning::to)
-            } else {
-                Lists(places) {
-                    next = it
-                    watched = true
+            OneDotClock {
+                if (watch != null && state?.stream != null) {
+                    Watching(state, watch::onIntent, turning::to)
+                } else {
+                    Lists(places) {
+                        next = it
+                        watched = true
+                    }
                 }
             }
         }

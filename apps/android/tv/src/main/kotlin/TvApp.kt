@@ -28,6 +28,7 @@ import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
 import io.github.kemurixd.lurk.android.common.app.player.Presence
 import io.github.kemurixd.lurk.android.common.app.player.isOnItsWay
 import io.github.kemurixd.lurk.android.common.app.player.rememberScreenAwake
+import io.github.kemurixd.lurk.android.common.ui.OneDotClock
 import io.github.kemurixd.lurk.android.common.ui.WithOpening
 import io.github.kemurixd.lurk.android.common.ui.images.lurkImageLoader
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
@@ -171,7 +172,7 @@ internal fun TvRoot(
     AtDesignSize {
         WithOpening(modifier.fillMaxSize().background(Tokens.color.background), onEnd = model::openingEnded) {
             // The lists are gone while a stream is open, so that nothing is loaded or drawn behind it.
-            if (model.isWatching) stream() else TvFrame(model, now)
+            OneDotClock { if (model.isWatching) stream() else TvFrame(model, now) }
         }
     }
 }

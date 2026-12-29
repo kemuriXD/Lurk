@@ -1,11 +1,9 @@
 package io.github.kemurixd.lurk.android.common.ui
 
-import android.provider.Settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -19,8 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * The dot that says a channel is live, with a soft ring that slowly grows and fades while [moving]. [size] is the
@@ -63,8 +59,6 @@ internal fun LiveDot(
 private const val SIZE = 14
 private const val DOT_SHARE = 0.25f
 private const val RING_ALPHA = 0.3f
-private const val STEP_MILLIS = 100L
-private const val STEPS = 20
 
 private data class DotElement(
     val color: Color,
@@ -84,24 +78,31 @@ private class DotNode(
     private var onRedraw: () -> Unit,
 ) : Modifier.Node(),
     DrawModifierNode,
-    CompositionLocalConsumerModifierNode {
-    /** Where the ring is in its beat, or null while it stands still at the size drawn in the designs. */
-    private var step: Int? = null
+    CompositionLocalConsumerModifierNode,
+    Dot {
+    /** The clock of the page, while this dot moves with it. */
+    private var clock: DotClock? = null
 
-    override fun onAttach() {
-        coroutineScope.launch {
-            while (true) {
-                // The frame's own time, so every dot on screen is at the same step and they are drawn together.
-                val now = withFrameMillis { it }
-                val next = if (pulses && motionAllowed()) ((now / STEP_MILLIS) % STEPS).toInt() else null
-                if (next != step) {
-                    step = next
-                    onRedraw()
-                    invalidateDraw()
-                }
-                delay(STEP_MILLIS - now % STEP_MILLIS)
-            }
-        }
+    override fun onAttach() = follow()
+
+    override fun onDetach() = unfollow()
+
+    private fun follow() {
+        if (!pulses || clock != null) return
+        val shared = currentValueOf(LocalDotClock)
+        clock =
+            (shared ?: DotClock(currentValueOf(LocalContext), coroutineScope).also { it.start() })
+                .also { it.join(this) }
+    }
+
+    private fun unfollow() {
+        clock?.leave(this)
+        clock = null
+    }
+
+    override fun redraw() {
+        onRedraw()
+        invalidateDraw()
     }
 
     fun update(
@@ -114,24 +115,18 @@ private class DotNode(
         this.pulses = pulses
         this.ring = ring
         this.onRedraw = onRedraw
+        if (pulses) follow() else unfollow()
         invalidateDraw()
     }
-
-    private fun motionAllowed(): Boolean =
-        Settings.Global.getFloat(
-            currentValueOf(LocalContext).contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) != 0f
 
     override fun ContentDrawScope.draw() {
         val full = size.minDimension / 2
         val dot = size.minDimension * DOT_SHARE
-        val at = step
+        val at = clock?.step
         if (ring && at == null) {
             drawCircle(color, full, alpha = RING_ALPHA)
         } else if (ring && at != null) {
-            val grown = at.toFloat() / STEPS
+            val grown = at.toFloat() / DOT_STEPS
             drawCircle(color, dot + (full - dot) * grown, alpha = 2 * RING_ALPHA * (1 - grown))
         }
         drawCircle(color, dot)
