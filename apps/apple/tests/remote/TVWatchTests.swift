@@ -219,4 +219,17 @@ final class TVWatchTests: XCTestCase {
         pause(1)
         expectLabel("Play", of: "play or pause", remote)
     }
+
+    func testComingBackAfterALongerTimeLeavesItPaused() {
+        let remote = watching()
+        remote.press(.home)
+        XCTAssert(remote.wait { remote.app.state != .runningForeground })
+        pause(32)
+        remote.app.activate()
+        remote.expect("play or pause")
+        pause(1)
+        expectLabel("Play", of: "play or pause", remote)
+        remote.press(.select)
+        expectLabel("Pause", of: "play or pause", remote)
+    }
 }
