@@ -13,6 +13,7 @@ struct LurkApp: App {
         let watch = WatchModel(feed: CoreWatchFeed(watch: core.shared.watch()), player: core.player)
         self.core = core
         phone = PhoneModel(live: live, watch: watch)
+        BarLetters.use()
     }
 
     var body: some Scene {

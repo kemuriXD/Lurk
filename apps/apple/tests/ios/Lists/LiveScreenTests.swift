@@ -48,9 +48,8 @@ struct LiveScreenTests {
     }
 
     @Test func voiceOverReadsNothingBehindTheOpening() async throws {
-        let edges = PhoneEdges(EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
         let phone = phone()
-        let screen = try Screen(PhoneFrame(model: phone, edges: edges))
+        let screen = try Screen(PhoneFrame(model: phone))
         defer { screen.close() }
         await settle(for: 0.3)
         #expect(screen.controls().isEmpty)
@@ -74,13 +73,16 @@ struct LiveScreenTests {
         let screen = try await shown(phone)
         defer { screen.close() }
         try await screen.scroll(to: 800)
+        // Before 26 the title gets smaller then, and the list moves by as much.
+        let place = try screen.list().contentOffset.y
         phone.tab = .following
         await settle(until: { !feed.isFollowed })
         #expect(!feed.isFollowed)
         phone.tab = .browse
         await settle(until: { feed.isFollowed })
         await settle(for: 0.3)
-        #expect(try screen.list().contentOffset.y == 800)
+        let offset = try screen.list().contentOffset.y
+        #expect(offset == place)
     }
 
     @Test func aNewOrderDoesNotMoveWhatIsBeingRead() async throws {
@@ -111,7 +113,32 @@ struct LiveScreenTests {
         feed.push(liveState([sampleStream("Newcomer", viewers: 20000)] + sampleStreams(30)))
         await settle(until: { phone.live.snapshot.rows.count == 31 })
         await settle(for: 0.5)
-        #expect(try screen.list().contentOffset.y == 0)
+        #expect(try screen.list().isAtTop)
+    }
+
+    /// What went wrong comes down from under the page switch while the list makes room, and goes the same way.
+    @Test func aNoticeComesInAndTheListMakesRoom() async throws {
+        let phone = phone()
+        phone.openingEnded()
+        let screen = try Screen(PhoneRoot(model: phone))
+        defer { screen.close() }
+        await settle(until: { phone.live.snapshot.rows.count == 30 })
+        await settle(for: 0.5)
+        // The first rows' pictures, which are plain here.
+        let place = { try pixels(of: screen.image(), in: CGRect(x: 30, y: 176, width: 60, height: 400)) }
+        for failed in [Lurk.core.model.Platform.KICK, nil] {
+            var seen = [try place()]
+            feed.push(liveState(sampleStreams(30), page: Browse.LivePage.Channels(notResponding: failed)))
+            await settle(
+                until: {
+                    if let now = try? place() { seen.append(now) }
+                    return false
+                }, for: 0.8
+            )
+            let last = try #require(seen.last)
+            #expect(last != seen[0])
+            #expect(seen.contains { $0 != seen[0] && $0 != last })
+        }
     }
 
     @Test func isBroughtToTheTopEachTimeItIsAskedTo() async throws {
@@ -121,8 +148,8 @@ struct LiveScreenTests {
         for _ in 0..<2 {
             try await screen.scroll(to: 900)
             phone.live.toTop()
-            await settle(until: { (try? screen.list().contentOffset.y) == 0 })
-            #expect(try screen.list().contentOffset.y == 0)
+            await settle(until: { (try? screen.list().isAtTop) == true })
+            #expect(try screen.list().isAtTop)
         }
     }
 
@@ -167,9 +194,9 @@ struct LiveScreenTests {
     @Test func theScreenLeavesTheTopAndBottomAsDrawn() {
         let notched = PhoneEdges(EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
         #expect(notched.top == 62)
-        #expect(notched.bottom == 28)
+        #expect(FloatingBar18.gap(over: 34) == 18)
         let small = PhoneEdges(EdgeInsets(top: 20, leading: 0, bottom: 0, trailing: 0))
         #expect(small.top == 32)
-        #expect(small.bottom == 16)
+        #expect(FloatingBar18.gap(over: 0) == 12)
     }
 }

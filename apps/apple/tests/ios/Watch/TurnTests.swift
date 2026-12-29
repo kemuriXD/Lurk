@@ -70,6 +70,8 @@ struct TurnTests {
         await settle(until: { page.phone.live.snapshot.rows.count == 30 })
         await settle(for: 0.3)
         try await page.screen.scroll(to: 800)
+        // Before 26 the title gets smaller then, and the list moves by as much.
+        let place = try page.screen.list().contentOffset.y
         let width = try page.screen.list().bounds.width
         page.phone.live.onWatch(sampleStream())
         await page.turn(WatchPage.sideways)
@@ -77,7 +79,8 @@ struct TurnTests {
         await page.turn(WatchPage.upright)
         page.phone.watch.close()
         await settle(for: 0.3)
-        #expect(try page.screen.list().contentOffset.y == 800)
+        let offset = try page.screen.list().contentOffset.y
+        #expect(offset == place)
     }
 }
 

@@ -54,6 +54,8 @@ struct ListPictures {
     @Test func filterOpen() async throws {
         try await page(liveState(channels), "I6-filter") { _, phone in
             phone.live.isChoosingFilter = true
+            // The system's menu still moves a little for almost two seconds.
+            await settle(for: 2.5)
         }
     }
 

@@ -26,7 +26,7 @@ struct WatchPage {
 
     init(
         _ stream: Lurk.core.model.Stream = sampleStream(), feed: FakeWatchFeed? = nil, player: LurkPlayer? = nil,
-        size: CGSize = upright, still: Bool = true
+        size: CGSize = upright, still: Bool = true, look: GlassLook? = nil
     ) async throws {
         self.feed = feed ?? FakeWatchFeed()
         self.player = player ?? LurkPlayer(engine: FakeEngine())
@@ -35,8 +35,8 @@ struct WatchPage {
         phone.openingEnded()
         let isUpright = size.height > size.width
         screen = try Screen(
-            PhoneRoot(model: phone).environment(\.holdsStill, still), size: size, top: isUpright ? 62 : 0,
-            bottom: isUpright ? 34 : 20, sides: isUpright ? 0 : 62
+            PhoneRoot(model: phone).environment(\.holdsStill, still).environment(\.glassLook, look), size: size,
+            top: isUpright ? 62 : 0, bottom: isUpright ? 34 : 20, sides: isUpright ? 0 : 62
         )
         // Nobody taps a list that isn't there yet.
         await settle(until: { [self] in phone.live.snapshot.rows.count == 30 })

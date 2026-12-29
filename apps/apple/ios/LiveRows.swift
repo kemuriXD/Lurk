@@ -4,6 +4,7 @@ import SwiftUI
 struct LiveRows: View {
     let model: LiveModel
     let place: ReadingPlace
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let gap = Tokens.Space.Phone.rowStep - Tokens.Space.Phone.rowHeight
 
@@ -11,6 +12,7 @@ struct LiveRows: View {
         Notice(text: "\(service.name) isn't responding", button: "Retry", action: retry)
             .padding(.horizontal, Tokens.Space.Phone.margin)
             .padding(.bottom, 20)
+            .transition(.notice(lessMotion: reduceMotion))
     }
 
     var body: some View {
@@ -60,15 +62,20 @@ struct LiveMessage: View {
     }
 }
 
-/// In the middle of the room it is given, and scrolled when large text makes it higher than that.
+/// In the middle of the screen, clear of the bars, and scrolled when large text makes it higher than that.
 struct CentredMessage<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            content.frame(maxHeight: .infinity)
-            ScrollView { content }
+        GeometryReader { space in
+            let taken = max(space.safeAreaInsets.top, space.safeAreaInsets.bottom)
+            ViewThatFits(in: .vertical) {
+                content.frame(maxHeight: .infinity)
+                ScrollView { content }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, taken - space.safeAreaInsets.top)
+            .padding(.bottom, taken - space.safeAreaInsets.bottom)
         }
-        .frame(maxWidth: .infinity)
     }
 }

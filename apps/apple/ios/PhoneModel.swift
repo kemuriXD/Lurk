@@ -9,7 +9,12 @@ final class PhoneModel {
         case following, browse
     }
 
-    var tab = Tab.browse
+    var tab = Tab.browse {
+        didSet {
+            // The filter's menu belongs to the page it was opened on.
+            if tab != oldValue { live.isChoosingFilter = false }
+        }
+    }
     private(set) var isOpening = true
     private(set) var isAway = false
     let live: LiveModel

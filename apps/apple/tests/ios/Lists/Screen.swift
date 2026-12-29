@@ -4,12 +4,28 @@ import UIKit
 
 @testable import LurkApple
 
+/// Keeps as much of each side free as another device would, whatever this one keeps.
+final class EdgedHost: UIHostingController<AnyView> {
+    var wanted = UIEdgeInsets.zero
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        guard let own = view.window?.safeAreaInsets else { return }
+        let more = UIEdgeInsets(
+            top: wanted.top - own.top, left: wanted.left - own.left, bottom: wanted.bottom - own.bottom,
+            right: wanted.right - own.right
+        )
+        if additionalSafeAreaInsets != more { additionalSafeAreaInsets = more }
+    }
+}
+
 /// A page of the phone app in a window of its own, at the size and edges of the drawings.
 @MainActor
 struct Screen {
     static let size = CGSize(width: 402, height: 874)
 
     let window: UIWindow
+    private let host: EdgedHost
 
     init(
         _ view: some View, size: CGSize = Screen.size, top: CGFloat = 62, bottom: CGFloat = 34, sides: CGFloat = 0,
@@ -18,9 +34,8 @@ struct Screen {
         Accessibility.turnOn()
         window = try testWindow()
         window.frame = CGRect(origin: .zero, size: size)
-        let edges = EdgeInsets(top: top, leading: sides, bottom: bottom, trailing: sides)
-        let host = UIHostingController(rootView: view.environment(\.screenInsets, edges).lurkTheme(light: light))
-        host.safeAreaRegions = []
+        host = EdgedHost(rootView: AnyView(view.lurkTheme(light: light)))
+        host.wanted = UIEdgeInsets(top: top, left: sides, bottom: bottom, right: sides)
         window.rootViewController = host
         window.isHidden = false
         window.layoutIfNeeded()
@@ -53,4 +68,9 @@ struct Screen {
         try list().setContentOffset(CGPoint(x: 0, y: offset), animated: false)
         await settle(for: 0.3)
     }
+}
+
+extension UIScrollView {
+    /// Its first row stands right under the title.
+    var isAtTop: Bool { abs(contentOffset.y + adjustedContentInset.top) < 0.5 }
 }
