@@ -45,12 +45,13 @@ internal class PagedFeed<T>(
     /** True while a load the viewer can see is running. */
     val busy: Boolean get() = running?.isActive == true
 
-    /** Loads the first page unless it already has been, or is on its way. */
-    fun start(batch: () -> Int = { 0 }) {
+    /** Loads the first page, and returns null if it already has been or is on its way. */
+    fun start(batch: () -> Int = { 0 }): Job? =
         if (running == null && mutableState.value.slice == PlatformSlice.Loading) {
             launch(cursor = null, first = true, batch = batch)
+        } else {
+            null
         }
-    }
 
     /**
      * Fetches the page after the cursor. Does nothing, and returns null, while a load runs or when there is no next

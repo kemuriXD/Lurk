@@ -45,6 +45,15 @@ internal class HeldBatch<S : Any>(
         }
     }
 
+    /** Loads the first page of each of [feeds] into [batch]. One that is later than [HOLD_FOR] goes to [lateBatch]. */
+    fun start(
+        feeds: List<PagedFeed<*>>,
+        batch: Int,
+        lateBatch: () -> Int,
+    ) {
+        together(feeds) { feed, hold -> feed.start { if (hold()) batch else lateBatch() } }
+    }
+
     /** Reloads each of [feeds] into [batch]. A late one still lands there, among the others. */
     fun reload(
         feeds: List<PagedFeed<*>>,
