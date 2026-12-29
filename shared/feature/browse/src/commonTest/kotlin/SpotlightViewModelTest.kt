@@ -416,6 +416,24 @@ class SpotlightViewModelTest {
         }
 
     @Test
+    fun aRefreshWithoutANetworkIsMadeUpForWhenItReturns() =
+        runTest {
+            network.isOnline.value = false
+            twitch.topLive = { Outcome.Failure(LurkError.Offline) }
+            kick.topLive = { Outcome.Failure(LurkError.Offline) }
+            val vm = viewModel()
+            look(vm)
+            vm.onIntent(SpotlightIntent.Refresh)
+            runCurrent()
+
+            live(twitch, s("t1", 900))
+            network.isOnline.value = true
+            runCurrent()
+
+            assertEquals("t1", vm.picked)
+        }
+
+    @Test
     fun nothingLiveAnywhereIsQuiet() =
         runTest {
             val vm = viewModel()

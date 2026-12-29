@@ -211,6 +211,28 @@ class TopLiveRefreshTest {
         }
 
     @Test
+    fun aRefreshWithoutANetworkIsMadeUpForWhenItReturns() =
+        runTest {
+            answerWith(s("t1", 900))
+            val vm = viewModel()
+            look(vm)
+            network.isOnline.value = false
+            twitch.topLive = { Outcome.Failure(LurkError.Offline) }
+            kick.topLive = { Outcome.Failure(LurkError.Offline) }
+            runCurrent()
+            vm.onIntent(TopLiveIntent.Refresh)
+            runCurrent()
+
+            answerWith(s("t1", 900), s("t2", 800))
+            kick.topLive = { pageOf(s("k1", 850, Platform.KICK)) }
+            network.isOnline.value = true
+            runCurrent()
+
+            assertEquals(listOf("t1", "k1", "t2"), vm.logins())
+            assertEquals(LivePage.Channels(notResponding = null), vm.state.value.page)
+        }
+
+    @Test
     fun asksNothingWhileThereIsNoNetwork() =
         runTest {
             look(viewModel())
