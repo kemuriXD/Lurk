@@ -52,7 +52,7 @@ struct ChannelBar: View {
                 .frame(width: 52, height: 48)
                 .background(colors.surface, in: RoundedRectangle(cornerRadius: 24))
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .accessibilityLabel("Follow")
         .later(.follow)
         .reads(.follow)

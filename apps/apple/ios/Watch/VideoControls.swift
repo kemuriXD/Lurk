@@ -92,11 +92,18 @@ struct VideoControls: View {
 
     private var playPause: some View {
         let isPaused = snapshot.stage == .paused
-        return IconButton(
-            name: isPaused ? .play : .pause, side: isSideways ? 52.8 : 44, label: isPaused ? "Play" : "Pause"
-        ) {
+        let side: CGFloat = isSideways ? 52.8 : 44
+        let drawn = CGSize(width: side, height: side)
+        return Button {
             watch.playPause()
+        } label: {
+            PlayPauseIcon(playing: !isPaused, size: side)
+                .foregroundStyle(Tokens.dark.onVideo)
+                .fingerSized(drawn: drawn)
         }
+        .buttonStyle(PressStyle(kind: .button))
+        .drawn(drawn)
+        .accessibilityLabel(isPaused ? "Play" : "Pause")
         .reads(.middle)
     }
 }
@@ -123,7 +130,7 @@ struct IconButton: View {
         Button(action: action) {
             Icon(name: name, side: side).foregroundStyle(colors.onVideo).fingerSized(drawn: drawn)
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .drawn(drawn)
         .accessibilityLabel(label)
     }
@@ -146,7 +153,7 @@ private struct BackToLive: View {
             .background(.white.opacity(0.18), in: Capsule())
             .fingerSized(drawn: drawn)
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .drawn(drawn)
     }
 }

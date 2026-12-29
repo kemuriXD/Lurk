@@ -25,7 +25,7 @@ struct Notice: View {
                     .frame(minHeight: Tokens.Space.Phone.touch)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(PressedStyle())
+            .buttonStyle(PressStyle(kind: .button))
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)

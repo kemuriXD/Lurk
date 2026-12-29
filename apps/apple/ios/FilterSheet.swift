@@ -90,7 +90,7 @@ private struct FilterOption: View {
             .background(isChosen ? colors.surfaceHigh : .clear, in: RoundedRectangle(cornerRadius: 18))
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .accessibilityAddTraits(isChosen ? [.isSelected] : [])
     }
 

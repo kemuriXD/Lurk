@@ -45,7 +45,7 @@ struct BottomBar: View {
                 .foregroundStyle(colors.textQuiet)
                 .frame(width: 68, height: 68)
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .accessibilityLabel("Search")
         .later(.search)
         .floating(Circle(), colors: colors)
@@ -83,7 +83,7 @@ private struct TabItem: View {
             .background(isChosen ? colors.surfaceHigh : .clear, in: RoundedRectangle(cornerRadius: 24))
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .accessibilityAddTraits(isChosen ? [.isSelected] : [])
     }
 }
@@ -106,7 +106,7 @@ private struct FilterButton: View {
             .frame(minHeight: Tokens.Space.Phone.touch)
             .floating(Capsule(), colors: colors)
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .accessibilityLabel("Show channels from \(filter.longName)")
     }
 }

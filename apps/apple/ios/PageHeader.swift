@@ -27,7 +27,7 @@ struct PageHeader: View {
                 .frame(width: 40, height: 40)
                 .background(colors.surfaceHigh, in: Circle())
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .accessibilityLabel("Account")
         .later(.signIn)
     }

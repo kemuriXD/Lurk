@@ -71,7 +71,7 @@ struct MessageButton: View {
             .contentShape(Capsule())
             .fingerSized(drawn: CGSize(width: .infinity, height: height))
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .drawn(CGSize(width: .infinity, height: height))
     }
 
