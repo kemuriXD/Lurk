@@ -18,6 +18,8 @@ import androidx.compose.ui.semantics.requestFocus
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import io.github.kemurixd.lurk.android.common.ui.Press
+import io.github.kemurixd.lurk.android.common.ui.pressed
 
 /**
  * Marks something that can have the focus. The keys go to the whole frame and [TvModel] says where the focus is; this
@@ -28,7 +30,7 @@ internal fun Modifier.tvSpot(
     model: TvModel,
     chosen: Boolean? = null,
 ): Modifier =
-    testTag(spot.tag).semantics(mergeDescendants = true) {
+    givingWay(spot, model).testTag(spot.tag).semantics(mergeDescendants = true) {
         focused = model.focused == spot
         requestFocus {
             model.focus(spot)
@@ -42,6 +44,17 @@ internal fun Modifier.tvSpot(
             }
         }
         if (chosen != null) selected = chosen
+    }
+
+/** A button shows that it is held down. A card does so by itself, with its movement of the focus. */
+private fun Modifier.givingWay(
+    spot: TvSpot,
+    model: TvModel,
+): Modifier =
+    if (spot is TvSpot.Card || spot is TvSpot.InRow || spot == TvSpot.Loading) {
+        this
+    } else {
+        pressed(spot, Press.BUTTON) { model.pressed == spot }
     }
 
 /** Whether something is on its way here, so that there is nothing to press. */
@@ -83,16 +96,13 @@ internal val Presses = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 internal class TvKeys(
     private val model: TvModel,
 ) {
-    /** What had the focus when the key went down. A press that ends somewhere else, or began in a stream, is none. */
-    private var pressed: TvSpot? = null
-
     fun on(event: KeyEvent): Boolean {
         val way = Moves[event.key]
         val down = event.type == KeyEventType.KeyDown
         when {
             way != null -> if (down) model.move(way)
             event.key !in Presses -> return false
-            down -> if (event.nativeKeyEvent.repeatCount == 0) pressed = model.focused
+            down -> if (event.nativeKeyEvent.repeatCount == 0) model.pressed = model.focused
             else -> release()
         }
         // The arrows are never left to the system, which would look for something to focus by itself.
@@ -100,8 +110,8 @@ internal class TvKeys(
     }
 
     private fun release() {
-        val spot = pressed
-        pressed = null
+        val spot = model.pressed
+        model.pressed = null
         if (spot == model.focused) model.press()
     }
 }

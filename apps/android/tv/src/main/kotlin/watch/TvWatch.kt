@@ -1,10 +1,6 @@
 package io.github.kemurixd.lurk.android.tv.watch
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -38,6 +34,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.common.ui.CONTROLS_IN
+import io.github.kemurixd.lurk.android.common.ui.CONTROLS_OUT
+import io.github.kemurixd.lurk.android.common.ui.Fading
 import io.github.kemurixd.lurk.android.common.ui.Spinner
 import io.github.kemurixd.lurk.android.common.ui.images.Preview
 import io.github.kemurixd.lurk.core.model.Stream
@@ -45,8 +44,6 @@ import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchUiState
 import kotlin.time.Instant
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
-
-private const val FADE_MILLIS = 150
 
 /**
  * One stream over the whole screen. [onLeave] is called when the viewer goes back to the lists; the stream has been
@@ -126,12 +123,12 @@ private fun BoxScope.OnPicture(
         return
     }
     if (state.buffering) TvVideoSpinner(Modifier.align(Alignment.Center))
-    AnimatedVisibility(
+    Fading(
         // The tiles come and go in the place of the buttons, with everything else left standing.
         state.controls || state.switching,
+        CONTROLS_IN,
+        CONTROLS_OUT,
         Modifier.matchParentSize(),
-        enter = fadeIn(tween(FADE_MILLIS)),
-        exit = fadeOut(tween(FADE_MILLIS)),
     ) {
         Box(Modifier.fillMaxSize().drawBehind(DrawScope::shades)) {
             TvWatchChannel(stream, Modifier.padding(start = 48.dp, top = 30.dp))

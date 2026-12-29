@@ -312,6 +312,16 @@ class TvModelTest {
     }
 
     @Test
+    fun aKeyThatWentDownBeforeAStreamCountsForNothingAfterIt() {
+        opened()
+        model.onWatch = {}
+        model.pressed = card(0)
+        model.press()
+        model.streamClosed()
+        assertNull(model.pressed)
+    }
+
+    @Test
     fun aCardPressedWithoutTheRemoteGetsTheFocusToo() {
         opened()
         model.onWatch = {}

@@ -48,6 +48,9 @@ internal class TvModel(
         private set
     var focused by mutableStateOf<TvSpot>(TvSpot.Loading)
         private set
+
+    /** What had the focus when the key went down. A press that ends somewhere else, or began in a stream, is none. */
+    var pressed by mutableStateOf<TvSpot?>(null)
     var grid by mutableStateOf(RowScroll())
         private set
     private var leftAt by mutableStateOf<Long?>(null)
@@ -185,6 +188,7 @@ internal class TvModel(
     /** The stream is off the screen. The focus goes back to its card, or to the one in its place. */
     fun streamClosed() {
         isWatching = false
+        pressed = null
         focused = onPage
     }
 
@@ -200,6 +204,7 @@ internal class TvModel(
         if (isWatching) {
             onLeaveStream()
             isWatching = false
+            pressed = null
         }
         grid = grid.startOver()
         inHeader = null
