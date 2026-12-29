@@ -52,23 +52,12 @@ extension LurkPlayerTests {
             }
         }
 
-        @Test func everyItemHasACollectorOfItsOwn() async throws {
-            await load(1)
-            let first = try #require(player.current)
-            await load(2)
-            let second = try #require(player.current)
-            #expect(first.dateRanges !== second.dateRanges)
-            #expect(second.item.mediaDataCollectors == [second.dateRanges])
-            player.unload()
-        }
-
-        /// Without a queue to tell someone on, system 27 ends the app at the first date range. Every Twitch playlist
-        /// has one.
-        @Test func aCollectorHasAQueueToReportOn() async throws {
+        /// System 27 can end the app at a date range that is collected, and every Twitch playlist has one. The core
+        /// reads them by itself.
+        @Test func noDateRangesAreCollected() async throws {
             await load(1)
             let stream = try #require(player.current)
-            #expect(stream.dateRanges.delegate != nil)
-            #expect(stream.dateRanges.delegateQueue === DispatchQueue.main)
+            #expect(stream.item.mediaDataCollectors.isEmpty)
             player.unload()
         }
 
