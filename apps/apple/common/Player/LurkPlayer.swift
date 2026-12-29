@@ -113,6 +113,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         playedAt = .now
         shouldPlay = true
         wasPausedBySystem = false
+        resumesAfterInterruption = false
         endDoubt()
         previous?.play()
         current.play()
@@ -188,6 +189,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     private func finish(_ stream: LoadedStream, _ state: apple.ApplePlayerState) {
         stream.isOver = true
+        resumesAfterInterruption = false
         endDoubt()
         stream.player.pause()
         stream.loader.stop()
@@ -288,9 +290,11 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         let moves = shown.map { shouldPlay && !$0.isOver && $0.player.timeControlStatus == .playing } ?? false
         if UIApplication.shared.isIdleTimerDisabled != moves { UIApplication.shared.isIdleTimerDisabled = moves }
     }
+}
 
-    // MARK: The system
+// MARK: The system
 
+extension LurkPlayer {
     private func handle(_ event: SystemEvent) {
         switch event {
         case .interrupted: interrupted()
@@ -316,12 +320,15 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         if resumes { play() }
     }
 
+    /// Also during an interruption: after it the sound would go on aloud.
     private func unplugged() {
-        guard let current, !current.isOver, shouldPlay else { return }
-        pausedBySystem()
+        resumesAfterInterruption = false
+        if let current, !current.isOver, shouldPlay {
+            pausedBySystem()
+            update(current)
+        }
         // Not to be taken for an interruption that comes later.
         wasPausedBySystem = false
-        update(current)
     }
 
     /// Every player made before this is dead. A new load works.
