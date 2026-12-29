@@ -117,7 +117,7 @@ internal data class RowScroll(
     }
 
     companion object {
-        const val COLUMNS = 4
+        const val COLUMNS = 3
     }
 }
 

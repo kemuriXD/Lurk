@@ -52,9 +52,9 @@ import kotlin.math.roundToInt
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 /** Where the name of the row in its place stands, and its pictures below that. */
-internal val ROW_TOP = 298.dp
-private val PICTURES_BELOW = 33.dp
-private val CARD_STEP = SpaceTokens.Tv.pictureWidth + 16.dp
+internal val ROW_TOP = SpaceTokens.Tv.spotlightTitle
+private val PICTURES_BELOW = SpaceTokens.Tv.spotlightRow - ROW_TOP
+private val CARD_STEP = SpaceTokens.Tv.spotlightCardStep
 
 /** How much of the next row's name can be seen. */
 private const val NEXT_NAME = 0.45f
@@ -62,7 +62,7 @@ private const val NEXT_NAME = 0.45f
 /** A row that goes up has disappeared after this share of a step, before it lies on the buttons above. */
 private const val GONE_AFTER = 0.25f
 
-private const val LOADING_CARDS = 5
+private const val LOADING_CARDS = 4
 
 /**
  * The rows of live channels. Only the one in its place can be seen, with the name of the next below it. [now] is the

@@ -39,7 +39,7 @@ import kotlin.math.abs
 
 /** Where the pictures of the row in its place are, and the next one below it. */
 private const val ROW = 331f
-private const val STEP = 206f
+private const val STEP = 248f
 
 /** Spotlight worked by the keys of a remote. */
 @RunWith(RobolectricTestRunner::class)
@@ -114,7 +114,7 @@ class TvSpotlightTest {
     fun aRowIsPassedToItsEndAndOnlyWhatIsNearIsDrawn() {
         tv.openSpotlight()
         tv.press(Key.DirectionDown)
-        assertEquals(7, drawn(0))
+        assertEquals(6, drawn(0))
         compose.onRoot().performKeyInput {
             keyDown(Key.DirectionRight)
             advanceEventTime(2_500)
@@ -123,9 +123,9 @@ class TvSpotlightTest {
         tv.assertFocused(inRow(0, 19))
         assertEquals(ROW, tv.top(inRow(0, 19)), 0.5f)
         assertTrue("${drawn(0)} cards", drawn(0) <= 9)
-        // The last card ends at the margin, beside the three before it.
-        assertEquals(112f + 3 * 204f, tv.left(inRow(0, 19)), 0.5f)
-        assertEquals(112f, tv.left(inRow(0, 16)), 0.5f)
+        // The last card ends at the margin, beside the two before it.
+        assertEquals(112f + 2 * 272f, tv.left(inRow(0, 19)), 0.5f)
+        assertEquals(112f, tv.left(inRow(0, 17)), 0.5f)
     }
 
     /** The core decides after a pause. Until then, and without a press, the big channel is the same. */
@@ -217,6 +217,6 @@ class TvSpotlightTest {
             assertTrue("$before, then $now", now.zip(before).sumOf { (a, b) -> abs(a - b) } <= 1)
             before = now
         }
-        assertEquals(listOf(7, 7, 7, 7, 7), rows())
+        assertEquals(listOf(6, 6, 6, 6, 6), rows())
     }
 }

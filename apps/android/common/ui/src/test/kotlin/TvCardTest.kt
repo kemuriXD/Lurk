@@ -46,11 +46,11 @@ class TvCardTest {
 
     private fun part(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
 
-    /** 106 of picture, 9 between and 36 of text, always. */
+    /** 144 of picture, 9 between and 36 of text, always. */
     private fun assertTheCardKeepsItsShape(hasCategory: Boolean = true) {
-        compose.onNodeWithTag("card").assertWidthIsEqualTo(188.dp).assertHeightIsEqualTo(151.dp)
+        compose.onNodeWithTag("card").assertWidthIsEqualTo(256.dp).assertHeightIsEqualTo(189.dp)
         val card = compose.onNodeWithTag("card").getBoundsInRoot()
-        val lines = listOf(TvCardTags.NAME to 115.dp, TvCardTags.CATEGORY to 134.dp)
+        val lines = listOf(TvCardTags.NAME to 153.dp, TvCardTags.CATEGORY to 172.dp)
         lines.take(if (hasCategory) 2 else 1).forEach { (tag, top) ->
             val text = part(tag).getBoundsInRoot()
             assertEquals(tag, top, text.top)

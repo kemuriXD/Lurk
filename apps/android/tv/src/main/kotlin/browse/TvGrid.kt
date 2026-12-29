@@ -1,10 +1,8 @@
 package io.github.kemurixd.lurk.android.tv.browse
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,13 +38,12 @@ import io.github.kemurixd.lurk.feature.common.key
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val LOADING_ROWS = 3
-private val GAP = 16.dp
 
 /** How much of the top is solid, and where rows that go by have quite disappeared under the header. */
 private const val EDGE_SOLID = 76f
 private const val EDGE = 88f
 
-/** The channels, four to a row. Only those around the focus are drawn. */
+/** The channels, three to a row. Only those around the focus are drawn. */
 @Composable
 internal fun TvGrid(
     model: TvModel,
@@ -91,7 +88,7 @@ private fun GridCard(
         now,
         Modifier
             .offset(
-                x = (space.pictureWidth + GAP) * (index % RowScroll.COLUMNS),
+                x = space.cardStep * (index % RowScroll.COLUMNS),
                 y = space.channelStep * (index / RowScroll.COLUMNS),
             )
             // A layer of its own, so that a change of the focus doesn't record every card again.
@@ -126,18 +123,18 @@ internal fun TvLoading(modifier: Modifier = Modifier) {
     ) {
         repeat(LOADING_ROWS) { row ->
             // What doesn't fit is cut by the screen.
-            Row(Modifier.offset(y = space.channelStep * row), horizontalArrangement = Arrangement.spacedBy(GAP)) {
-                repeat(RowScroll.COLUMNS) { LoadingCard() }
+            repeat(RowScroll.COLUMNS) { column ->
+                LoadingCard(Modifier.offset(space.cardStep * column, space.channelStep * row))
             }
         }
     }
 }
 
 @Composable
-private fun LoadingCard() {
+private fun LoadingCard(modifier: Modifier = Modifier) {
     val colors = Tokens.color
     val space = SpaceTokens.Tv
-    Column {
+    Column(modifier) {
         TvBlock(space.pictureWidth, space.pictureHeight, space.pictureCorner, colors.surface)
         Spacer(Modifier.height(13.dp))
         TvBlock(110.dp, 12.dp, 5.dp, colors.surfaceHigh)

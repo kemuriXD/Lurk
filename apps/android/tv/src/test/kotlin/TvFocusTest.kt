@@ -110,8 +110,8 @@ class TvFocusTest {
         tv.assertFocused(TvSpot.Menu(TvPlace.SPOTLIGHT))
 
         tv.press(Key.DirectionRight)
-        tv.assertFocused(card(24))
-        assertEquals(92f, tv.top(24), 0.5f)
+        tv.assertFocused(card(18))
+        assertEquals(92f, tv.top(18), 0.5f)
     }
 
     @Test
@@ -151,7 +151,7 @@ class TvFocusTest {
         compose.onNodeWithText("Your channels, in one place").assertExists()
         compose.onNodeWithText("Sign in with your phone").assertIsNotEnabled()
         tv.press(Key.DirectionCenter)
-        tv.assertFocused(card(8))
+        tv.assertFocused(card(6))
     }
 
     @Test
@@ -179,21 +179,21 @@ class TvFocusTest {
         tv.press(Key.DirectionDown, times = 3)
         tv.press(Key.DirectionRight)
         tv.show(live(streams = List(40, ::changed)))
-        tv.assertFocused(card(13))
-        assertEquals(92f, tv.top(13), 0.5f)
+        tv.assertFocused(card(10))
+        assertEquals(92f, tv.top(10), 0.5f)
         tv.press(Key.DirectionRight)
-        tv.assertFocused(card(14))
+        tv.assertFocused(card(11))
     }
 
     @Test
     fun whenTheFocusedChannelEndsTheOneInItsPlaceGetsTheFocus() {
         tv.open()
         tv.press(Key.DirectionDown, times = 3)
-        tv.show(live(streams = List(40, ::channel) - channel(12)))
-        tv.assertFocused(card(13))
+        tv.show(live(streams = List(40, ::channel) - channel(9)))
+        tv.assertFocused(card(10))
         // The key still works, though what had the focus is no longer drawn.
         tv.press(Key.DirectionDown)
-        tv.assertFocused(card(17))
+        tv.assertFocused(card(13))
     }
 
     @Test
@@ -221,8 +221,8 @@ class TvFocusTest {
         compose.waitForIdle()
         val row = tv.model.grid.row
         assertTrue("only $row rows", row > 20)
-        tv.assertFocused(card(row * 4))
-        assertEquals(92f, tv.top(row * 4), 0.5f)
+        tv.assertFocused(card(row * 3))
+        assertEquals(92f, tv.top(row * 3), 0.5f)
     }
 
     @Test
@@ -264,7 +264,7 @@ class TvFocusTest {
         }
         compose.runOnIdle { system.clearFocus(force = true) }
         tv.press(Key.DirectionDown)
-        tv.assertFocused(card(4))
+        tv.assertFocused(card(3))
     }
 
     @Test
