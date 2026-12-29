@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.android.phone.watch
 import android.app.Application
 import android.content.pm.ActivityInfo
 import android.os.Looper
+import android.os.PowerManager
 import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
 import io.github.kemurixd.lurk.android.phone.PhoneApp
 import io.github.kemurixd.lurk.android.phone.channel
 import io.github.kemurixd.lurk.core.model.Platform
@@ -222,6 +224,22 @@ class WatchingTest {
         settle()
         assertEquals(1, engine.playCalls)
         assertEquals(1, engine.prepared.size)
+    }
+
+    @Test
+    fun aStreamIsPausedAfterTheDeviceSlept() {
+        show()
+        watch()
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(false)
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        settle()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        settle()
+
+        assertEquals(1, engine.pauseCalls)
+        assertEquals(0, engine.playCalls)
     }
 
     @Test

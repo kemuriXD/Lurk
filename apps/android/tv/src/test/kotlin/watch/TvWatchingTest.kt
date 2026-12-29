@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.android.tv.watch
 
 import android.app.Application
 import android.os.Looper
+import android.os.PowerManager
 import android.view.KeyEvent
 import android.view.SurfaceView
 import android.view.View
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
 import io.github.kemurixd.lurk.android.tv.TV
 import io.github.kemurixd.lurk.android.tv.TvApp
 import io.github.kemurixd.lurk.android.tv.TvSpot
@@ -259,6 +261,22 @@ class TvWatchingTest {
         settle()
         assertEquals(1, engine.playCalls)
         assertEquals(1, engine.prepared.size)
+    }
+
+    @Test
+    fun aStreamIsPausedAfterTheDeviceSlept() {
+        show()
+        watch()
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app.getSystemService(PowerManager::class.java)).turnScreenOn(false)
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        settle()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        settle()
+
+        assertEquals(1, engine.pauseCalls)
+        assertEquals(0, engine.playCalls)
     }
 
     @Test
