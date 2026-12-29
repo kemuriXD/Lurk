@@ -13,7 +13,7 @@ struct VideoMessage: View {
             case .reconnecting:
                 Spinner(side: 34, line: 2.2).accessibilityHidden(true)
                 title("Reconnecting", Tokens.Text.Phone.name)
-                MessageButton(title: "Reload", look: .raised, height: 36) { watch.reload() }.reads(.action)
+                MessageButton(title: "Reload", look: .glass, height: 36) { watch.reload() }.reads(.action)
             case .wontPlay:
                 title("This stream won't play", Tokens.Text.Phone.sheet)
                 Text("\(snapshot.channel.service.name) is not sending a picture right now")
@@ -21,10 +21,10 @@ struct VideoMessage: View {
                     .foregroundStyle(colors.textQuiet)
                     .toLetters(VideoText.note)
                     .reads(.middle)
-                MessageButton(title: "Try again", height: 38) { watch.tryAgain() }.reads(.action)
+                MessageButton(title: "Try again", look: .glass, height: 38) { watch.tryAgain() }.reads(.action)
             case .ended:
                 title("The stream has ended", Tokens.Text.Phone.sheet)
-                MessageButton(title: "Go to channel", height: 38) {}
+                MessageButton(title: "Go to channel", look: .glass, height: 38) {}
                     .later(.channelPage)
                     .reads(.action)
             case .starting, .playing, .paused:

@@ -6,11 +6,11 @@ extension View {
         notYet(!feature.isReady)
     }
 
-    /// The same for a control that isn't one of the core's features.
+    /// The same for a control that isn't one of the core's features, or that dims itself.
     @ViewBuilder
-    func notYet(_ isMissing: Bool) -> some View {
+    func notYet(_ isMissing: Bool, isDimmed: Bool = true) -> some View {
         if isMissing {
-            opacity(0.4)
+            opacity(isDimmed ? 0.4 : 1)
                 .allowsHitTesting(false)
                 .accessibilityRemoveTraits(.isButton)
                 .accessibilityValue("Not available yet")

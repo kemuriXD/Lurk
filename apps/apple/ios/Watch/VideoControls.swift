@@ -16,9 +16,10 @@ struct VideoControls: View {
                 Spacer(minLength: 0)
                 if isSideways || snapshot.stage.hasControls { bottom }
             }
-            .padding(.horizontal, isSideways ? max(insets.leading, insets.trailing, 18) : Tokens.Space.Phone.margin)
-            .padding(.top, isSideways ? 14 : 16)
-            .padding(.bottom, isSideways ? (insets.bottom > 0 ? 24 : 22) : 16)
+            .padding(.leading, isSideways ? max(insets.leading, insets.trailing, 24) - 10 : 14)
+            .padding(.trailing, isSideways ? max(insets.leading, insets.trailing, 22) - 8 : 14)
+            .padding(.top, isSideways ? 13 : 12)
+            .padding(.bottom, isSideways ? 18 : 12)
             if snapshot.stage.hasControls {
                 playPause
             } else {
@@ -27,113 +28,164 @@ struct VideoControls: View {
         }
     }
 
+    private var side: CGFloat { isSideways ? 44 : 40 }
+
     private var top: some View {
         HStack(alignment: .top, spacing: 26) {
-            HStack(alignment: .top, spacing: 14) {
-                IconButton(name: .down, side: 26, label: "Close stream") { watch.close() }
-                    .reads(.close)
-                    .padding(.top, isSideways ? 8 : 0)
-                if isSideways { ChannelOverVideo(channel: snapshot.channel) }
+            HStack(alignment: .top, spacing: 6) {
+                GlassButton(name: .down, icon: isSideways ? 23 : 22, side: side, label: "Close stream") {
+                    watch.close()
+                }
+                .reads(.close)
+                if isSideways { ChannelOverVideo(channel: snapshot.channel).padding(.top, 1) }
             }
             Spacer(minLength: 0)
-            HStack(spacing: 26) {
-                IconButton(name: .pip, label: "Picture in picture") {}
-                    .later(.pip)
-                    .reads(.pip)
-                IconButton(name: .sliders, label: "Player settings") {}
-                    .later(.playerMenu)
-                    .reads(.settings)
-            }
-            .padding(.top, isSideways ? 6 : 0)
+            tools
         }
     }
 
+    /// Two buttons on one pill. The pill stays as it is while they are dimmed.
+    private var tools: some View {
+        let icon: CGFloat = isSideways ? 22 : 21
+        let size = CGSize(width: isSideways ? 50 : 46, height: side)
+        let inner: CGFloat = isSideways ? 10 : 7
+        return HStack(spacing: 0) {
+            VideoButton(size: size, label: "Picture in picture") {
+            } content: {
+                Icon(name: .pip, side: icon).padding(.leading, inner)
+            }
+            .later(.pip)
+            .reads(.pip)
+            VideoButton(size: size, label: "Player settings") {
+            } content: {
+                Icon(name: .sliders, side: icon).padding(.trailing, inner)
+            }
+            .later(.playerMenu)
+            .reads(.settings)
+        }
+        .lurkGlass(in: Capsule(), over: .video)
+    }
+
     private var bottom: some View {
-        HStack(spacing: 26) {
-            if !snapshot.stage.isOver, snapshot.stage != .starting { liveGroup }
+        HStack(alignment: .bottom, spacing: 8) {
+            if !snapshot.stage.isOver, snapshot.stage != .starting {
+                liveGroup
+                    .padding(.leading, isSideways ? 4 : 0)
+                    .padding(.bottom, isSideways ? 6 : 2)
+            }
             Spacer(minLength: 0)
             if isSideways {
-                IconButton(name: .chat, label: "Chat") {}
-                    .later(.chat)
-                    .reads(.chat)
+                GlassButton(name: .chat, icon: 21, side: side, label: "Chat", feature: .chat) {}.reads(.chat)
             }
-            IconButton(
-                name: isSideways ? .fullScreenExit : .fullScreen, label: isSideways ? "Exit full screen" : "Full screen"
+            GlassButton(
+                name: isSideways ? .fullScreenExit : .fullScreen, icon: isSideways ? 21 : 20, side: side,
+                label: isSideways ? "Exit full screen" : "Full screen"
             ) {
                 turning.turn(to: isSideways ? .upright : .sideways)
             }
             .reads(.fullScreen)
         }
-        // The pill is higher than the row. Without this the row would move when it comes and goes.
-        .frame(height: 22)
     }
 
     private var liveGroup: some View {
-        HStack(spacing: 12) {
-            if snapshot.isLive {
-                LiveDot(moving: true, side: 10)
-            } else {
-                Circle().fill(Tokens.dark.textQuiet).frame(width: 10, height: 10).accessibilityHidden(true)
+        HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if snapshot.isLive {
+                    LiveDot(moving: true, side: 8)
+                } else {
+                    Circle().fill(Tokens.dark.textQuiet).frame(width: 8, height: 8).accessibilityHidden(true)
+                }
+                if let startedAt = snapshot.channel.startedAt {
+                    RunningTime(startedAt: startedAt, style: Tokens.Text.Phone.time, isLive: snapshot.isLive)
+                        .foregroundStyle(Tokens.dark.onVideo)
+                        .fixedSize()
+                        .reads(.time)
+                }
             }
-            if let startedAt = snapshot.channel.startedAt {
-                RunningTime(
-                    startedAt: startedAt, style: isSideways ? VideoText.wideTime : Tokens.Text.Phone.time,
-                    isLive: snapshot.isLive
-                )
-                .foregroundStyle(Tokens.dark.onVideo)
-                .reads(.time)
-            }
+            .padding(.horizontal, 13)
+            .frame(height: VideoText.pillHeight)
+            .lurkGlass(in: Capsule(), over: .video)
             if snapshot.offersLive {
                 BackToLive { watch.backToLive() }.reads(.backToLive)
             }
         }
-        .padding(.leading, 5)
     }
 
     private var playPause: some View {
         let isPaused = snapshot.stage == .paused
-        let side: CGFloat = isSideways ? 52.8 : 44
-        let drawn = CGSize(width: side, height: side)
+        let side: CGFloat = isSideways ? 76 : 64
         return Button {
             watch.playPause()
         } label: {
-            PlayPauseIcon(playing: !isPaused, size: side)
+            PlayPauseIcon(playing: !isPaused, size: isSideways ? 52.8 : 44)
                 .foregroundStyle(Tokens.dark.onVideo)
-                .fingerSized(drawn: drawn)
+                .frame(width: side, height: side)
+                .lurkGlass(in: Circle(), over: .video)
+                .contentShape(Circle())
         }
         .buttonStyle(PressStyle(kind: .button))
-        .drawn(drawn)
         .accessibilityLabel(isPaused ? "Play" : "Pause")
         .reads(.middle)
     }
 }
 
+/// How the controls come and go.
+enum ControlsFade {
+    static func time(showing: Bool) -> Double { showing ? 0.15 : 0.25 }
+
+    static func animation(showing: Bool) -> Animation { .easeOut(duration: time(showing: showing)) }
+}
+
 /// Text that only stands over a video.
 enum VideoText {
-    /// The running time, sideways.
-    static let wideTime = TextToken(size: 15, weight: .medium, line: nil, tracking: 0)
-    static let pill = TextToken(size: 14, weight: .semibold, line: nil, tracking: 0)
+    static let pillHeight: CGFloat = 32
+    static let pill = TextToken(size: 13, weight: .semibold, line: nil, tracking: 0)
     /// The second line of a message.
     static let note = TextToken(size: 13, weight: .regular, line: nil, tracking: 0)
 }
 
-/// An icon to press, over a video.
-struct IconButton: View {
-    let name: IconName
-    var side: CGFloat = 22
+/// Something to press over a video, drawn at `size`. A finger may land on more than that.
+private struct VideoButton<Content: View>: View {
+    let size: CGSize
     let label: String
     let action: () -> Void
-    @Environment(\.colors) private var colors
+    @ViewBuilder let content: Content
 
     var body: some View {
-        let drawn = CGSize(width: side, height: side)
         Button(action: action) {
-            Icon(name: name, side: side).foregroundStyle(colors.onVideo).fingerSized(drawn: drawn)
+            content
+                .foregroundStyle(Tokens.dark.onVideo)
+                .frame(width: size.width, height: size.height)
+                .fingerSized(drawn: size)
         }
         .buttonStyle(PressStyle(kind: .button))
-        .drawn(drawn)
+        .drawn(size)
         .accessibilityLabel(label)
     }
+}
+
+/// An icon on a round glass of its own.
+private struct GlassButton: View {
+    let name: IconName
+    let icon: CGFloat
+    let side: CGFloat
+    let label: String
+    /// What it leads to, if that can be missing. The glass stays as it is while the icon is dimmed.
+    var feature: ComingLater?
+    let action: () -> Void
+
+    var body: some View {
+        let size = CGSize(width: side, height: side)
+        VideoButton(size: size, label: label, action: action) {
+            Icon(name: name, side: icon)
+                .opacity(isMissing ? 0.4 : 1)
+                .frame(width: side, height: side)
+                .lurkGlass(in: Circle(), over: .video)
+        }
+        .notYet(isMissing, isDimmed: false)
+    }
+
+    private var isMissing: Bool { feature.map { !$0.isReady } ?? false }
 }
 
 /// Goes to what is live now, from a pause or from behind.
@@ -141,16 +193,16 @@ private struct BackToLive: View {
     let action: () -> Void
 
     var body: some View {
-        let drawn = CGSize(width: CGFloat.infinity, height: 28)
+        let drawn = CGSize(width: CGFloat.infinity, height: VideoText.pillHeight)
         Button(action: action) {
             HStack(spacing: 6) {
-                Icon(name: .goLive, side: 16)
+                Icon(name: .goLive, side: 15)
                 Text("Back to live").textStyle(VideoText.pill).fixedSize()
             }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 12)
-            .frame(minHeight: drawn.height)
-            .background(.white.opacity(0.18), in: Capsule())
+            .foregroundStyle(Tokens.dark.onVideo)
+            .padding(.horizontal, 15)
+            .frame(height: drawn.height)
+            .lurkGlass(in: Capsule(), over: .video)
             .fingerSized(drawn: drawn)
         }
         .buttonStyle(PressStyle(kind: .button))
@@ -195,11 +247,7 @@ private struct VideoShade: View {
                 if stage.hasControls { along } else { Tokens.dark.background.opacity(stage.isOver ? 0.82 : 0.66) }
                 if !stage.isOver { above.frame(height: 110) }
             } else {
-                fade(from: 0.35, to: 0.6)
-                LinearGradient(
-                    stops: [.init(color: .black.opacity(0.72), location: 0), .init(color: .clear, location: 0.42)],
-                    startPoint: .top, endPoint: .bottom
-                )
+                Color.black.opacity(0.38)
                 if !stage.hasControls { Tokens.dark.background.opacity(stage.isOver ? 0.9 : 0.72) }
             }
         }
@@ -227,9 +275,5 @@ private struct VideoShade: View {
             ],
             startPoint: .top, endPoint: .bottom
         )
-    }
-
-    private func fade(from top: Double, to bottom: Double) -> some View {
-        LinearGradient(colors: [.black.opacity(top), .black.opacity(bottom)], startPoint: .top, endPoint: .bottom)
     }
 }

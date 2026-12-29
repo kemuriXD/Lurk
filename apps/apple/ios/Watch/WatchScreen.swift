@@ -61,7 +61,7 @@ private struct VideoArea: View {
                 Spinner(side: 34, line: 2.2).allowsHitTesting(false).accessibilityHidden(true)
             }
         }
-        .animation(.easeOut(duration: 0.15), value: showsControls)
+        .animation(ControlsFade.animation(showing: showsControls), value: showsControls)
         .simultaneousGesture(
             DragGesture().onEnded { if SwipeDown.leaves($0.translation) { watch.close() } }
         )
