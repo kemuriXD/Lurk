@@ -77,7 +77,8 @@ final class WatchModel {
         feed.send(Lurk.feature.player.WatchIntent.AppLeft.shared)
     }
 
-    /// The core goes back to live, and plays if it played before.
+    /// The core goes back to live. What played before plays on after a short time away and stays paused after a longer
+    /// one. The system doesn't say whether the device slept meanwhile, so only the time counts here.
     func cameBack() {
         guard isAway else { return }
         isAway = false

@@ -72,9 +72,13 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         self.log = log
         self.makeScreen = makeScreen
         super.init()
-        // Stream sound is what the viewer came for: it plays with the phone on silent, and other apps' sound stops.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        setUpSound()
         system = SystemEvents { [weak self] in self?.handle($0) }
+    }
+
+    /// Stream sound is what the viewer came for: it plays with the phone on silent, and other apps' sound stops.
+    private func setUpSound() {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
     }
 
     // MARK: Orders
@@ -113,6 +117,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         playedAt = .now
         shouldPlay = true
         wasPausedBySystem = false
+        resumesAfterInterruption = false
         endDoubt()
         previous?.play()
         current.play()
@@ -188,6 +193,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     private func finish(_ stream: LoadedStream, _ state: apple.ApplePlayerState) {
         stream.isOver = true
+        resumesAfterInterruption = false
         endDoubt()
         stream.player.pause()
         stream.loader.stop()
@@ -288,9 +294,11 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         let moves = shown.map { shouldPlay && !$0.isOver && $0.player.timeControlStatus == .playing } ?? false
         if UIApplication.shared.isIdleTimerDisabled != moves { UIApplication.shared.isIdleTimerDisabled = moves }
     }
+}
 
-    // MARK: The system
+// MARK: The system
 
+extension LurkPlayer {
     private func handle(_ event: SystemEvent) {
         switch event {
         case .interrupted: interrupted()
@@ -316,16 +324,20 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         if resumes { play() }
     }
 
+    /// Also during an interruption: after it the sound would go on aloud.
     private func unplugged() {
-        guard let current, !current.isOver, shouldPlay else { return }
-        pausedBySystem()
+        resumesAfterInterruption = false
+        if let current, !current.isOver, shouldPlay {
+            pausedBySystem()
+            update(current)
+        }
         // Not to be taken for an interruption that comes later.
         wasPausedBySystem = false
-        update(current)
     }
 
-    /// Every player made before this is dead. A new load works.
+    /// Every player made before this is dead, and the sound is as if it had never been set up. A new load works.
     private func lostMediaServices() {
+        setUpSound()
         guard let current, !current.isOver else { return }
         log("load \(current.id) failed: media services were reset")
         finish(current, .NETWORK_FAILED)

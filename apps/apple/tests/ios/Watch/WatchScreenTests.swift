@@ -1,3 +1,4 @@
+import AVFoundation
 import LurkShared
 import SwiftUI
 import Testing
@@ -25,6 +26,15 @@ struct WatchScreenTests {
         #expect(page.feed.asked == ["open PixelHarbor", "tap", "tap"])
         await page.show(watchState(stream))
         #expect(page.labels().contains("Pause"))
+    }
+
+    /// How long they stay depends on it, and the core asks only at a press.
+    @Test func turningVoiceOverOnOrOffCountsTheControlsTimeAnew() async throws {
+        let page = try await WatchPage()
+        defer { page.close() }
+        await page.show(watchState(stream))
+        for name in steppingNotices { NotificationCenter.default.post(name: name, object: nil) }
+        #expect(page.feed.asked == ["open PixelHarbor", "press", "press"])
     }
 
     @Test(arguments: [WatchPage.upright, WatchPage.sideways])
@@ -180,14 +190,15 @@ extension LurkPlayerTests {
         private let stream = sampleStream()
 
         /// A page over this player, with orders carried out as the core does.
-        private func page() async throws -> WatchPage {
-            engine.channels[1] = await Broadcast(.silent)
+        private func page(_ mood: Broadcast.Mood = .silent, awayForLong: Bool = false) async throws -> WatchPage {
+            engine.channels[1] = await Broadcast(mood)
             let feed = FakeWatchFeed()
             feed.onSend = { [player] order in
                 switch order {
                 case "open PixelHarbor": player.load(id: 1, address: Broadcast.address, play: true, behindLive: nil)
                 case "close": player.unload()
                 case "app left": player.pause()
+                case "app returned" where awayForLong: player.seekToLive()
                 case "app returned": player.play()
                 default: break
                 }
@@ -217,6 +228,28 @@ extension LurkPlayerTests {
             #expect(!engine.states(of: 1).contains(.PLAYING))
             page.phone.cameBack()
             try await until("plays") { self.engine.states(of: 1).last == .PLAYING }
+            player.unload()
+        }
+
+        /// The core only jumps to live then. Nothing on this side may play by itself, whatever the system tells late.
+        @Test func afterALongerTimeAwayNothingPlaysByItself() async throws {
+            let page = try await page(.onAir, awayForLong: true)
+            defer { page.close() }
+            try await until("plays") { self.engine.states(of: 1).last == .PLAYING }
+            page.phone.wentAway()
+            page.phone.cameBack()
+            for type in [AVAudioSession.InterruptionType.began, .ended] {
+                NotificationCenter.default.post(
+                    name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance(),
+                    userInfo: [
+                        AVAudioSessionInterruptionTypeKey: type.rawValue,
+                        AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue,
+                    ]
+                )
+            }
+            try await aMoment()
+            #expect(engine.states(of: 1).last == .PAUSED)
+            #expect(player.current?.player.rate == 0)
             player.unload()
         }
     }

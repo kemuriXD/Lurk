@@ -28,6 +28,7 @@
         private var others: [Lurk.core.model.Stream] = []
         private var isFirst = true
         private var playsOnReturn = false
+        private var leftAt = ContinuousClock.now
         private var next: Task<Void, Never>?
         private var hiding: Task<Void, Never>?
         private var offering: Task<Void, Never>?
@@ -67,8 +68,10 @@
             case is Intent.Reload, is Intent.TryAgain: load(stream)
             case is Intent.AppLeft:
                 playsOnReturn = view == .PLAYING
+                leftAt = .now
                 if playsOnReturn { become(.PAUSED) }
-            case is Intent.AppReturned: if playsOnReturn { become(.PLAYING) }
+            case is Intent.AppReturned:
+                if playsOnReturn, leftAt.duration(to: .now) <= .seconds(30) { become(.PLAYING) }
             default: break
             }
         }

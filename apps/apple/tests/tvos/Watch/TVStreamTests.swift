@@ -1,4 +1,6 @@
+import Foundation
 import LurkShared
+import SwiftUI
 import Testing
 
 @testable import LurkApple
@@ -73,6 +75,19 @@ struct TVStreamTests {
             #expect(model.isWatching)
             watch.close()
             #expect(model.wish.spot == .card(ids[1]))
+        }
+    }
+
+    /// How long the controls stay depends on it, and the core asks only at a press.
+    @Test func turningVoiceOverOnOrOffCountsTheControlsTimeAnew() async throws {
+        try await watching(1) {
+            await play()
+            let screen = try TVScreen(TVStream(watch: watch))
+            defer { screen.close() }
+            await settle(for: 0.3)
+            let before = feed.asked.count
+            for name in steppingNotices { NotificationCenter.default.post(name: name, object: nil) }
+            #expect(feed.asked.dropFirst(before) == ["press", "press"])
         }
     }
 

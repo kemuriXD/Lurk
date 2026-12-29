@@ -307,6 +307,27 @@ class WatchViewModelTest {
             assertFalse(screen.ui.controls)
         }
 
+    /** With VoiceOver they never go by themselves. Hiding them by hand works, and so does the usual time afterwards. */
+    @Test
+    fun controlsWithoutALimitStayUntilTheyAreHidden() =
+        runTest {
+            var stay = Duration.INFINITE
+            val screen = screen { stay }
+            screen.watch()
+            screen.player.wait(60.minutes)
+            assertTrue(screen.ui.controls)
+            screen.send(WatchIntent.Tap)
+            assertFalse(screen.ui.controls)
+            screen.send(WatchIntent.Tap)
+            screen.player.wait(60.minutes)
+            assertTrue(screen.ui.controls)
+
+            stay = 3.seconds
+            screen.send(WatchIntent.Press)
+            screen.player.wait(3.seconds)
+            assertFalse(screen.ui.controls)
+        }
+
     @Test
     fun controlsStayWhilePausedOrSwitching() =
         runTest {
