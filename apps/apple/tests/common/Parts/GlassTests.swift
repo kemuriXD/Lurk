@@ -12,6 +12,8 @@ struct GlassTests {
         #expect(look == .solid)
         // Nothing of what lies behind comes through: the middle is the same over white and over black.
         #expect(try middle(look, over: .white) == middle(look, over: .black))
+        // Which the same drawing shows where something does.
+        #expect(try middle(.seeThrough, over: .white) != middle(.seeThrough, over: .black))
     }
 
     @Test(arguments: [Ground.page, .video]) func eighteenHasNoGlassAndTheSameSize(over ground: Ground) {
@@ -34,13 +36,26 @@ struct GlassTests {
         return host.sizeThatFits(in: CGSize(width: 400, height: 400))
     }
 
-    private func middle(_ look: GlassLook, over colour: Color) throws -> Data {
+    /// Drawn into memory of our own. The renderer's own picture comes from the graphics chip, and never arrives on a
+    /// machine that only pretends to have one.
+    private func middle(_ look: GlassLook, over colour: Color) throws -> [UInt8] {
         let page = ZStack {
             colour
             pill(look)
         }
-        let picture = try #require(ImageRenderer(content: page.frame(width: 100, height: 60)).cgImage)
-        let part = try #require(picture.cropping(to: CGRect(x: 40, y: 25, width: 20, height: 10)))
-        return try #require(UIImage(cgImage: part).pngData())
+        let width = 100
+        let height = 60
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        try pixels.withUnsafeMutableBytes { memory in
+            let context = try #require(
+                CGContext(
+                    data: memory.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                )
+            )
+            ImageRenderer(content: page.frame(width: 100, height: 60)).render { _, draw in draw(context) }
+        }
+        return (25..<35).flatMap { row in pixels[(row * width + 40) * 4..<(row * width + 60) * 4] }
     }
 }
