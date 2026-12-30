@@ -28,39 +28,35 @@ struct TVMenu: View {
     }
 }
 
-/// The account and the time above the rows, to be read only. Before tvOS 27 the menu has no room for them.
+/// The account above the rows, to be read only. Before tvOS 27 the menu has no room for it.
 private struct MenuTop: ViewModifier {
     func body(content: Content) -> some View {
         if #available(tvOS 27, *) {
-            content.tabViewSidebarHeader { AccountAndTime() }
+            content.tabViewSidebarHeader { Account() }
         } else {
             content
         }
     }
 }
 
-private struct AccountAndTime: View {
+private struct Account: View {
     @Environment(\.colors) private var colors
 
     var body: some View {
         HStack(spacing: 0) {
-            Icon(name: .person, side: CGFloat(15).onTV)
-                .frame(width: CGFloat(26).onTV, height: CGFloat(26).onTV)
+            Icon(name: .person, side: CGFloat(11.5).onTV)
+                .frame(width: CGFloat(20).onTV, height: CGFloat(20).onTV)
                 .background(.white.opacity(0.12), in: Circle())
-            Text("Sign in").later(.signIn).padding(.leading, CGFloat(3).onTV)
-            Spacer(minLength: 0)
-            TimelineView(.everyMinute) {
-                Text($0.date, format: .dateTime.hour().minute()).foregroundStyle(colors.textQuiet)
-            }
+            Text("Sign in").later(.signIn).padding(.leading, CGFloat(6.5).onTV)
         }
+        .frame(maxWidth: .infinity, minHeight: CGFloat(26).onTV, alignment: .leading)
         .foregroundStyle(colors.text)
         // As in the system's rows.
         .font(.system(size: 25, weight: .medium))
         .lineLimit(1)
         // In line with the icons and names of the system's rows, and no further from the first than that is from the
         // next. The system keeps more room than this below what it is given.
-        .padding(.leading, CGFloat(3.5).onTV)
-        .padding(.trailing, CGFloat(8).onTV)
+        .padding(.leading, CGFloat(6.5).onTV)
         .padding(.top, CGFloat(7).onTV)
         .padding(.bottom, CGFloat(-20).onTV)
     }
