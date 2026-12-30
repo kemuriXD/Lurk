@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.Dp
@@ -93,6 +95,20 @@ class LiveScreenTest {
         compose.mainClock.advanceTimeBy(600)
 
         assertTrue(intents.toString(), TopLiveIntent.Refresh in intents)
+    }
+
+    /** A screen reader scrolls by whole pages without a finger on the screen, so nobody would let go of the pull. */
+    @Test
+    fun aScreenReaderAtTheTopPullsNothing() {
+        show()
+        scrollTo(3)
+
+        compose.onNode(hasScrollToNodeAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -3_000f) }
+        compose.waitForIdle()
+
+        compose.onNode(row(0)).assertIsDisplayed()
+        compose.onNodeWithTag(PULL_CIRCLE).assertDoesNotExist()
+        assertFalse(TopLiveIntent.Refresh in intents)
     }
 
     @Test

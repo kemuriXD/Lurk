@@ -19,7 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,9 +72,11 @@ internal fun PullPage(
         }
     }
     val isOpen by remember(pull) { derivedStateOf { pull.distanceFraction > 0f } }
+    val finger = remember { Finger() }
     Box(
         modifier
             .fillMaxSize()
+            .pointerInput(finger) { finger.follow(this) }
             .pullToRefresh(
                 isRefreshing = asked,
                 state = pull,
@@ -76,7 +85,7 @@ internal fun PullPage(
                     asked = true
                     if (!isLoading) onRefresh()
                 },
-            ),
+            ).nestedScroll(finger),
     ) {
         if (isOpen) {
             Box(
@@ -95,6 +104,25 @@ internal fun PullPage(
         // Read in the layer, so that a pull neither composes nor measures the page again.
         Box(Modifier.graphicsLayer { translationY = pull.open() * ROOM.toPx() }) { content() }
     }
+}
+
+/**
+ * Keeps what is left of a scroll at the top from the pull unless a finger does it. A screen reader scrolls as well, but
+ * never lets go, and the page would stay down.
+ */
+private class Finger : NestedScrollConnection {
+    private var isDown = false
+
+    suspend fun follow(input: PointerInputScope) =
+        input.awaitPointerEventScope {
+            while (true) isDown = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed }
+        }
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset = if (isDown || available.y <= 0f) Offset.Zero else available
 }
 
 /** How much of the room is open, from 0 to 1. */
