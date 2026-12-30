@@ -76,13 +76,13 @@ class WatchScreenshotTest {
     }
 
     @Test
-    fun a12Controls() = shoot("A12_watching", watching(WatchView.PLAYING))
+    fun a359Controls() = shoot("A359_watching", watching(WatchView.PLAYING))
 
     @Test
     fun a13NoControls() = shoot("A13_watching_clean", watching(WatchView.PLAYING, controls = false))
 
     @Test
-    fun a14Paused() = shoot("A14_paused", watching(WatchView.PAUSED))
+    fun a360Paused() = shoot("A360_paused", watching(WatchView.PAUSED))
 
     @Test
     fun a15Starting() = shoot("A15_starting", watching(WatchView.STARTING))
@@ -105,7 +105,7 @@ class WatchScreenshotTest {
     fun a17WithTextTwiceAsLarge() = shoot("A17_wont_play_large_text", watching(WatchView.WONT_PLAY), fontScale = 2f)
 
     @Test
-    fun a14InTheLightTheme() = shoot("A14_paused_light", watching(WatchView.PAUSED), light = true)
+    fun a360InTheLightTheme() = shoot("A360_paused_light", watching(WatchView.PAUSED), light = true)
 
     @Test
     @Config(qualifiers = SIDEWAYS)

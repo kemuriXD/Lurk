@@ -124,6 +124,42 @@ class LiveScreenTest {
     }
 
     @Test
+    fun theNameGoesUpWithTheListAndTheTabsStay() {
+        show()
+        val name = header()
+        val tabs = compose.onNodeWithText("Live channels").getUnclippedBoundsInRoot().top
+        val row = compose.onNode(row(3)).getUnclippedBoundsInRoot().top
+
+        compose.onNode(hasScrollToNodeAction()).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop))
+            moveBy(Offset(0f, -30.dp.toPx()))
+        }
+        assertEquals(30f, (row - compose.onNode(row(3)).getUnclippedBoundsInRoot().top).value, 0.6f)
+        assertEquals(30f, (name.top - header().top).value, 0.6f)
+        assertEquals(30f, (tabs - compose.onNodeWithText("Live channels").getUnclippedBoundsInRoot().top).value, 0.6f)
+
+        compose.onNode(hasScrollToNodeAction()).performTouchInput { moveBy(Offset(0f, -300.dp.toPx())) }
+        val stays = tabs - name.height
+        val now = compose.onNodeWithText("Live channels").getUnclippedBoundsInRoot().top
+        assertTrue("$now, name ${name.height}", now >= 0.dp && now <= stays)
+    }
+
+    @Test
+    fun aFingerThatStartsOnTheTabsMovesTheListToo() {
+        show()
+        val row = compose.onNode(row(3)).getUnclippedBoundsInRoot().top
+
+        compose.onNodeWithText("Live channels").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop))
+            moveBy(Offset(0f, -40.dp.toPx()))
+        }
+
+        assertEquals(40f, (row - compose.onNode(row(3)).getUnclippedBoundsInRoot().top).value, 0.6f)
+    }
+
+    @Test
     fun nearTheEndItLoadsMore() {
         show()
         compose.waitForIdle()

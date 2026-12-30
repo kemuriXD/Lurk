@@ -61,13 +61,13 @@ class TvWatchScreenshotTest {
     }
 
     @Test
-    fun w1Playing() = shoot("W1_playing", watching())
+    fun w83Playing() = shoot("W83_playing", watching())
 
     @Test
     fun w2TheControlsAreHidden() = shoot("W2_hidden", watching(controls = false))
 
     @Test
-    fun w3Paused() = shoot("W3_paused", watching(WatchView.PAUSED))
+    fun w84Paused() = shoot("W84_paused", watching(WatchView.PAUSED))
 
     @Test
     fun w4Starting() = shoot("W4_starting", watching(WatchView.STARTING))

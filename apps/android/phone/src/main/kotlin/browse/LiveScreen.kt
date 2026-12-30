@@ -1,6 +1,8 @@
 package io.github.kemurixd.lurk.android.phone.browse
 
 import android.os.SystemClock
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,12 +17,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.InTurn
 import io.github.kemurixd.lurk.android.common.ui.PageMessage
@@ -97,18 +106,13 @@ private fun Channels(
             }
         }
     LoadingAhead(state, list, onIntent)
-    Box(
-        modifier
-            .fillMaxSize()
-            .padding(top = room.calculateTopPadding()),
-    ) {
+    UnderPageName(list, modifier.padding(top = room.calculateTopPadding())) { nameAndTabs ->
         LazyColumn(
             Modifier.fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(bottom = room.calculateBottomPadding()),
         ) {
-            item("header") { PageHeader(stringResource(CommonR.string.tab_browse)) }
-            stickyHeader("tabs") { PageTabs() }
+            item("header") { Spacer(nameAndTabs) }
             val page = state.page
             val down = (page as? LivePage.Channels)?.notResponding
             if (down != null) {
@@ -131,6 +135,55 @@ private fun Channels(
         }
     }
 }
+
+/**
+ * The page's name goes up with the [list], the tabs stay at the top. Both lie over the list, which leaves them as much
+ * room at its start as the modifier it is given takes up.
+ *
+ * As a sticky header the tabs would be one of the list's rows: a screen reader on its way up would go from the first
+ * row in view to the tabs, and never scroll to the rows above.
+ */
+@Composable
+private fun UnderPageName(
+    list: LazyListState,
+    modifier: Modifier = Modifier,
+    content: @Composable (Modifier) -> Unit,
+) {
+    var taken by remember { mutableIntStateOf(0) }
+    val room = remember { Modifier.layout { _, _ -> layout(0, taken) {} } }
+    // A finger that starts on them moves the list too.
+    val moves = Modifier.scrollable(list, Orientation.Vertical, reverseDirection = true)
+    Layout(
+        listOf(
+            { PageHeader(stringResource(CommonR.string.tab_browse), moves.readAs(NAME)) },
+            { PageTabs(moves.readAs(TABS)) },
+            { Box(Modifier.readAs(LIST)) { content(room) } },
+        ),
+        modifier.clipToBounds().semantics { isTraversalGroup = true },
+    ) { (names, tabs, lists), constraints ->
+        val name = names.single().measure(constraints.copy(minHeight = 0))
+        val tab = tabs.single().measure(constraints.copy(minHeight = 0))
+        taken = name.height + tab.height
+        val rows = lists.single().measure(constraints)
+        layout(rows.width, rows.height) {
+            val gone = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset else taken
+            rows.place(0, 0)
+            name.place(0, -gone)
+            tab.place(0, (name.height - gone).coerceAtLeast(0))
+        }
+    }
+}
+
+private const val NAME = 0f
+private const val TABS = 1f
+private const val LIST = 2f
+
+/** A part that is read as a whole, in this order. */
+private fun Modifier.readAs(place: Float): Modifier =
+    semantics {
+        isTraversalGroup = true
+        traversalIndex = place
+    }
 
 /** Rows stand 100 apart. */
 private val RowPadding =

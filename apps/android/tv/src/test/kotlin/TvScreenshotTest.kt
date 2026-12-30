@@ -57,10 +57,17 @@ class TvScreenshotTest {
     }
 
     @Test
-    fun t3Live() = shoot("T3_live")
+    fun t172Live() = shoot("T172_live")
 
     @Test
-    fun t4ScrolledByOneRow() = shoot("T4_scrolled") { move(TvMove.DOWN) }
+    fun t173ScrolledByOneRow() = shoot("T173_scrolled") { move(TvMove.DOWN) }
+
+    @Test
+    fun t174TheLastRow() =
+        shoot("T174_last_row", live(streams = List(20, ::channel), canLoadMore = false)) {
+            repeat(6) { move(TvMove.DOWN) }
+            move(TvMove.RIGHT)
+        }
 
     @Test
     fun t5TheMenuIsOpen() = shoot("T5_menu") { move(TvMove.LEFT) }
@@ -69,18 +76,18 @@ class TvScreenshotTest {
     fun t5TheMenuOnAnotherPlace() = shoot("T5_menu_other_place") { move(TvMove.LEFT, TvMove.UP) }
 
     @Test
-    fun t6Loading() = shoot("T6_loading", noList(LivePage.Loading))
+    fun t175Loading() = shoot("T175_loading", noList(LivePage.Loading))
 
     @Test
-    fun t7OneServiceDown() = shoot("T7_one_down", live(page = LivePage.Channels(notResponding = Platform.KICK)))
+    fun t176OneServiceDown() = shoot("T176_one_down", live(page = LivePage.Channels(notResponding = Platform.KICK)))
 
     @Test
     fun tryAgainHasTheFocus() =
         shoot("try_again_focused", live(page = LivePage.Channels(notResponding = Platform.KICK))) { move(TvMove.UP) }
 
     @Test
-    fun t7TheNextPageFailed() =
-        shoot("T7_next_page_failed", live().copy(loadMoreErrors = mapOf(Platform.TWITCH to LurkError.Timeout))) {
+    fun t176TheNextPageFailed() =
+        shoot("T176_next_page_failed", live().copy(loadMoreErrors = mapOf(Platform.TWITCH to LurkError.Timeout))) {
             repeat(9) { move(TvMove.DOWN) }
         }
 
@@ -113,23 +120,23 @@ class TvScreenshotTest {
     }
 
     @Test
-    fun s1SpotlightOpensOnWatch() = shootSpotlight("S1_watch")
+    fun s13SpotlightOpensOnWatch() = shootSpotlight("S13_watch")
 
     @Test
-    fun s2AlongTheRow() =
-        shootSpotlight("S2_along_the_row", spotlight(picked = channel(2))) {
+    fun s17AlongTheRow() =
+        shootSpotlight("S17_along_the_row", spotlight(picked = channel(2))) {
             move(TvMove.DOWN, TvMove.RIGHT, TvMove.RIGHT)
         }
 
     @Test
-    fun s4OneRowDown() =
-        shootSpotlight("S4_one_row_down", spotlight(picked = channel(20))) { move(TvMove.DOWN, TvMove.DOWN) }
+    fun s19OneRowDown() =
+        shootSpotlight("S19_one_row_down", spotlight(picked = channel(20))) { move(TvMove.DOWN, TvMove.DOWN) }
 
     @Test
-    fun s5Loading() = shootSpotlight("S5_loading", noSpotlight(LivePage.Loading))
+    fun s20Loading() = shootSpotlight("S20_loading", noSpotlight(LivePage.Loading))
 
     @Test
-    fun s6OneServiceDown() = shootSpotlight("S6_one_down", spotlight(page = LivePage.Channels(Platform.KICK)))
+    fun s16OneServiceDown() = shootSpotlight("S16_one_down", spotlight(page = LivePage.Channels(Platform.KICK)))
 
     @Test
     fun s7Offline() = shootSpotlight("S7_offline", noSpotlight(LivePage.Offline))
