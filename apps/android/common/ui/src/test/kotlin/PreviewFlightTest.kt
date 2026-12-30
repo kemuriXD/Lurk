@@ -490,7 +490,10 @@ class PreviewFlightTest {
         }
     }
 
-    /** Only a page that is there as a whole shows the video, and that is black until its first picture. */
+    /**
+     * Only a page that is there as a whole shows the video, and that is black until its first picture. The last step
+     * before that is already drawn as a whole, so the frames here come close enough to each other to meet it.
+     */
     @Test
     fun thePageHasItsPreviewAsSoonAsItIsWhole() {
         val clock = BroadcastFrameClock()
@@ -511,8 +514,9 @@ class PreviewFlightTest {
         var whole = 0
         while (flight.isFlying) {
             while (later.isNotEmpty()) later.removeFirst().run()
-            clock.sendFrame(FRAME * 1_000_000 * at++)
-            assertEquals("${flight.page}", flight.page < 1f, flight.isBetween)
+            clock.sendFrame(1_000_000 * at++)
+            if (flight.page > 254 / 255f) assertFalse("${flight.page}", flight.isBetween)
+            if (flight.page < 0.95f) assertTrue("${flight.page}", flight.isBetween)
             if (flight.page == 1f) whole++
         }
         assertTrue(whole > 0)

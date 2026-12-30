@@ -22,6 +22,9 @@ private const val NANOS_PER_MILLI = 1_000_000f
 /** From where on the page of the stream comes in around the picture. */
 private const val PAGE_FROM = 0.6f
 
+/** From here on the page is as good as whole. It is drawn as that a little before it is, and then shows the video. */
+private const val WHOLE_FROM = 0.99f
+
 /** On the way back the preview has taken the video's place after this share of the way. */
 private const val COVERED_AFTER = 0.3f
 
@@ -70,7 +73,7 @@ class PreviewFlight(
     val isReturning: Boolean get() = isFlying && !isOpen
 
     /** Between card and player. The page then has nothing in the place of the video. To be read in layers only. */
-    val isBetween: Boolean get() = isFlying && progress < 1f
+    val isBetween: Boolean get() = isFlying && progress < WHOLE_FROM
 
     /** Whose preview it is, and its address. */
     var channel by mutableStateOf<Any?>(null)
