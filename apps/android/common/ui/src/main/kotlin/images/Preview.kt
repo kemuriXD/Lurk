@@ -45,7 +45,11 @@ internal fun lurkImageLoader(
             add(
                 OkHttpNetworkFetcherFactory(
                     callFactory = {
-                        OkHttpClient.Builder().addInterceptor(MissingPreviewInterceptor(setOf(TWITCH_PICTURES))).build()
+                        OkHttpClient
+                            .Builder()
+                            .addInterceptor(FailedPictureInterceptor)
+                            .addInterceptor(MissingPreviewInterceptor(setOf(TWITCH_PICTURES)))
+                            .build()
                     },
                 ),
             )
