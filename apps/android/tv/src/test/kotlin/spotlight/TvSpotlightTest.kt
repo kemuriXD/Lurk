@@ -1,11 +1,14 @@
 package io.github.kemurixd.lurk.android.tv.spotlight
 
 import android.app.Application
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -114,6 +117,44 @@ class TvSpotlightTest {
         tv.press(Key.DirectionUp, times = 3)
         tv.assertFocused(TvSpot.Watch)
         assertEquals(ROW, tv.top(inRow(0, 0)), 0.5f)
+    }
+
+    /** Measured in the picture, from the lowest letter to the line around the lifted card. */
+    @Test
+    fun theTitleOfARowKeepsClearOfTheChosenCardAndOfWatch() {
+        tv.openSpotlight()
+        val watch =
+            compose
+                .onNodeWithTag(TvSpot.Watch.tag)
+                .getUnclippedBoundsInRoot()
+                .bottom.value
+        listOf("Live now", "Just Chatting", "Chess").forEachIndexed { row, title ->
+            tv.press(Key.DirectionDown)
+            tv.assertFocused(inRow(row, 0))
+            val bright = brightBetween(watch + 2, ROW)
+            // The line is the last of them. A dot on an "i" stands apart from the rest of the title.
+            val toCard = bright.last().start - bright[bright.lastIndex - 1].endInclusive
+            val toWatch = bright.first().start - watch
+            assertTrue("$title: $toCard dp to the card", toCard in 11f..15f)
+            assertTrue("$title: $toWatch dp to Watch", toWatch >= 20f)
+        }
+    }
+
+    /** The bright stripes across the start of a row, from top to bottom in dp. */
+    private fun brightBetween(
+        top: Float,
+        bottom: Float,
+    ): List<ClosedFloatingPointRange<Float>> {
+        val picture = compose.onRoot().captureToImage().toPixelMap()
+        val scale = compose.density.density
+        val columns = (120 * scale).toInt()..(230 * scale).toInt()
+        val bright =
+            ((top * scale).toInt()..(bottom * scale).toInt()).filter { y ->
+                columns.any { x -> picture[x, y].luminance() > 0.3f }
+            }
+        val starts = bright.filter { it - 1 !in bright }
+        val ends = bright.filter { it + 1 !in bright }.map { it + 1 }
+        return starts.zip(ends) { start, end -> start / scale..end / scale }
     }
 
     @Test

@@ -63,6 +63,9 @@ private val CARD_STEP = SpaceTokens.Tv.spotlightCardStep
 /** How much of the next row's name can be seen. */
 private const val NEXT_NAME = 0.45f
 
+/** The next row's name is this much closer to its pictures, so that it stays below the screen. */
+private val NEXT_NAME_DOWN = 8.dp
+
 /** A row that goes up has disappeared after this share of a step, before it lies on the buttons above. */
 private const val GONE_AFTER = 0.25f
 
@@ -94,9 +97,7 @@ internal fun SpotlightRows(
                         .offset { IntOffset(0, (ROW_TOP + SpaceTokens.Tv.spotlightStep * below()).roundToPx()) }
                         .graphicsLayer { alpha = (1 + below() / GONE_AFTER).coerceIn(0f, 1f) },
                 ) {
-                    Name(row.category ?: stringResource(R.string.tv_live_now)) {
-                        1 - (1 - NEXT_NAME) * below().coerceIn(0f, 1f)
-                    }
+                    Name(row.category ?: stringResource(R.string.tv_live_now), below)
                     if (row.streams.isEmpty()) {
                         Waiting(
                             row.id,
@@ -141,10 +142,11 @@ private fun Modifier.rowWindow(): Modifier {
     }
 }
 
+/** The name of a row that is [below] its place by so many steps. */
 @Composable
 private fun Name(
     title: String,
-    strength: () -> Float,
+    below: () -> Float,
 ) {
     Text(
         title,
@@ -153,8 +155,11 @@ private fun Name(
             .width(SpaceTokens.Tv.contentWidth)
             .height(23.dp)
             .wrapContentHeight(unbounded = true)
-            .graphicsLayer { alpha = strength() }
-            .semantics { heading() },
+            .graphicsLayer {
+                val away = below().coerceIn(0f, 1f)
+                alpha = 1 - (1 - NEXT_NAME) * away
+                translationY = NEXT_NAME_DOWN.toPx() * away
+            }.semantics { heading() },
         color = Tokens.color.text,
         style = TextTokens.Tv.section,
         maxLines = 1,
@@ -242,7 +247,7 @@ internal fun SpotlightLoading(modifier: Modifier = Modifier) {
             TvBlock(220.dp, 14.dp, 7.dp, color)
         }
         Box(Modifier.offset(y = ROW_TOP)) {
-            Name(stringResource(R.string.tv_live_now)) { 1f }
+            Name(stringResource(R.string.tv_live_now), below = { 0f })
             LoadingCards(Modifier.offset(start, PICTURES_BELOW))
         }
     }

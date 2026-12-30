@@ -130,7 +130,7 @@ object SpaceTokens {
         val spotlightWidth = 256.dp
         val spotlightHeight = 144.dp
         val spotlightCardStep = 272.dp
-        val spotlightTitle = 298.dp
+        val spotlightTitle = 290.dp
         val spotlightRow = 331.dp
         val spotlightStep = 248.dp
         val messageRoom = 32.dp
