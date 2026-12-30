@@ -65,25 +65,6 @@ struct TVMessage<Buttons: View>: View {
     }
 }
 
-/// A line in the corner about something that goes wrong while the list can still be used.
-struct TVNotice: View {
-    let text: String
-    @Environment(\.colors) private var colors
-
-    var body: some View {
-        HStack(spacing: CGFloat(10).onTV) {
-            Icon(name: .alert, side: CGFloat(20).onTV)
-            Text(text).textStyle(Tokens.Text.TV.chip).fixedSize()
-        }
-        .foregroundStyle(colors.text)
-        .padding(.leading, CGFloat(16).onTV)
-        .padding(.trailing, CGFloat(20).onTV)
-        .frame(height: CGFloat(40).onTV)
-        .background(colors.surfaceHigh, in: RoundedRectangle(cornerRadius: CGFloat(18).onTV))
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// Drawn again each minute, for the running times on the cards.
 struct EveryMinute<Content: View>: View {
     @ViewBuilder let content: (Date) -> Content

@@ -10,8 +10,13 @@ final class SpotlightPage: TVPage {
     private(set) var shelves = Shelves()
     @ObservationIgnored var didChange: () -> Void = {}
 
-    /// Whether the focus was in the rows last, and not on Watch.
-    private var isInRows = false
+    private enum Part {
+        case watch, message, rows
+    }
+
+    /// Where the focus was last.
+    private var last = Part.watch
+    private var isInRows: Bool { last == .rows }
     @ObservationIgnored private let feed: any SpotlightFeed
 
     init(feed: any SpotlightFeed) {
@@ -23,7 +28,12 @@ final class SpotlightPage: TVPage {
     var spot: TVSpot {
         switch snapshot.page {
         case .loading: .loading
-        case .channels: isInRows ? shelves.current.map(resting) ?? .watch : .watch
+        case .channels:
+            switch last {
+            case .rows: shelves.current.map(resting) ?? .watch
+            case .message where failed != nil: .tryAgain
+            default: .watch
+            }
         default: .answer
         }
     }
@@ -32,8 +42,8 @@ final class SpotlightPage: TVPage {
     let down: CGFloat = 0
 
     var above: Above? {
-        guard isInRows else { return .menu }
-        return .spot(shelves.above.map(resting) ?? .watch)
+        if isInRows { return .spot(shelves.above.map(resting) ?? .watch) }
+        return spot == .watch && failed != nil ? .spot(.tryAgain) : .menu
     }
 
     /// While a row slides, the card to the left may still be off the screen, and the menu would be taken for it.
@@ -43,6 +53,7 @@ final class SpotlightPage: TVPage {
         guard case .channels = snapshot.page else { return spot == self.spot }
         switch spot {
         case .watch: return true
+        case .tryAgain: return failed != nil
         case let .inRow(id, card):
             guard let shelf = shelves.rows.first(where: { $0.id == id }) else { return false }
             return card.map(shelf.cards.contains) ?? shelf.cards.isEmpty
@@ -54,6 +65,9 @@ final class SpotlightPage: TVPage {
     func canFocus(_ spot: TVSpot, from focused: TVSpot?) -> Bool {
         switch spot {
         case .watch: return shelves.row == 0
+        case .tryAgain:
+            if case .inRow = focused { return false }
+            return true
         case let .inRow(id, _):
             if case .inRow(id, _) = focused { return true }
             return shelves.rows.first { $0.id == id }.map(resting) == spot
@@ -64,20 +78,20 @@ final class SpotlightPage: TVPage {
     func focusMoved(to spot: TVSpot, byViewer: Bool) {
         switch spot {
         case let .inRow(row, card):
-            isInRows = true
+            last = .rows
             shelves.focus(row: row, card: card)
             feed.focus(row: row, channel: card)
         case .watch:
-            isInRows = false
+            last = .watch
             shelves.leapToFirstRow()
             if let first = shelves.rows.first { feed.focus(row: first.id, channel: nil) }
         default:
-            isInRows = false
+            last = spot == .tryAgain ? .message : .watch
         }
     }
 
     func startOver() {
-        isInRows = false
+        last = .watch
         shelves.startOver()
         if let first = shelves.rows.first { feed.focus(row: first.id, channel: first.focusedID) }
     }
@@ -92,6 +106,17 @@ final class SpotlightPage: TVPage {
             shelves.update(snapshot.rows.map { .init(id: $0.id, cards: $0.channels.map(\.id)) })
             didChange()
         }
+    }
+
+    /// The service whose channels are missing.
+    var failed: Service? {
+        guard case let .channels(notResponding) = snapshot.page else { return nil }
+        return notResponding
+    }
+
+    /// Asks only the service that failed.
+    func tryAgain() {
+        if let failed { feed.retry(failed) }
     }
 
     /// The button of a message. Only everything can be asked for again here.

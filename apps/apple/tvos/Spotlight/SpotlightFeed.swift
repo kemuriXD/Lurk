@@ -8,6 +8,8 @@ protocol SpotlightFeed {
     /// The focus is in this row, on this channel. nil: on none, and no other becomes the big one.
     func focus(row: String, channel: String?)
     func refresh()
+    /// Asks one service again for what it failed to answer.
+    func retry(_ service: Service)
 }
 
 /// The real one. The core loads and refreshes only while it is followed.
@@ -28,5 +30,9 @@ struct CoreSpotlightFeed: SpotlightFeed {
 
     func refresh() {
         spotlight.onIntent(intent: Lurk.feature.browse.SpotlightIntent.Refresh.shared)
+    }
+
+    func retry(_ service: Service) {
+        spotlight.onIntent(intent: Lurk.feature.browse.SpotlightIntent.Retry(platform: service.platform))
     }
 }

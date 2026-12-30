@@ -12,7 +12,7 @@ struct TVBrowse: View {
         ZStack(alignment: .topLeading) {
             list
             header
-            message
+            ServiceMessage(failed: page.failed, top: 68, focus: focus) { page.tryAgain() }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: page.failed)
         .frame(width: TVWatch.size.width, height: TVWatch.size.height, alignment: .topLeading)
@@ -56,18 +56,6 @@ struct TVBrowse: View {
         .focusGroup()
         .padding(.leading, Tokens.Space.TV.contentStart.onTV)
         .padding(.top, CGFloat(24).onTV)
-    }
-
-    /// Reached from every column, so what takes the press is as wide as the page.
-    @ViewBuilder private var message: some View {
-        if let service = page.failed {
-            MessagePill(text: "\(service.name) isn't responding", focus: focus) { page.tryAgain() }
-                .frame(width: Tokens.Space.TV.contentWidth.onTV)
-                .focusGroup()
-                .padding(.leading, Tokens.Space.TV.contentStart.onTV)
-                .padding(.top, CGFloat(68).onTV)
-                .transition(.opacity)
-        }
     }
 }
 

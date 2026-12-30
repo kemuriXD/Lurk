@@ -189,6 +189,9 @@ final class TVModel {
         switch way {
         case .left where !hasMenu && page.isBesideMenu:
             return openMenu
+        case .up where focused == .tryAgain && page.above == .menu:
+            // The menu's button is beside it, and not above.
+            return openMenu
         case .up where hasMenu && Self.helpsUp:
             switch page.above {
             case let .spot(spot): return { [self] in ask(for: spot) }

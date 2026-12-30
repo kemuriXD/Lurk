@@ -4,6 +4,8 @@ import SwiftUI
 struct TVSpotlight: View {
     let focus: TVFocus
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var page: SpotlightPage { focus.model.spotlight }
 
     var body: some View {
@@ -16,26 +18,26 @@ struct TVSpotlight: View {
                         TVPill(title: message.button, isFocused: $0)
                     }
                 }
-            } else if case let .channels(failed) = page.snapshot.page {
+            } else if case .channels = page.snapshot.page {
                 if let pick = page.snapshot.picked {
                     BigPicture(pick: pick)
                     BigPick(pick: pick, focus: focus)
                 }
                 // Above the big channel: a row that has gone by is behind its text, and has to be found from below.
                 SpotlightRows(focus: focus)
-                if let failed { notice(failed) }
+                message
             } else {
                 loading
             }
         }
     }
 
-    private func notice(_ service: Service) -> some View {
-        TVNotice(text: "\(service.name) isn't responding. Trying again.")
-            .frame(
-                width: SpotlightSpace.start + SpotlightSpace.width, alignment: .topTrailing
-            )
-            .padding(.top, CGFloat(30).onTV)
+    /// Only the message fades. Around the whole page, the rows would lose a press right after it has opened.
+    private var message: some View {
+        ZStack {
+            ServiceMessage(failed: page.failed, top: 20, focus: focus) { page.tryAgain() }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: page.failed)
     }
 
     private var loading: some View {

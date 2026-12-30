@@ -16,6 +16,17 @@ struct Remote {
         expect(spot, file: file, line: line)
     }
 
+    /// The app opens on Browse. Spotlight is at the top of the menu.
+    static func spotlight(_ start: String = "channels", on spot: String = "watch") -> Remote {
+        let first = ["loading": "loading", "offline": "answer", "quiet": "answer"][start] ?? card(0)
+        let remote = Remote(start, on: first)
+        remote.press(.left, toMenu: "Browse")
+        remote.press(.up, toMenu: "Following")
+        remote.press(.up, toMenu: "Spotlight")
+        remote.press(.select, to: spot)
+        return remote
+    }
+
     func press(_ button: XCUIRemote.Button, times: Int = 1) {
         for _ in 0..<times { XCUIRemote.shared.press(button) }
     }

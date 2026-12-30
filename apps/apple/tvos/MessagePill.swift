@@ -1,7 +1,27 @@
 import SwiftUI
 
+/// The message that one service isn't responding, in the middle of the page and `top` from its upper edge. Reached from
+/// anywhere below, so what takes the press is as wide as the page.
+struct ServiceMessage: View {
+    let failed: Service?
+    let top: CGFloat
+    let focus: TVFocus
+    let tryAgain: () -> Void
+
+    var body: some View {
+        if let failed {
+            MessagePill(text: "\(failed.name) isn't responding", focus: focus, action: tryAgain)
+                .frame(width: Tokens.Space.TV.contentWidth.onTV)
+                .focusGroup()
+                .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+                .padding(.top, top.onTV)
+                .transition(.opacity)
+        }
+    }
+}
+
 /// Says in a few words what is wrong while the page can still be used, with a button to try it again.
-struct MessagePill: View {
+private struct MessagePill: View {
     let text: String
     let focus: TVFocus
     let action: () -> Void

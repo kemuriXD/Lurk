@@ -20,12 +20,14 @@
         private var pickedRow = 0
         private var picking: Task<Void, Never>?
         private var gone: Set<String> = []
+        private var isDown: Bool
         /// `lateRows`: the last row that has been asked for. And also for `rowsAtTheFocus`: those that are here.
         private var asked = 1
         private var arrived: Set<Int> = [0, 1]
 
         init(_ start: SampleFeed.Start) {
             self.start = start
+            isDown = [.oneDown, .staysDown].contains(start)
             isWaiting = [.loading, .offline, .quiet].contains(start)
             if start == .rowsAtTheFocus { arriveAtTheFocus() }
         }
@@ -66,6 +68,11 @@
 
         func refresh() {
             moveOn()
+        }
+
+        func retry(_: Service) {
+            isDown = start == .staysDown
+            show()
         }
 
         private func ask() {
@@ -120,7 +127,7 @@
                     streams: isHere ? channels(in: place) : [], loading: !isHere
                 )
             }
-            let failed: Lurk.core.model.Platform? = start == .oneDown ? .KICK : nil
+            let failed: Lurk.core.model.Platform? = isDown ? .KICK : nil
             let from = channels(in: pickedRow)
             return State(
                 picked: from[min(picked, from.count - 1)], rows: rows, page: Page.Channels(notResponding: failed)
@@ -135,7 +142,7 @@
                     category: place == 0 ? names[index % names.count] : names[place - 1]
                 )
             }
-            .filter { !gone.contains($0.displayName) && (start != .oneDown || $0.channel.platform != .KICK) }
+            .filter { !gone.contains($0.displayName) && !(isDown && $0.channel.platform == .KICK) }
         }
 
         private static func id(_ category: String) -> String { "category:\(category.lowercased())" }
