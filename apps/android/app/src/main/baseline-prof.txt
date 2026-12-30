@@ -1,6 +1,0 @@
-# What the system compiles ahead. Without it a slow TV translates the lists while they move, and drops frames.
-# The libraries bring rules for themselves, but not for all that a list of ours uses.
-HSPLio/github/kemurixd/lurk/**->**(**)**
-Lio/github/kemurixd/lurk/**;
-HPLandroidx/compose/**->**(**)**
-HPLcoil3/**->**(**)**
