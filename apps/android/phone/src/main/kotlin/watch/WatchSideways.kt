@@ -67,7 +67,7 @@ internal fun BoxScope.SidewaysPicture(
         Fading(state.controls, CONTROLS_IN, CONTROLS_OUT, Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().background(Shade)) {
                 DarkTop()
-                PlayPause(state, onIntent, size = 52.8.dp, Modifier.align(Alignment.Center))
+                PlayPause(state, onIntent, size = 76.dp, Modifier.align(Alignment.Center))
                 SidewaysRows(stream, state, onIntent, onTurn, now)
             }
         }

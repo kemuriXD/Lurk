@@ -83,7 +83,7 @@ internal fun UprightPicture(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             TopRow(onIntent)
-            PlayPause(state, onIntent, size = 44.dp)
+            PlayPause(state, onIntent, size = 64.dp)
             BottomRow {
                 LiveTime(stream, state, onIntent, TextTokens.Phone.time, now)
                 Spacer(Modifier.weight(1f))

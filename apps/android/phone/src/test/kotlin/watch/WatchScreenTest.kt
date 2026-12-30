@@ -1,6 +1,7 @@
 package io.github.kemurixd.lurk.android.phone.watch
 
 import android.app.Application
+import android.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
@@ -9,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -118,6 +121,47 @@ class WatchScreenTest {
         picture().performTouchInput { click() }
         settle()
         assertEquals(listOf<WatchIntent>(WatchIntent.Tap, WatchIntent.Tap), sent)
+    }
+
+    /** Width and height of what is white in the button with this [label]. */
+    private fun drawn(label: String): Pair<Int, Int> {
+        val button = compose.onNodeWithContentDescription(label).captureToImage().asAndroidBitmap()
+        val ink =
+            (0 until button.width).flatMap { x ->
+                (0 until button.height).filter { y -> Color.red(button.getPixel(x, y)) > 127 }.map { y -> x to y }
+            }
+        return ink.maxOf { it.first } - ink.minOf { it.first } + 1 to
+            ink.maxOf { it.second } - ink.minOf { it.second } + 1
+    }
+
+    private fun assertDrawn(
+        label: String,
+        width: Int,
+        height: Int,
+    ) {
+        val (isWide, isHigh) = drawn(label)
+        assertEquals("width of $label", width.toFloat(), isWide.toFloat(), 1f)
+        assertEquals("height of $label", height.toFloat(), isHigh.toFloat(), 1f)
+    }
+
+    @Test
+    fun pauseAndPlayAreAsLargeAsDrawn() {
+        show()
+        assertDrawn("Pause", width = 26, height = 32)
+
+        state = watching(WatchView.PAUSED)
+        settle()
+        assertDrawn("Play", width = 25, height = 32)
+    }
+
+    @Test
+    fun sidewaysPauseAndPlayAreLarger() {
+        show(size = SIDEWAYS)
+        assertDrawn("Pause", width = 31, height = 38)
+
+        state = watching(WatchView.PAUSED)
+        settle()
+        assertDrawn("Play", width = 30, height = 38)
     }
 
     @Test
