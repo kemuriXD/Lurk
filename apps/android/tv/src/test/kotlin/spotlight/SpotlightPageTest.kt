@@ -223,6 +223,66 @@ class SpotlightPageTest {
         assertEquals(TvSpot.Watch, model.focused)
     }
 
+    /** Rows whose channels are still on their way. */
+    private val named = SpotlightRows.drop(1).map { it.copy(streams = emptyList(), loading = true) }
+    private val message = LivePage.NotResponding(platform = null)
+
+    /** After a failed start the core leaves the first row out until it has channels. The others can be there before. */
+    private val comingBack =
+        mapOf(
+            "the categories first" to
+                listOf(spotlight(named, page = message), spotlight(SpotlightRows.drop(1)), spotlight()),
+            "one category first" to
+                listOf(
+                    spotlight(named, page = message),
+                    spotlight(SpotlightRows.slice(1..1) + named.drop(1)),
+                    spotlight(),
+                ),
+            "the first row first" to
+                listOf(spotlight(SpotlightRows.take(1)), spotlight(SpotlightRows.take(1) + named), spotlight()),
+            "all at once" to listOf(spotlight()),
+        )
+
+    private fun startedWithNothing() {
+        model.openingEnded()
+        model.focus(menu)
+        model.press()
+        model.showSpotlight(noSpotlight(message))
+        assertEquals(TvSpot.Answer, model.focused)
+        model.press()
+    }
+
+    @Test
+    fun afterTryAgainThePageStartsAtItsTopInWhateverOrderTheRowsCome() {
+        comingBack.forEach { (order, states) ->
+            startedWithNothing()
+            states.forEach(model::showSpotlight)
+
+            assertEquals(order, TvSpot.Watch, model.focused)
+            assertEquals(order, 0, model.spotlight.shelves.row)
+            assertEquals(order, TvBackStep.TO_RAIL, model.back)
+            move(TvMove.DOWN)
+            assertEquals(order, inRow(0, 0), model.focused)
+        }
+    }
+
+    @Test
+    fun aRowThatComesInAboveMovesNobodyWhoIsInTheRows() {
+        startedWithNothing()
+        model.showSpotlight(spotlight(SpotlightRows.drop(1)))
+        move(TvMove.DOWN, TvMove.RIGHT)
+        assertEquals(inRow(1, 1), model.focused)
+        asked.clear()
+
+        model.showSpotlight(spotlight())
+
+        assertEquals(inRow(1, 1), model.focused)
+        assertEquals(1, model.spotlight.shelves.row)
+        assertEquals(emptyList<SpotlightIntent>(), asked)
+        move(TvMove.UP)
+        assertEquals(inRow(0, 0), model.focused)
+    }
+
     @Test
     fun backGoesToTheFirstRowThenTheMenuThenOut() {
         opened()
