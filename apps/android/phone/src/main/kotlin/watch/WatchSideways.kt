@@ -43,10 +43,16 @@ import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 /** Room at the sides for the controls, and more where the camera needs it. */
 private val SIDE = 44.dp
 
-private fun black(alpha: Float) = Color.Black.copy(alpha = alpha)
-
+/** The middle as well: a white picture would leave nothing to see of the button there. */
 private val Shade =
-    Brush.verticalGradient(0f to black(0.72f), 0.3f to black(0.12f), 0.6f to black(0.12f), 1f to black(0.72f))
+    Brush.verticalGradient(
+        0f to black(0.72f),
+        0.3f to black(0.48f),
+        0.6f to black(0.48f),
+        0.74f to black(0.55f),
+        0.88f to black(0.66f),
+        1f to black(0.74f),
+    )
 private val TopShade = Brush.verticalGradient(0f to black(0.88f), 0.4f to black(0.7f), 1f to Color.Transparent)
 
 private const val DIM_WAITING = 0.66f

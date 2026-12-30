@@ -50,12 +50,20 @@ import io.github.kemurixd.lurk.feature.player.WatchView
 import kotlin.time.Instant
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
-/** Makes the controls readable on any picture: darker towards the bottom, and at the very top. */
+/** Makes the controls readable on any picture, also a white one: darker towards the bottom, and at the very top. */
 private val UprightShade =
     listOf(
-        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.6f)),
-        Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.72f), 0.4f to Color.Transparent),
+        Brush.verticalGradient(
+            0f to black(0.35f),
+            0.5f to black(0.48f),
+            0.66f to black(0.55f),
+            0.83f to black(0.66f),
+            1f to black(0.74f),
+        ),
+        Brush.verticalGradient(0f to black(0.72f), 0.4f to Color.Transparent),
     )
+
+internal fun black(alpha: Float) = Color.Black.copy(alpha = alpha)
 
 /** What lies over the picture of an upright phone. */
 @Composable
