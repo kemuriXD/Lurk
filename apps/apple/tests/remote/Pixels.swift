@@ -36,6 +36,24 @@ struct Pixels {
         return found
     }
 
+    /// The first line around `middle` where `columns` differ from the ground in the column `ground`.
+    func top(of columns: Range<Int>, around middle: Int, ground: Int) -> Int? {
+        (middle - 20..<middle + 20).first { row in
+            columns.contains { abs(self[$0, row] - self[ground, row]) > 60 }
+        }
+    }
+
+    /// The lines between a white row and the grey one below it, from the middle of each.
+    func room(at column: Int, from white: Int, to grey: Int) -> Int? {
+        guard self[column, white] > 200, self[column, grey] < 100,
+            let end = (white..<grey).first(where: { self[column, $0] < 128 })
+        else { return nil }
+        // The white row ends softly, so what lies between them is what is darker than the grey.
+        let ground = self[column, grey] - 8
+        guard let dark = (end..<grey).first(where: { self[column, $0] < ground }) else { return 0 }
+        return (dark..<grey).first { self[column, $0] >= ground }.map { $0 - end }
+    }
+
     /// The lines with letters at the start of a row, as white as a name is.
     func letters(from top: Int, to bottom: Int) -> ClosedRange<Int>? {
         let found = (top...bottom).filter { row in (84..<340).contains { self[$0, row] > 110 } }

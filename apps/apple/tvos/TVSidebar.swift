@@ -28,11 +28,12 @@ struct TVMenu: View {
     }
 }
 
-/// The account above the rows, to be read only. Before tvOS 27 the menu has no room for it.
+/// Room between the rows, and the account above them, to be read only. Before tvOS 27 the menu takes neither.
 private struct MenuTop: ViewModifier {
     func body(content: Content) -> some View {
         if #available(tvOS 27, *) {
             content.tabViewSidebarHeader { Account() }
+                .environment(\.defaultMinListRowHeight, CGFloat(38).onTV)
         } else {
             content
         }
@@ -58,7 +59,7 @@ private struct Account: View {
         // next. The system keeps more room than this below what it is given.
         .padding(.leading, CGFloat(6.5).onTV)
         .padding(.top, CGFloat(7).onTV)
-        .padding(.bottom, CGFloat(-20).onTV)
+        .padding(.bottom, CGFloat(-17.5).onTV)
     }
 }
 

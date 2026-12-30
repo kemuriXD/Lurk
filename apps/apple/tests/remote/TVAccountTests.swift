@@ -1,6 +1,6 @@
 import XCTest
 
-/// The line above the rows of the menu, measured in the picture: the system adds room of its own around it.
+/// The rows of the menu and the line above them, measured in the picture: the system adds room of its own around them.
 @MainActor
 final class TVAccountTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
@@ -28,10 +28,38 @@ final class TVAccountTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(account[1].lowerBound - account[0].upperBound, 12)
     }
 
+    /// White for the focus, and grey for the current page right below it.
+    func testRowsHaveRoomAndAreEvenlySpaced() throws {
+        guard #available(tvOS 27, *) else { throw XCTSkip("The system keeps its own room there") }
+        let remote = Remote("channels", on: card(0))
+        remote.press(.menu, toMenu: "Browse")
+        remote.press(.up, toMenu: "Following")
+        var measured: (tops: [Int], room: Int)?
+        XCTAssert(
+            remote.wait {
+                let before = measured
+                measured = spacing(in: remote)
+                return measured.map { $0.tops == before?.tops && $0.room == before?.room } ?? false
+            })
+        let (tops, room) = try XCTUnwrap(measured)
+        XCTAssertEqual(room, 16, accuracy: 2)
+        let steps = zip(tops.dropFirst(), tops).map { $0 - $1 }
+        // A round letter reaches a little higher than a straight one.
+        for step in steps { XCTAssertEqual(step, 86, accuracy: 2, "\(steps)") }
+    }
+
+    /// Where the first letter of each line begins, and how much there is between the white and the grey row.
+    private func spacing(in remote: Remote) -> (tops: [Int], room: Int)? {
+        guard let lines = frames(in: remote), let picture = Pixels(remote.app.screenshot().image) else { return nil }
+        let tops = lines.compactMap { picture.top(of: 118..<136, around: Int($0.midY), ground: 300) }
+        let room = picture.room(at: 300, from: Int(lines[2].midY), to: Int(lines[3].midY))
+        return room.flatMap { tops.count == lines.count ? (tops, $0) : nil }
+    }
+
     private func middle(of ink: Range<Int>) -> CGFloat { CGFloat(ink.lowerBound + ink.upperBound) / 2 }
 
-    /// What stands in each line of the menu from left to right, in pixels. nil: not all lines are there yet.
-    private func inks(in remote: Remote) -> [[Range<Int>]]? {
+    /// The account and the rows. nil: not all of them are there yet.
+    private func frames(in remote: Remote) -> [CGRect]? {
         let names = ["Spotlight", "Following", "Browse"]
         // The button that the menu grew out of is called like the current page, but isn't as high as a row.
         let rows = names.compactMap { name in
@@ -39,10 +67,13 @@ final class TVAccountTests: XCTestCase {
                 .allElementsBoundByIndex.map(\.frame).first { $0.height > 50 }
         }
         let account = remote.app.staticTexts["Sign in"]
-        guard rows.count == names.count, account.exists,
-            let picture = Pixels(remote.app.screenshot().image)
-        else { return nil }
-        let found = ([account.frame] + rows).map { picture.inks(at: Int($0.midY), from: 58, to: 366) }
+        return rows.count == names.count && account.exists ? [account.frame] + rows : nil
+    }
+
+    /// What stands in each line of the menu from left to right, in pixels.
+    private func inks(in remote: Remote) -> [[Range<Int>]]? {
+        guard let lines = frames(in: remote), let picture = Pixels(remote.app.screenshot().image) else { return nil }
+        let found = lines.map { picture.inks(at: Int($0.midY), from: 58, to: 366) }
         return found.allSatisfy { $0.count > 1 } ? found : nil
     }
 }
