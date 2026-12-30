@@ -9,26 +9,20 @@ struct TVCard: View {
     /// Its picture's name among the places on the screen.
     let place: String
     var size = CGSize(width: Tokens.Space.TV.pictureWidth.onTV, height: Tokens.Space.TV.pictureHeight.onTV)
-    /// Shows the focus with a white line. Otherwise the system lifts the picture.
-    var isOutlined = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colors) private var colors
 
     private enum Size {
         static let corner = Tokens.Space.TV.pictureCorner.onTV
-        static let line = CGFloat(3).onTV
         static let inset = CGFloat(7).onTV
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(9).onTV) {
-            if isOutlined {
-                picture.overlay { outline }
-            } else {
-                picture
-                    .hoverEffect(.highlight, isEnabled: !reduceMotion)
-                    .brightness(isFocused && reduceMotion ? 0.15 : 0)
-            }
+            // The system lifts it.
+            picture
+                .hoverEffect(.highlight, isEnabled: !reduceMotion)
+                .brightness(isFocused && reduceMotion ? 0.15 : 0)
             HStack(spacing: CGFloat(9).onTV) {
                 Avatar(address: row.avatar, channel: row.id, side: CGFloat(34).onTV)
                 about
@@ -44,14 +38,6 @@ struct TVCard: View {
             .clipShape(RoundedRectangle(cornerRadius: Size.corner))
             .placed(place)
             .overlay(alignment: .bottom) { numbers }
-    }
-
-    /// Around the picture, so that it covers nothing of it.
-    private var outline: some View {
-        RoundedRectangle(cornerRadius: Size.corner)
-            .inset(by: -Size.line / 2)
-            .stroke(.white, lineWidth: Size.line)
-            .opacity(isFocused ? 1 : 0)
     }
 
     private var numbers: some View {

@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class TVSpotlightTests: XCTestCase {
     /// Where the cards of the row in its place are.
-    private let top: CGFloat = 662
+    private let top: CGFloat = 668
 
     override func setUp() async throws { continueAfterFailure = false }
 
@@ -74,7 +74,7 @@ final class TVSpotlightTests: XCTestCase {
         remote.press(.down, to: live(0))
         remote.expectTop(of: live(0), at: top)
         for row in 1...5 {
-            remote.expectTop(of: below(row), at: top + 412)
+            remote.expectTop(of: below(row), at: top + 496)
             remote.press(.down, to: below(row))
             remote.expectTop(of: below(row), at: top)
             expectPick("Channel\(row * 100)", remote)
@@ -86,6 +86,32 @@ final class TVSpotlightTests: XCTestCase {
         remote.press(.up, to: live(0))
         remote.press(.up, to: "watch")
         remote.expectTop(of: live(0), at: top)
+    }
+
+    /// From the lowest letter of a row's name to the edge of the card that is lifted under it, and from Watch to the
+    /// highest. Measured in the picture, as the system lifts the card.
+    func testTheNameOfARowKeepsClearOfTheChosenCardAndOfWatch() throws {
+        let remote = spotlight()
+        for (row, card) in [live(0), below(1), below(2)].enumerated() {
+            remote.press(.down, to: card)
+            remote.expectTop(of: card, at: top)
+            let watch = Int(remote.spot("watch").frame.maxY)
+            var name: ClosedRange<Int>?
+            var edge = 0
+            var before = 0
+            XCTAssert(
+                remote.wait {
+                    guard let picture = Pixels(remote.app.screenshot().image) else { return false }
+                    before = edge
+                    name = picture.letters(from: watch + 4, to: Int(top) - 22)
+                    edge = picture.edge(below: name?.upperBound ?? watch)
+                    return edge > 0 && edge == before
+                }
+            )
+            let letters = try XCTUnwrap(name)
+            XCTAssert((23...35).contains(edge - letters.upperBound), "\(row): \(edge - letters.upperBound) to the card")
+            XCTAssertGreaterThanOrEqual(letters.lowerBound - watch, 40, "\(row): to Watch")
+        }
     }
 
     func testARowGoesToItsLastCardAndBack() {

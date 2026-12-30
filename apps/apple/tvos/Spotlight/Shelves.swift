@@ -1,11 +1,17 @@
 import CoreGraphics
 
-/// The sizes of Spotlight, whose cards are smaller than those of Browse.
+/// The sizes of Spotlight, whose cards are a little smaller than those of Browse.
 enum SpotlightSpace {
-    static let start = CGFloat(112).onTV
-    static let width = CGFloat(800).onTV
-    static let step = CGFloat(206).onTV
-    static let picture = CGSize(width: CGFloat(188).onTV, height: CGFloat(106).onTV)
+    static let start = Tokens.Space.TV.contentStart.onTV
+    static let width = Tokens.Space.TV.contentWidth.onTV
+    static let step = Tokens.Space.TV.spotlightStep.onTV
+    static let picture = CGSize(
+        width: Tokens.Space.TV.spotlightWidth.onTV, height: Tokens.Space.TV.spotlightHeight.onTV
+    )
+    static let title = Tokens.Space.TV.spotlightTitle.onTV
+    static let row = Tokens.Space.TV.spotlightRow.onTV
+    /// Between two cards of a row.
+    static let gap = Shelves.column - picture.width
 }
 
 /// Rows of cards, one below the other. The row with the focus always comes to rest in the same place, and every row
@@ -41,9 +47,9 @@ struct Shelves: Equatable {
     }
 
     static let step = SpotlightSpace.step
-    static let column = SpotlightSpace.picture.width + CGFloat(16).onTV
+    static let column = Tokens.Space.TV.spotlightCardStep.onTV
     /// How many cards of a row can be seen whole.
-    static let inView = 4
+    static let inView = 3
 
     private(set) var rows: [Shelf] = []
     /// The row in its place.

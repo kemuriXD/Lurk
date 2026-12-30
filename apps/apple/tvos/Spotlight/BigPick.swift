@@ -10,16 +10,17 @@ struct BigPick: View {
     static let width = CGFloat(460).onTV
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(8).onTV) {
+        VStack(alignment: .leading, spacing: CGFloat(6).onTV) {
             about
             actions.padding(.top, CGFloat(10).onTV)
         }
-        .padding(.top, CGFloat(58).onTV)
+        // Clear of the menu's button above it, and of the name of the row below.
+        .padding(.top, CGFloat(73).onTV)
         .padding(.leading, SpotlightSpace.start)
     }
 
     private var about: some View {
-        VStack(alignment: .leading, spacing: CGFloat(8).onTV) {
+        VStack(alignment: .leading, spacing: CGFloat(6).onTV) {
             Text("Popular now")
                 .textStyle(Tokens.Text.TV.button)
                 .foregroundStyle(colors.accent)

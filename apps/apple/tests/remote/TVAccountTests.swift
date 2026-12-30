@@ -46,38 +46,3 @@ final class TVAccountTests: XCTestCase {
         return found.allSatisfy { $0.count > 1 } ? found : nil
     }
 }
-
-/// The brightness of a picture of the whole screen.
-private struct Pixels {
-    private var grey: [UInt8]
-    private let width: Int
-
-    init?(_ image: UIImage) {
-        guard let image = image.cgImage else { return nil }
-        width = 1920
-        grey = [UInt8](repeating: 0, count: 1920 * 1080)
-        CGContext(
-            data: &grey, width: width, height: 1080, bitsPerComponent: 8, bytesPerRow: width,
-            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
-        )?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: 1080))
-    }
-
-    /// The columns around `line` that differ from its ground, which is what is seen at the right end. Letters and the
-    /// parts of an icon are closer to each other than an icon and its name.
-    func inks(at line: Int, from start: Int, to end: Int) -> [Range<Int>] {
-        var found: [Range<Int>] = []
-        for column in start..<end {
-            let isInk = (line - 14...line + 14).contains { row in
-                abs(Int(grey[row * width + column]) - Int(grey[row * width + end])) > 12
-            }
-            guard isInk else { continue }
-            let room = found.count == 1 ? 5 : 12
-            if let last = found.last, column - last.upperBound < room {
-                found[found.count - 1] = last.lowerBound..<column + 1
-            } else {
-                found.append(column..<column + 1)
-            }
-        }
-        return found
-    }
-}
