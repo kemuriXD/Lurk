@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -56,6 +57,9 @@ private val SWIPE = 40.dp
  * asks for the phone to be turned. [hasPicture] says whether the stream has shown one since it was opened.
  * [videoModifier] goes on the place for the picture. [insets] are the parts at the top of an upright phone that the
  * system draws on, also while it has hidden what it draws there, so that nothing moves as the phone turns.
+ *
+ * Unless it [isActive] it is on the way back to the lists. While the preview [isOnItsWay] the page has nothing in the
+ * place of the video.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -67,21 +71,24 @@ internal fun WatchScreen(
     now: () -> Instant,
     modifier: Modifier = Modifier,
     videoModifier: Modifier = Modifier,
+    isActive: Boolean = true,
+    isOnItsWay: () -> Boolean = { false },
     insets: WindowInsets = WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout),
 ) {
     val stream = state.stream ?: return
-    BackHandler { onIntent(WatchIntent.Close) }
+    BackHandler(isActive) { onIntent(WatchIntent.Close) }
     BoxWithConstraints(modifier.fillMaxSize().background(Tokens.color.background)) {
         // From the size of the page itself, so that everything turns in the same frame as the window.
         if (constraints.maxWidth > constraints.maxHeight) {
-            FullScreen()
-            Picture(state, onIntent, hasPicture, Modifier.fillMaxSize().then(videoModifier)) {
+            if (isActive) FullScreen()
+            Picture(state, onIntent, hasPicture, isOnItsWay, Modifier.fillMaxSize().then(videoModifier)) {
                 SidewaysPicture(stream, state, onIntent, onTurn = { onTurn(Way.UPRIGHT) }, now)
             }
         } else {
             Column {
                 Box(Modifier.windowInsetsTopHeight(insets))
-                Picture(state, onIntent, hasPicture, Modifier.fillMaxWidth().aspectRatio(WIDE).then(videoModifier)) {
+                val picture = Modifier.fillMaxWidth().aspectRatio(WIDE).then(videoModifier)
+                Picture(state, onIntent, hasPicture, isOnItsWay, picture) {
                     UprightPicture(stream, state, onIntent, onTurn = { onTurn(Way.SIDEWAYS) }, now)
                 }
                 ChannelBar(stream, live = state.view != WatchView.WONT_PLAY && state.view != WatchView.ENDED)
@@ -103,6 +110,7 @@ private fun Picture(
     state: WatchUiState,
     onIntent: (WatchIntent) -> Unit,
     hasPicture: Boolean,
+    isOnItsWay: () -> Boolean,
     modifier: Modifier = Modifier,
     over: @Composable BoxScope.() -> Unit,
 ) {
@@ -134,7 +142,7 @@ private fun Picture(
                 }
             },
         )
-        Backdrop(state, hasPicture)
+        Backdrop(state, hasPicture, Modifier.graphicsLayer { alpha = if (isOnItsWay()) 0f else 1f })
         OnVideo { over() }
     }
 }
@@ -160,11 +168,12 @@ private fun OnVideo(content: @Composable () -> Unit) {
 private fun BoxScope.Backdrop(
     state: WatchUiState,
     hasPicture: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    if (!hasPicture) Box(Modifier.matchParentSize().testTag(WatchTags.BLANK).background(Color.Black))
+    if (!hasPicture) Box(modifier.matchParentSize().testTag(WatchTags.BLANK).background(Color.Black))
     val over = state.view == WatchView.WONT_PLAY || state.view == WatchView.ENDED
     val stream = state.stream?.takeIf { over || !hasPicture }
     stream?.thumbnailUrl?.let {
-        Preview(it, stream.channel, Modifier.matchParentSize().testTag(WatchTags.PREVIEW), ContentScale.Fit)
+        Preview(it, stream.channel, modifier.matchParentSize().testTag(WatchTags.PREVIEW), ContentScale.Fit)
     }
 }

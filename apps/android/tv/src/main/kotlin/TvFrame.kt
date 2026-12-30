@@ -41,8 +41,10 @@ internal fun TvFrame(
     val focus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     // The system may take the focus away, for example with a window of its own.
-    LaunchedEffect(hasFocus) { if (!hasFocus) focus.requestFocus() }
-    BackHandler(enabled = model.back == TvBackStep.FIRST_ROW || model.back == TvBackStep.TO_RAIL, model::goBack)
+    val isActive = !model.isWatching
+    LaunchedEffect(hasFocus, isActive) { if (!hasFocus && isActive) focus.requestFocus() }
+    // Also for a stream whose page isn't there yet. Once it is, it comes first.
+    BackHandler(enabled = model.back != TvBackStep.EXIT, model::goBack)
     Box(
         modifier
             .fillMaxSize()
@@ -52,11 +54,13 @@ internal fun TvFrame(
             .onKeyEvent(keys::on)
             .focusTarget(),
     ) {
-        when (model.place) {
-            TvPlace.SPOTLIGHT -> TvSpotlight(model, now)
-            TvPlace.FOLLOWING -> TvFollowing(model)
-            else -> TvBrowse(model, now)
+        FramesLater(Later.PAGE, model) {
+            when (model.place) {
+                TvPlace.SPOTLIGHT -> TvSpotlight(model, now)
+                TvPlace.FOLLOWING -> TvFollowing(model)
+                else -> TvBrowse(model, now)
+            }
         }
-        Rail(model)
+        FramesLater(Later.MENU, model) { if (model.flight.cleared < PIECES - 1) Rail(model) }
     }
 }

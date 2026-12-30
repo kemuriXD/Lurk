@@ -50,7 +50,7 @@ import kotlin.time.Instant
  *
  * The card that is [focused] is a little larger than the others, with a line around it. Only its layers change on the
  * way there, so nothing is composed or drawn anew. [now] is the time in milliseconds; as a state it may change every
- * minute.
+ * minute. The picture can be found among [LocalPlaces] by the name of its [place].
  */
 @Composable
 fun TvCard(
@@ -58,6 +58,7 @@ fun TvCard(
     focused: () -> Boolean,
     now: () -> Long,
     modifier: Modifier = Modifier,
+    place: String? = null,
 ) {
     val said = remember(stream) { stream.spoken }
     val lift = rememberLift(focused)
@@ -66,7 +67,7 @@ fun TvCard(
         modifier.width(space.pictureWidth).semantics(mergeDescendants = true) { contentDescription = said },
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
-        Picture(stream, lift, now)
+        Picture(stream, lift, now, place)
         Row(
             // The names keep their size and go with the edges of the picture.
             Modifier
@@ -89,6 +90,7 @@ private fun Picture(
     stream: Stream,
     lift: Lift,
     now: () -> Long,
+    place: String?,
 ) {
     val space = SpaceTokens.Tv
     Box(
@@ -96,7 +98,8 @@ private fun Picture(
             .graphicsLayer {
                 scaleX = lift.scale
                 scaleY = lift.scale
-            }.testTag(TvCardTags.PICTURE)
+            }.placed(LocalPlaces.current, place)
+            .testTag(TvCardTags.PICTURE)
             .size(space.pictureWidth, space.pictureHeight),
     ) {
         PictureItself(stream, now)

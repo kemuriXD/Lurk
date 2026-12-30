@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
+import io.github.kemurixd.lurk.android.tv.FramesLater
+import io.github.kemurixd.lurk.android.tv.Later
 import io.github.kemurixd.lurk.android.tv.MessagePill
 import io.github.kemurixd.lurk.android.tv.TvChip
 import io.github.kemurixd.lurk.android.tv.TvHeader
@@ -37,7 +39,7 @@ internal fun TvBrowse(
     val message = rememberMessage(model.notResponding)
     Box(modifier.fillMaxSize()) {
         when (val page = model.live.page) {
-            is LivePage.Channels -> TvGrid(model, now, room = message::way)
+            is LivePage.Channels -> FramesLater(Later.CARDS, model) { TvGrid(model, now, room = message::way) }
             LivePage.Loading -> TvLoading(Modifier.tvSpot(TvSpot.Loading, model))
             else -> TvPageMessage(page, model)
         }

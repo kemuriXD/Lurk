@@ -19,6 +19,7 @@ Compose:
       - LocalColors
       - LocalTurns
       - LocalDotClock
+      - LocalPlaces
       - LocalSpacing
       - LocalPlatformColors
       - LocalHighlightColors

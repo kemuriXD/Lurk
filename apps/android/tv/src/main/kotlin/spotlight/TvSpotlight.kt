@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.tv.FramesLater
+import io.github.kemurixd.lurk.android.tv.Later
 import io.github.kemurixd.lurk.android.tv.MessagePill
 import io.github.kemurixd.lurk.android.tv.TvModel
 import io.github.kemurixd.lurk.android.tv.TvPageMessage
@@ -33,9 +35,9 @@ internal fun TvSpotlight(
             is LivePage.Channels -> {
                 state.picked?.let {
                     BigPicture(it)
-                    BigPick(it, model)
+                    FramesLater(Later.BIG_CHANNEL, model) { BigPick(it, model) }
                 }
-                SpotlightRows(model, now)
+                FramesLater(Later.CARDS, model) { SpotlightRows(model, now) }
             }
 
             LivePage.Loading -> {

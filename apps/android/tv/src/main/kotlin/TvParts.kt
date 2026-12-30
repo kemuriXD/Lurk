@@ -22,12 +22,19 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.FocusLook
 import io.github.kemurixd.lurk.android.common.ui.PlatformBadge
@@ -182,6 +189,48 @@ internal fun TvBlock(
     modifier: Modifier = Modifier,
 ) {
     Spacer(modifier.size(width, height).background(color, RoundedCornerShape(corner)))
+}
+
+/**
+ * The grey shapes of the [cards] that aren't built yet, each at its [place]. Drawn as one, since building shapes would
+ * take as long as building cards.
+ */
+@Composable
+internal fun Modifier.cardShapes(
+    cards: List<Int>,
+    place: (Int) -> DpOffset,
+): Modifier {
+    if (cards.isEmpty()) return this
+    val color = Tokens.color.surface
+    return drawBehind {
+        cards.forEach { card ->
+            val at = place(card)
+            translate(at.x.toPx(), at.y.toPx()) { cardShape(color) }
+        }
+    }
+}
+
+@Suppress("MagicNumber")
+private fun DrawScope.cardShape(color: Color) {
+    val space = SpaceTokens.Tv
+    val under = space.pictureHeight + 10.dp
+
+    fun block(
+        x: Dp,
+        y: Dp,
+        width: Dp,
+        height: Dp,
+        corner: Dp,
+    ) = drawRoundRect(
+        color,
+        Offset(x.toPx(), y.toPx()),
+        Size(width.toPx(), height.toPx()),
+        CornerRadius(corner.toPx()),
+    )
+    block(0.dp, 0.dp, space.pictureWidth, space.pictureHeight, space.pictureCorner)
+    block(0.dp, under, 34.dp, 34.dp, 17.dp)
+    block(43.dp, under + 3.dp, 96.dp, 11.dp, 5.dp)
+    block(43.dp, under + 21.dp, 64.dp, 9.dp, 4.dp)
 }
 
 private const val MINUTE_MILLIS = 60_000L

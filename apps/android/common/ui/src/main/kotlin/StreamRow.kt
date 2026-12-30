@@ -36,10 +36,12 @@ import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.common.formatViewers
+import io.github.kemurixd.lurk.feature.common.key
 
 /**
  * One live channel in a list: its picture, then name, title, viewers and category on one line each. The row is as high
- * as the picture and grows only when the text is set larger. A screen reader hears it as one sentence.
+ * as the picture and grows only when the text is set larger. A screen reader hears it as one sentence. Its
+ * picture can be found among [LocalPlaces] by the channel's key.
  */
 @Composable
 fun StreamRow(
@@ -59,6 +61,7 @@ fun StreamRow(
     ) {
         Box(
             Modifier
+                .placed(LocalPlaces.current, stream.key)
                 .testTag(StreamRowTags.PICTURE)
                 .size(space.pictureWidth, space.pictureHeight)
                 .clip(RoundedCornerShape(space.pictureCorner))

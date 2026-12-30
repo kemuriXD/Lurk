@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.TvCard
@@ -40,11 +41,14 @@ import io.github.kemurixd.lurk.android.tv.R
 import io.github.kemurixd.lurk.android.tv.TvBlock
 import io.github.kemurixd.lurk.android.tv.TvModel
 import io.github.kemurixd.lurk.android.tv.TvSpot
+import io.github.kemurixd.lurk.android.tv.cardShapes
 import io.github.kemurixd.lurk.android.tv.rememberBuilt
 import io.github.kemurixd.lurk.android.tv.rememberFocused
 import io.github.kemurixd.lurk.android.tv.rememberMinute
 import io.github.kemurixd.lurk.android.tv.rememberSlide
+import io.github.kemurixd.lurk.android.tv.tag
 import io.github.kemurixd.lurk.android.tv.tvSpot
+import io.github.kemurixd.lurk.android.tv.without
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.SpotlightRow
 import io.github.kemurixd.lurk.feature.common.key
@@ -169,13 +173,22 @@ private fun Cards(
     now: () -> Long,
 ) {
     val slide = rememberSlide(shelf.first, shelf.leapt, within = 2)
-    val built = rememberBuilt(shelf.drawn, if (isInPlace) shelf.seen else IntRange.EMPTY, spare = 1, turns)
-    Box(Modifier.offset { IntOffset(-(slide() * CARD_STEP.toPx()).roundToInt(), PICTURES_BELOW.roundToPx()) }) {
-        for (index in built.first..minOf(built.last, row.streams.lastIndex)) {
+    val seen = if (isInPlace) shelf.seen else IntRange.EMPTY
+    val built = rememberBuilt(shelf.drawn, seen, spare = 1, turns, shelf.index) { !model.flight.isFlying }
+    val missing = seen.filter { it !in built && it in row.streams.indices }
+    Box(
+        Modifier
+            .offset {
+                IntOffset(-(slide() * CARD_STEP.toPx()).roundToInt(), PICTURES_BELOW.roundToPx())
+            }.cardShapes(missing, ::rowPlace),
+    ) {
+        for (index in (built.first..minOf(built.last, row.streams.lastIndex)).without(model.flight.cleared)) {
             key(row.streams[index].key) { RowCard(row.streams[index], index, row.id, model, now) }
         }
     }
 }
+
+private fun rowPlace(index: Int) = DpOffset(SpaceTokens.Tv.contentStart + CARD_STEP * index, 0.dp)
 
 /** One channel in its place. On its own, so that a step through the row composes nothing of the cards that stay. */
 @Composable
@@ -194,8 +207,9 @@ private fun RowCard(
         focused = { focused },
         now,
         Modifier
-            .offset(x = SpaceTokens.Tv.contentStart + CARD_STEP * index)
+            .offset(x = rowPlace(index).x)
             .tvSpot(spot, model),
+        place = spot.tag,
     )
 }
 

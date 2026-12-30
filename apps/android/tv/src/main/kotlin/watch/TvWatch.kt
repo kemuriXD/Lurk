@@ -27,8 +27,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +52,9 @@ import io.github.kemurixd.lurk.android.common.ui.R as CommonR
  * told to close by then. [hasPicture] says whether it has shown one since it was opened. [videoModifier] goes on the
  * place for the picture.
  *
+ * Unless it [isActive] it is on the way back to the lists, and the keys are theirs. While the preview [isOnItsWay] the
+ * page has nothing in the place of the video.
+ *
  * As in the lists, the whole page is the one thing with the system's focus, and [WatchRemote] says what the viewer
  * sees focused.
  */
@@ -62,6 +67,8 @@ internal fun TvWatch(
     now: () -> Instant,
     modifier: Modifier = Modifier,
     videoModifier: Modifier = Modifier,
+    isActive: Boolean = true,
+    isOnItsWay: () -> Boolean = { false },
 ) {
     val send by rememberUpdatedState(onIntent)
     val remote = remember { WatchRemote(state) { send(it) } }
@@ -69,8 +76,8 @@ internal fun TvWatch(
     val focus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
     // The system may take the focus away, for example with a window of its own.
-    LaunchedEffect(hasFocus) { if (!hasFocus) focus.requestFocus() }
-    BackHandler {
+    LaunchedEffect(hasFocus, isActive) { if (!hasFocus && isActive) focus.requestFocus() }
+    BackHandler(isActive) {
         if (!remote.goBack()) {
             onIntent(WatchIntent.Close)
             onLeave()
@@ -92,9 +99,14 @@ internal fun TvWatch(
                 .watchSpot(WatchSpot.Picture, remote)
                 .semantics { contentDescription = name },
         )
-        Backdrop(remote.state, hasPicture)
+        Backdrop(remote.state, hasPicture, Modifier.graphicsLayer { alpha = if (isOnItsWay()) 0f else 1f })
         remote.state.stream?.let { OnPicture(it, remote, now) }
     }
+}
+
+/** Names for tests to find parts of the page by. */
+internal object TvWatchTags {
+    const val PREVIEW = "preview"
 }
 
 /**
@@ -105,10 +117,13 @@ internal fun TvWatch(
 private fun BoxScope.Backdrop(
     state: WatchUiState,
     hasPicture: Boolean,
+    modifier: Modifier = Modifier,
 ) {
-    if (!hasPicture) Box(Modifier.matchParentSize().background(Color.Black))
+    if (!hasPicture) Box(modifier.matchParentSize().background(Color.Black))
     val stream = state.stream?.takeIf { state.view.isOver || !hasPicture }
-    stream?.thumbnailUrl?.let { Preview(it, stream.channel, Modifier.matchParentSize(), ContentScale.Fit) }
+    stream?.thumbnailUrl?.let {
+        Preview(it, stream.channel, modifier.matchParentSize().testTag(TvWatchTags.PREVIEW), ContentScale.Fit)
+    }
 }
 
 @Composable
