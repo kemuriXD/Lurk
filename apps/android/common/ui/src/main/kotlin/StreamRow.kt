@@ -41,17 +41,17 @@ import io.github.kemurixd.lurk.feature.common.key
 /**
  * One live channel in a list: its picture, then name, title, viewers and category on one line each. The row is as high
  * as the picture and grows only when the text is set larger. A screen reader hears it as one sentence. Its
- * picture can be found among [LocalPlaces] by the channel's key.
+ * picture can be found among [LocalPlaces] by the channel's key. [presses] tells of a finger on it.
  */
 @Composable
 fun StreamRow(
     stream: Stream,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    presses: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val said = remember(stream) { stream.spoken }
     val space = SpaceTokens.Phone
-    val presses = remember { MutableInteractionSource() }
     Row(
         modifier
             .pressed(presses, Press.CARD)

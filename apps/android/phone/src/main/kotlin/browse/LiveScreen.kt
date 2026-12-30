@@ -1,8 +1,10 @@
 package io.github.kemurixd.lurk.android.phone.browse
 
 import android.os.SystemClock
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,9 +26,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
@@ -123,7 +127,7 @@ private fun Channels(
             } else {
                 items(state.streams, key = { it.key }, contentType = { "stream" }) { stream ->
                     InTurn(waiting = { Spacer(Modifier.padding(RowPadding).height(SpaceTokens.Phone.rowHeight)) }) {
-                        StreamRow(stream, onClick = { press(stream) }, Modifier.padding(RowPadding))
+                        RowWithRoomBelow(stream, onClick = { press(stream) })
                     }
                 }
                 state.loadMoreErrors.keys.forEach { platform ->
@@ -192,6 +196,31 @@ private val RowPadding =
         end = SpaceTokens.Phone.margin,
         bottom = SpaceTokens.Phone.rowStep - SpaceTokens.Phone.rowHeight,
     )
+
+private val SideMargins = PaddingValues(horizontal = SpaceTokens.Phone.margin)
+private val RoomBelow = PaddingValues(bottom = SpaceTokens.Phone.rowStep - SpaceTokens.Phone.rowHeight)
+
+/**
+ * A row, to which the room down to the next one belongs as well for a finger. Everything else sees only the row: a
+ * screen reader frames it alone, and only it answers to a press.
+ */
+@Composable
+private fun RowWithRoomBelow(
+    stream: Stream,
+    onClick: () -> Unit,
+) {
+    val presses = remember { MutableInteractionSource() }
+    Box(Modifier.padding(SideMargins)) {
+        Spacer(
+            Modifier
+                .matchParentSize()
+                .clearAndSetSemantics {}
+                .focusProperties { canFocus = false }
+                .clickable(presses, indication = null, onClick = onClick),
+        )
+        StreamRow(stream, onClick, Modifier.padding(RoomBelow), presses)
+    }
+}
 
 /** Asks for the next page while the end of the list is still a few rows away. */
 @Composable

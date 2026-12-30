@@ -6,8 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -17,12 +19,14 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -46,6 +50,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -86,6 +92,38 @@ class LiveScreenTest {
 
         assertEquals(listOf(channel(1)), opened)
     }
+
+    /** Rows are 74 high and stand 100 apart. What is between them belongs to the one above. */
+    @Test
+    fun aTapBetweenTwoRowsOpensTheOneAbove() {
+        show()
+        val above = compose.onNode(row(2)).getUnclippedBoundsInRoot()
+        listOf(1.dp, 13.dp, 25.dp).forEach { under ->
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+            compose.onRoot().performTouchInput { click(Offset(above.middle.toPx(), (above.bottom + under).toPx())) }
+        }
+
+        assertEquals(List(3) { channel(2) }, opened)
+        assertEquals("a screen reader's frame", 74f, above.height.value, 0.5f)
+    }
+
+    @Test
+    fun aRowGivesWayUnderAFingerBelowItToo() {
+        showStill()
+        val before = compose.onNode(row(2)).getUnclippedBoundsInRoot()
+        val width = compose.onNode(row(2)).widthInRoot()
+
+        compose.onRoot().performTouchInput {
+            down(Offset(before.middle.toPx(), (before.bottom + 13.dp).toPx()))
+        }
+        compose.mainClock.advanceTimeBy(300)
+
+        assertEquals(Press.CARD, compose.onNode(row(2)).widthInRoot() / width, 0.002f)
+    }
+
+    private val DpRect.middle get() = (left + right) / 2
+
+    private fun SemanticsNodeInteraction.widthInRoot() = fetchSemanticsNode().boundsInRoot.width
 
     @Test
     fun pullingDownRefreshes() {
