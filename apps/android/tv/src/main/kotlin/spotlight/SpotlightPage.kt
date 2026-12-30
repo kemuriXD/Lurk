@@ -55,7 +55,9 @@ internal class SpotlightPage(
     fun show(new: SpotlightUiState) {
         state = new
         if (notResponding == null) isOnMessage = false
-        shelves = shelves.update(new.shelves())
+        val updated = shelves.update(new.shelves())
+        // While nobody is in the rows the first one is in place, also when it comes in above the others.
+        shelves = if (isInRows) updated else updated.toFirstRow()
     }
 
     /** Whether this is there to be focused now. */
