@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.images.Preview
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
@@ -80,7 +79,12 @@ fun StreamRow(
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f).padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             NameLine(stream)
-            OneLine(stream.title, Modifier.testTag(StreamRowTags.TITLE).lineOf(TextTokens.Phone.detail))
+            OneLineText(
+                stream.title,
+                Tokens.color.text,
+                TextTokens.Phone.detail,
+                Modifier.testTag(StreamRowTags.TITLE).lineOf(TextTokens.Phone.detail),
+            )
             DetailLine(stream)
         }
     }
@@ -103,13 +107,11 @@ private fun NameLine(stream: Stream) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
+        OneLineText(
             stream.displayName,
+            Tokens.color.text,
+            TextTokens.Phone.name,
             Modifier.weight(1f, fill = false),
-            color = Tokens.color.text,
-            style = TextTokens.Phone.name,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         PlatformBadge(stream.channel.platform)
     }
@@ -127,23 +129,7 @@ private fun DetailLine(stream: Stream) {
         Text(formatViewers(stream.viewers), color = quiet, style = TextTokens.Phone.number, maxLines = 1)
         stream.category?.let {
             Text("·", Modifier.padding(horizontal = 7.dp), color = quiet, style = TextTokens.Phone.detail)
-            OneLine(it.name, Modifier.weight(1f, fill = false), quiet = true)
+            OneLineText(it.name, quiet, TextTokens.Phone.detail, Modifier.weight(1f, fill = false))
         }
     }
-}
-
-@Composable
-private fun OneLine(
-    text: String,
-    modifier: Modifier = Modifier,
-    quiet: Boolean = false,
-) {
-    Text(
-        text,
-        modifier,
-        color = if (quiet) Tokens.color.textQuiet else Tokens.color.text,
-        style = TextTokens.Phone.detail,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
 }
