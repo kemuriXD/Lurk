@@ -1,12 +1,10 @@
 package io.github.kemurixd.lurk.android.tv.browse
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -15,13 +13,15 @@ import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
-import io.github.kemurixd.lurk.android.tv.R
+import io.github.kemurixd.lurk.android.tv.FramesLater
+import io.github.kemurixd.lurk.android.tv.Later
+import io.github.kemurixd.lurk.android.tv.MessagePill
 import io.github.kemurixd.lurk.android.tv.TvChip
 import io.github.kemurixd.lurk.android.tv.TvHeader
 import io.github.kemurixd.lurk.android.tv.TvModel
-import io.github.kemurixd.lurk.android.tv.TvNotice
 import io.github.kemurixd.lurk.android.tv.TvPageMessage
 import io.github.kemurixd.lurk.android.tv.TvSpot
+import io.github.kemurixd.lurk.android.tv.rememberMessage
 import io.github.kemurixd.lurk.android.tv.tvSpot
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.browse.LivePage
@@ -36,14 +36,15 @@ internal fun TvBrowse(
     now: () -> Long,
     modifier: Modifier = Modifier,
 ) {
+    val message = rememberMessage(model.notResponding)
     Box(modifier.fillMaxSize()) {
         when (val page = model.live.page) {
-            is LivePage.Channels -> TvGrid(model, now)
+            is LivePage.Channels -> FramesLater(Later.CARDS, model) { TvGrid(model, now, room = message::way) }
             LivePage.Loading -> TvLoading(Modifier.tvSpot(TvSpot.Loading, model))
             else -> TvPageMessage(page, model)
         }
         Header(model)
-        model.notResponding?.let { Notice(it) }
+        MessagePill(message, model, Modifier.padding(start = SpaceTokens.Tv.contentStart, top = 76.dp))
     }
 }
 
@@ -77,11 +78,3 @@ private val PlatformFilter.platform: Platform?
             PlatformFilter.TWITCH -> Platform.TWITCH
             PlatformFilter.KICK -> Platform.KICK
         }
-
-@Composable
-private fun BoxScope.Notice(platform: Platform) {
-    TvNotice(
-        stringResource(R.string.tv_not_responding, platform.label),
-        Modifier.align(Alignment.BottomEnd).padding(end = SpaceTokens.Tv.margin, bottom = 30.dp),
-    )
-}

@@ -1,5 +1,7 @@
 package io.github.kemurixd.lurk.android.phone.browse
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,18 +20,26 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import io.github.kemurixd.lurk.android.common.ui.PageButton
-import io.github.kemurixd.lurk.android.common.ui.Spinner
+import io.github.kemurixd.lurk.android.common.ui.SLIDE_MILLIS
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.logo
@@ -40,20 +50,56 @@ import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.common.Feature
 import io.github.kemurixd.lurk.feature.common.PlatformFilter
-import kotlin.math.roundToInt
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
-/** The two halves of Browse. Categories has no page yet. It stays at the top while the list scrolls. */
+private const val CATEGORIES = 0
+private const val LIVE_CHANNELS = 1
+
+/**
+ * The two halves of Browse, with a line under the [selected] one that slides to it. Categories has no page yet. It
+ * stays at the top while the list scrolls.
+ */
 @Composable
-internal fun PageTabs(modifier: Modifier = Modifier) {
+internal fun PageTabs(
+    modifier: Modifier = Modifier,
+    selected: Int = LIVE_CHANNELS,
+) {
+    val line = Tokens.color.accent
+    val place = remember { Animatable(selected.toFloat()) }
+    LaunchedEffect(selected) { place.animateTo(selected.toFloat(), tween(SLIDE_MILLIS)) }
+    // The middle of each tab. They are as wide as their names.
+    val middles = remember { mutableStateListOf(0f, 0f) }
+    val measured = { tab: Int -> Modifier.onPlaced { middles[tab] = it.boundsInParent().center.x } }
     Row(
-        modifier.fillMaxWidth().background(Tokens.color.background).padding(start = 20.dp, end = 16.dp),
+        modifier
+            .fillMaxWidth()
+            .background(Tokens.color.background)
+            .padding(start = 20.dp, end = 16.dp)
+            .drawBehind {
+                drawRoundRect(
+                    line,
+                    topLeft =
+                        Offset(
+                            lerp(middles[CATEGORIES], middles[LIVE_CHANNELS], place.value) - LINE.width.toPx() / 2,
+                            size.height - (UNDER_LINE + LINE.height).toPx(),
+                        ),
+                    size = LINE.toSize(),
+                    cornerRadius = CornerRadius(2.dp.toPx()),
+                )
+            },
         horizontalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        PageTab(stringResource(CommonR.string.page_categories), selected = false, Modifier.later(Feature.CATEGORIES))
-        PageTab(stringResource(CommonR.string.page_live), selected = true)
+        PageTab(
+            stringResource(CommonR.string.page_categories),
+            selected == CATEGORIES,
+            measured(CATEGORIES).later(Feature.CATEGORIES),
+        )
+        PageTab(stringResource(CommonR.string.page_live), selected == LIVE_CHANNELS, measured(LIVE_CHANNELS))
     }
 }
+
+private val LINE = DpSize(44.dp, 3.dp)
+private val UNDER_LINE = 20.dp
 
 @Composable
 private fun PageTab(
@@ -62,47 +108,15 @@ private fun PageTab(
     modifier: Modifier = Modifier,
 ) {
     val colors = Tokens.color
-    Column(
+    Text(
+        label,
         modifier
             .selectable(selected, enabled = selected, role = Role.Tab, onClick = {})
-            .padding(top = 8.dp, bottom = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            label,
-            color = if (selected) colors.text else colors.textQuiet,
-            style = if (selected) TextTokens.Phone.name else TextTokens.Phone.tab,
-        )
-        Box(
-            Modifier
-                .size(44.dp, 3.dp)
-                .background(if (selected) colors.accent else Color.Transparent, RoundedCornerShape(2.dp)),
-        )
-    }
-}
-
-/** The room that opens above the list while it is pulled and while the new list is on its way. */
-@Composable
-internal fun Refreshing(
-    shown: () -> Float,
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            // Outside the change of height, so that the spinner stays within the room that has opened.
-            .clipToBounds()
-            // Read while laying out, so that a pull doesn't compose the list again for every pixel.
-            .layout { measurable, constraints ->
-                val whole = measurable.measure(constraints)
-                val height = (whole.height * shown().coerceIn(0f, 1f)).roundToInt()
-                layout(whole.width, height) { whole.place(0, height - whole.height) }
-            }.height(50.dp),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Spinner(Modifier.padding(top = 3.dp).size(21.dp))
-    }
+            // Below the name there are 8, the line and what is under it.
+            .padding(top = 8.dp, bottom = 8.dp + LINE.height + UNDER_LINE),
+        color = if (selected) colors.text else colors.textQuiet,
+        style = if (selected) TextTokens.Phone.name else TextTokens.Phone.tab,
+    )
 }
 
 /** Says that one service's half of the list is missing, with a way to ask again. */

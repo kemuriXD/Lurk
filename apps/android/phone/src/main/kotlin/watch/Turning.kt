@@ -70,6 +70,14 @@ internal class Turning(
     }
 }
 
+/** Neither a tablet nor a TV. */
+@Composable
+internal fun isPhone(): Boolean {
+    val configuration = LocalConfiguration.current
+    val isTv = configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION
+    return configuration.smallestScreenWidthDp < TABLET && !isTv
+}
+
 /**
  * Keeps the lists upright and lets the picture turn. A turn asked for with the button stays until the phone is really
  * held that way; from then on it turns by itself again. Where the viewer has turned off turning in the system it stays
@@ -80,9 +88,7 @@ internal fun rememberTurning(watching: Boolean): Turning {
     val asked = rememberSaveable { mutableStateOf<Way?>(null) }
     val turning = remember(asked) { Turning(asked) }
     val activity = LocalActivity.current
-    val configuration = LocalConfiguration.current
-    val isTv = configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION
-    val wanted = orientationFor(watching, turning.asked, configuration.smallestScreenWidthDp < TABLET && !isTv)
+    val wanted = orientationFor(watching, turning.asked, isPhone())
     DisposableEffect(activity, wanted) {
         activity?.requestedOrientation = wanted
         onDispose { }

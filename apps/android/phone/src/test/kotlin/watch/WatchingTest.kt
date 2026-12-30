@@ -15,25 +15,35 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import io.github.kemurixd.lurk.android.common.ui.FlightTags
 import io.github.kemurixd.lurk.android.phone.PhoneApp
 import io.github.kemurixd.lurk.android.phone.channel
+import io.github.kemurixd.lurk.core.common.Outcome
+import io.github.kemurixd.lurk.core.model.Page
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.player.EngineState
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -83,6 +93,24 @@ class WatchingTest {
             shadowOf(Looper.getMainLooper()).idle()
             compose.mainClock.advanceTimeBy(200)
         }
+
+    private fun frames(count: Int) =
+        repeat(count) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeByFrame()
+        }
+
+    /** The picture on its way, or null once it has landed. */
+    private fun flying(): Rect? =
+        compose
+            .onAllNodes(hasTestTag(FlightTags.PREVIEW), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .firstOrNull()
+            ?.boundsInRoot
+
+    private fun hasList() =
+        compose.onAllNodes(hasScrollToNodeAction(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun open(index: Int = 0) {
         compose.onNode(row(index)).performClick()
@@ -298,5 +326,176 @@ class WatchingTest {
         back()
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, compose.activity.requestedOrientation)
         compose.onAllNodesWithText("Live channels").assertCountEquals(1)
+    }
+
+    @Test
+    fun opensFromTheCardThatWasPressed() {
+        show()
+        val row = compose.onNode(row(2)).fetchSemanticsNode().boundsInRoot
+        compose.onNode(row(2)).performClick()
+        frames(2)
+        val start = flying()!!
+        assertTrue("$start is not the picture of $row", start.center.y in row.top..row.bottom)
+        assertTrue("$start is not the picture of $row", start.right < row.center.x)
+        frames(10)
+        val halfway = flying()!!
+        assertTrue("$halfway", halfway.width > start.width * 1.2f && halfway.width < size.width.value)
+        settle()
+        assertNull(flying())
+        assertEquals(1, engine.prepared.size)
+    }
+
+    @Test
+    fun backHalfwayTurnsRoundFromThere() {
+        show()
+        compose.onNode(row(2)).performClick()
+        frames(11)
+        val before = flying()!!
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(2)
+        assertEquals("it goes on from where it was", before.width, flying()!!.width, 60f)
+        settle()
+        assertNull(flying())
+        assertNull(surface())
+        assertOnTheList()
+        assertEquals(EngineState.Idle, engine.state.value)
+        assertEquals(0, engine.playCalls)
+        assertTrue("no second player", engine.prepared.size <= 1)
+    }
+
+    /** The list of a phone is upright, so there is no card to go to while the phone lies sideways. */
+    @Test
+    @Config(qualifiers = "w412dp-h915dp-mdpi")
+    fun aCardThatHasGoneMeansAFade() {
+        show()
+        watch()
+        size = SIDEWAYS
+        settle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(3)
+        val start = flying()!!
+        frames(3)
+        flying()?.let { assertEquals(start, it) }
+        settle()
+        assertNull(flying())
+        assertOnTheList()
+    }
+
+    /** Pulls the list down. The new one, without the channel at [index], is there once the result is completed. */
+    private fun refreshWithout(index: Int): CompletableDeferred<Unit> {
+        val answer = CompletableDeferred<Unit>()
+        app.service.topLive = {
+            answer.await()
+            Outcome.Success(Page(streams - streams[index], null))
+        }
+        val before = app.service.topLiveCalls
+        compose.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown() }
+        settle()
+        assertEquals("the list was asked for anew", before + 1, app.service.topLiveCalls)
+        return answer
+    }
+
+    /**
+     * It may look for its card for three frames before it fades, which is still shorter than any flight. In the frame
+     * in which it lands it is elsewhere, but has faded by then.
+     */
+    private fun assertFadesAt(place: Rect) {
+        val seen =
+            generateSequence {
+                frames(1)
+                flying()
+            }.take(30).toList()
+        assertTrue("${seen.size} frames", seen.size in 5..15)
+        assertEquals(setOf(place), seen.dropLast(1).toSet())
+    }
+
+    private fun assertGoneFromTheList(index: Int) {
+        assertNull(flying())
+        assertOnTheList()
+        compose.onNode(row(index)).assertDoesNotExist()
+        compose.onNode(row(index + 1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aChannelThatLeftTheListUnderTheStreamFadesWhereItIs() {
+        show()
+        val answer = refreshWithout(2)
+        watch(2)
+        answer.complete(Unit)
+        settle()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(2)
+        val start = flying()!!
+        assertEquals("as wide as the player", size.width.value, start.width, 1f)
+        assertFadesAt(start)
+        assertGoneFromTheList(2)
+    }
+
+    @Test
+    fun aChannelThatLeavesTheListOnTheWayBackFadesFromThere() {
+        show()
+        val answer = refreshWithout(2)
+        watch(2)
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(10)
+        assertTrue("on its way", flying()!!.width < size.width.value * 0.95f)
+        answer.complete(Unit)
+        frames(3)
+        val there = flying()!!
+        assertTrue("$there", there.width > 200f)
+        assertFadesAt(there)
+        assertGoneFromTheList(2)
+    }
+
+    @Test
+    fun aSecondPressDuringTheFlightDoesNothing() {
+        show()
+        val row = compose.onNode(row(2)).fetchSemanticsNode().boundsInRoot
+        val press = {
+            compose.onRoot().performTouchInput {
+                down(row.center)
+                up()
+            }
+        }
+        press()
+        frames(3)
+        press()
+        settle()
+        assertEquals(listOf(streams[2].channel), engine.prepared.map { it.stream.channel })
+    }
+
+    @Test
+    fun noListIsDrawnOnceItHasLanded() {
+        show()
+        compose.onNode(row(0)).performClick()
+        frames(3)
+        assertTrue(hasList())
+        settle()
+        assertFalse(hasList())
+    }
+
+    @Test
+    fun thePictureStaysUntilTheFirstFrame() {
+        show()
+        watch()
+        // The stand-in for the player never draws one.
+        compose.onNodeWithTag(WatchTags.PREVIEW, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun turnedSidewaysItStillLands() {
+        show()
+        compose.onNode(row(0)).performClick()
+        frames(8)
+        size = SIDEWAYS
+        settle()
+        engine.emit(EngineState.Playing)
+        settle()
+        assertNull(flying())
+        compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
+        assertEquals(915, surface()!!.width)
+        assertEquals(1, engine.prepared.size)
     }
 }

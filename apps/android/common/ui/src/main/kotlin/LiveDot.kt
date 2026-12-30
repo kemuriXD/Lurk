@@ -1,26 +1,25 @@
 package io.github.kemurixd.lurk.android.common.ui
 
-import android.provider.Settings
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
-import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
-import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * The dot that says a channel is live, with a soft ring that slowly grows and fades while [moving]. [size] is the
@@ -41,6 +40,7 @@ fun LiveDot(
 internal class DotProbe(
     val composed: () -> Unit,
     val redraw: () -> Unit,
+    val drawn: () -> Unit = {},
 )
 
 private val NoProbe = DotProbe(composed = {}, redraw = {})
@@ -56,84 +56,87 @@ internal fun LiveDot(
 ) {
     SideEffect(probe.composed)
     val color = if (live) Tokens.color.live else Tokens.color.textQuiet
-    // A layer of its own, so that a step of the ring doesn't record the row around it again.
-    Spacer(modifier.size(size).graphicsLayer().then(DotElement(color, live && moving, ring, probe.redraw)))
+    Spacer(
+        modifier
+            .size(size)
+            .drawWithContent {
+                drawContent()
+                drawCircle(color, this.size.minDimension * DOT_SHARE)
+            }.then(DotElement(live && moving && ring, probe))
+            .drawBehind {
+                probe.drawn()
+                if (ring) drawCircle(color)
+            },
+    )
 }
 
 private const val SIZE = 14
 private const val DOT_SHARE = 0.25f
 private const val RING_ALPHA = 0.3f
-private const val STEP_MILLIS = 100L
-private const val STEPS = 20
 
 private data class DotElement(
-    val color: Color,
     val pulses: Boolean,
-    val ring: Boolean,
-    val onRedraw: () -> Unit,
+    val probe: DotProbe,
 ) : ModifierNodeElement<DotNode>() {
-    override fun create() = DotNode(color, pulses, ring, onRedraw)
+    override fun create() = DotNode(pulses, probe)
 
-    override fun update(node: DotNode) = node.update(color, pulses, ring, onRedraw)
+    override fun update(node: DotNode) = node.update(pulses, probe)
 }
 
 private class DotNode(
-    private var color: Color,
     private var pulses: Boolean,
-    private var ring: Boolean,
-    private var onRedraw: () -> Unit,
+    private var probe: DotProbe,
 ) : Modifier.Node(),
-    DrawModifierNode,
+    LayoutModifierNode,
     CompositionLocalConsumerModifierNode {
-    /** Where the ring is in its beat, or null while it stands still at the size drawn in the designs. */
-    private var step: Int? = null
+    /** The clock of the page, while this dot moves with it. */
+    private var clock: DotClock? = null
 
-    override fun onAttach() {
-        coroutineScope.launch {
-            while (true) {
-                // The frame's own time, so every dot on screen is at the same step and they are drawn together.
-                val now = withFrameMillis { it }
-                val next = if (pulses && motionAllowed()) ((now / STEP_MILLIS) % STEPS).toInt() else null
-                if (next != step) {
-                    step = next
-                    onRedraw()
-                    invalidateDraw()
-                }
-                delay(STEP_MILLIS - now % STEP_MILLIS)
-            }
-        }
+    override fun onAttach() = follow()
+
+    override fun onDetach() = unfollow()
+
+    private fun follow() {
+        if (!pulses || clock != null) return
+        val shared = currentValueOf(LocalDotClock)
+        clock =
+            (shared ?: DotClock(currentValueOf(LocalContext), coroutineScope).also { it.start() })
+                .also { it.join(this) }
+    }
+
+    private fun unfollow() {
+        clock?.leave(this)
+        clock = null
     }
 
     fun update(
-        color: Color,
         pulses: Boolean,
-        ring: Boolean,
-        onRedraw: () -> Unit,
+        probe: DotProbe,
     ) {
-        this.color = color
         this.pulses = pulses
-        this.ring = ring
-        this.onRedraw = onRedraw
-        invalidateDraw()
+        this.probe = probe
+        if (pulses) follow() else unfollow()
     }
 
-    private fun motionAllowed(): Boolean =
-        Settings.Global.getFloat(
-            currentValueOf(LocalContext).contentResolver,
-            Settings.Global.ANIMATOR_DURATION_SCALE,
-            1f,
-        ) != 0f
-
-    override fun ContentDrawScope.draw() {
-        val full = size.minDimension / 2
-        val dot = size.minDimension * DOT_SHARE
-        val at = step
-        if (ring && at == null) {
-            drawCircle(color, full, alpha = RING_ALPHA)
-        } else if (ring && at != null) {
-            val grown = at.toFloat() / STEPS
-            drawCircle(color, dot + (full - dot) * grown, alpha = 2 * RING_ALPHA * (1 - grown))
+    /**
+     * The ring is drawn once, at its full size. A step only changes its layer: recording layers again costs a second
+     * frame on older systems, and that ten times a second for as long as a page is open.
+     */
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        val inside = measurable.measure(constraints)
+        return layout(inside.width, inside.height) {
+            inside.placeWithLayer(0, 0) {
+                probe.redraw()
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+                val at = clock?.step
+                val grown = if (at == null) 1f else at.toFloat() / DOT_STEPS
+                scaleX = 2 * DOT_SHARE + (1 - 2 * DOT_SHARE) * grown
+                scaleY = scaleX
+                alpha = if (at == null) RING_ALPHA else 2 * RING_ALPHA * (1 - grown)
+            }
         }
-        drawCircle(color, dot)
     }
 }

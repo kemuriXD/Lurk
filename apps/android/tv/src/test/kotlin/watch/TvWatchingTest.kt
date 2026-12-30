@@ -8,13 +8,19 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import io.github.kemurixd.lurk.android.common.ui.FlightTags
 import io.github.kemurixd.lurk.android.tv.TV
 import io.github.kemurixd.lurk.android.tv.TvApp
 import io.github.kemurixd.lurk.android.tv.TvSpot
@@ -24,6 +30,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.common.key
 import io.github.kemurixd.lurk.feature.player.EngineState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -39,6 +46,10 @@ import java.time.Duration
 
 private const val OK = KeyEvent.KEYCODE_DPAD_CENTER
 private const val RIGHT = KeyEvent.KEYCODE_DPAD_RIGHT
+
+/** How wide it is, in pixels. */
+private const val SCREEN = 1920f
+
 private const val PLAY_PAUSE = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
 
 /** Opening a stream with the remote, watching it and leaving it, over the real core and a stand-in for the player. */
@@ -70,6 +81,33 @@ class TvWatchingTest {
             shadowOf(Looper.getMainLooper()).idle()
             compose.mainClock.advanceTimeBy(200)
         }
+
+    private fun frames(count: Int) =
+        repeat(count) {
+            shadowOf(Looper.getMainLooper()).idle()
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeByFrame()
+        }
+
+    /** The picture on its way, or null once it has landed. */
+    private fun flying(): Rect? =
+        compose
+            .onAllNodes(hasTestTag(FlightTags.PREVIEW), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .firstOrNull()
+            ?.boundsInRoot
+
+    private fun card(index: Int): Rect =
+        compose
+            .onNodeWithTag(TvSpot.Card(streams[index].key).tag, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .boundsInRoot
+
+    private fun hasCards() =
+        compose
+            .onAllNodes(hasTestTag(TvSpot.Card(streams[1].key).tag), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .isNotEmpty()
 
     private fun send(vararg codes: Int) =
         compose.runOnUiThread {
@@ -117,6 +155,8 @@ class TvWatchingTest {
         )
 
     private fun assertOnCard(index: Int) = assertFocused(TvSpot.Card(streams[index].key).tag)
+
+    private fun cardNode(index: Int) = compose.onNodeWithTag(TvSpot.Card(streams[index].key).tag)
 
     private fun surface(): SurfaceView? =
         compose.activity.window.decorView
@@ -305,5 +345,144 @@ class TvWatchingTest {
         assertOnCard(0)
         assertEquals(0, engine.playCalls)
         assertEquals(EngineState.Idle, engine.state.value)
+    }
+
+    @Test
+    fun opensFromTheCardThatWasPressed() {
+        show()
+        press(RIGHT)
+        val card = card(1)
+        send(OK)
+        frames(2)
+        val start = flying()!!
+        assertEquals(card.center.x, start.center.x, 3f)
+        assertTrue("$start is not the picture of $card", start.top in card.top - 20f..card.top + 5f)
+        assertTrue("$start is not the picture of $card", start.width in card.width..card.width * 1.15f)
+        frames(10)
+        val halfway = flying()!!
+        assertTrue("$halfway", halfway.width > start.width * 1.2f && halfway.width < SCREEN)
+        settle()
+        assertNull(flying())
+        assertEquals(1, engine.prepared.size)
+    }
+
+    @Test
+    fun backHalfwayTurnsRoundFromThere() {
+        show()
+        press(RIGHT)
+        send(OK)
+        frames(11)
+        val before = flying()!!
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(3)
+        val after = flying()!!
+        assertEquals("it goes on from where it was", before.width, after.width, 240f)
+        assertTrue(after.width < SCREEN)
+        settle()
+        assertNull(flying())
+        assertNull(surface())
+        assertOnCard(1)
+        assertEquals(EngineState.Idle, engine.state.value)
+        assertEquals(0, engine.playCalls)
+        assertTrue("no second player", engine.prepared.size <= 1)
+    }
+
+    /** After another channel was switched to, the card of the first isn't its own. */
+    @Test
+    fun aCardThatHasGoneMeansAFade() {
+        show()
+        watch()
+        press(RIGHT, OK, OK)
+        play()
+        back()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(2)
+        assertNotNull(flying())
+        repeat(4) {
+            frames(1)
+            flying()?.let { assertEquals(SCREEN, it.width, 1f) }
+        }
+        settle()
+        assertNull(flying())
+        assertOnCard(1)
+    }
+
+    @Test
+    fun aSecondPressDuringTheFlightDoesNothing() {
+        show()
+        press(RIGHT)
+        send(OK)
+        frames(4)
+        send(OK)
+        send(RIGHT, OK)
+        settle()
+        assertEquals(listOf(streams[1].channel), engine.prepared.map { it.stream.channel })
+        assertEquals(0, engine.pauseCalls)
+    }
+
+    @Test
+    fun noListIsDrawnOnceItHasLanded() {
+        show()
+        press(RIGHT)
+        send(OK)
+        frames(4)
+        assertTrue(hasCards())
+        settle()
+        assertFalse(hasCards())
+    }
+
+    @Test
+    fun thePictureStaysUntilTheFirstFrame() {
+        show()
+        watch()
+        // The stand-in for the player never draws one.
+        compose.onNodeWithTag(TvWatchTags.PREVIEW, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun onTheWayBackThePictureMovesBeforeTheListIsThere() {
+        show()
+        watch()
+        back()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(2)
+        assertTrue("${flying()}", flying()!!.width < SCREEN - 5f)
+        assertFalse(hasCards())
+        settle()
+        assertOnCard(1)
+    }
+
+    /** The rest of the list only follows once the picture has landed. */
+    @Test
+    fun aStepOnTheWayBackShowsItsCardAtOnce() {
+        show()
+        watch()
+        back()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(12)
+        cardNode(1).assertIsFocused()
+        cardNode(2).assertDoesNotExist()
+        send(RIGHT)
+        frames(2)
+        assertNotNull(flying())
+        cardNode(2).assertIsFocused()
+        settle()
+        assertOnCard(2)
+    }
+
+    @Test
+    fun anotherPressRightAfterBackOpensThatStream() {
+        show()
+        watch()
+        back()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        // The keys belong to the lists from the first frame on.
+        frames(1)
+        send(RIGHT, OK)
+        settle()
+        play()
+        assertEquals(listOf(streams[1].channel, streams[2].channel), engine.prepared.map { it.stream.channel })
+        assertEquals(streams[2].channel, engine.current.channel)
+        assertEquals(EngineState.Playing, engine.state.value)
     }
 }

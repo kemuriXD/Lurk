@@ -22,6 +22,7 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.session)
     implementation(libs.koin.core.viewmodel)
+    implementation(libs.koin.compose.viewmodel)
     // Tell the player when the app leaves the screen.
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime.compose)

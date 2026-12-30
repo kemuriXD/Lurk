@@ -164,7 +164,7 @@ class WatchViewModel(
         nowPlaying.stop()
         playOnReturn = false
         switching = false
-        press()
+        show()
     }
 
     private fun leave() {

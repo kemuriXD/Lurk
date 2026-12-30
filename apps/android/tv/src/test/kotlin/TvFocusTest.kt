@@ -1,6 +1,7 @@
 package io.github.kemurixd.lurk.android.tv
 
 import android.app.Application
+import android.view.KeyEvent
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalFocusManager
@@ -33,6 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.input.key.KeyEvent as ComposeKeyEvent
 
 /** Something always has the focus, and only the viewer moves it. */
 @RunWith(RobolectricTestRunner::class)
@@ -110,8 +112,8 @@ class TvFocusTest {
         tv.assertFocused(TvSpot.Menu(TvPlace.SPOTLIGHT))
 
         tv.press(Key.DirectionRight)
-        tv.assertFocused(card(24))
-        assertEquals(92f, tv.top(24), 0.5f)
+        tv.assertFocused(card(18))
+        assertEquals(92f, tv.top(18), 0.5f)
     }
 
     @Test
@@ -151,7 +153,7 @@ class TvFocusTest {
         compose.onNodeWithText("Your channels, in one place").assertExists()
         compose.onNodeWithText("Sign in with your phone").assertIsNotEnabled()
         tv.press(Key.DirectionCenter)
-        tv.assertFocused(card(8))
+        tv.assertFocused(card(6))
     }
 
     @Test
@@ -179,21 +181,21 @@ class TvFocusTest {
         tv.press(Key.DirectionDown, times = 3)
         tv.press(Key.DirectionRight)
         tv.show(live(streams = List(40, ::changed)))
-        tv.assertFocused(card(13))
-        assertEquals(92f, tv.top(13), 0.5f)
+        tv.assertFocused(card(10))
+        assertEquals(92f, tv.top(10), 0.5f)
         tv.press(Key.DirectionRight)
-        tv.assertFocused(card(14))
+        tv.assertFocused(card(11))
     }
 
     @Test
     fun whenTheFocusedChannelEndsTheOneInItsPlaceGetsTheFocus() {
         tv.open()
         tv.press(Key.DirectionDown, times = 3)
-        tv.show(live(streams = List(40, ::channel) - channel(12)))
-        tv.assertFocused(card(13))
+        tv.show(live(streams = List(40, ::channel) - channel(9)))
+        tv.assertFocused(card(10))
         // The key still works, though what had the focus is no longer drawn.
         tv.press(Key.DirectionDown)
-        tv.assertFocused(card(17))
+        tv.assertFocused(card(13))
     }
 
     @Test
@@ -212,7 +214,7 @@ class TvFocusTest {
         tv.open(live(200))
         compose.onRoot().performKeyInput {
             keyDown(Key.DirectionDown)
-            repeat(20) {
+            repeat(30) {
                 advanceEventTime(130)
                 tv.model.show(live(streams = List(200) { i -> channel(i).copy(viewers = it.toLong()) }))
             }
@@ -221,8 +223,50 @@ class TvFocusTest {
         compose.waitForIdle()
         val row = tv.model.grid.row
         assertTrue("only $row rows", row > 20)
-        tv.assertFocused(card(row * 4))
-        assertEquals(92f, tv.top(row * 4), 0.5f)
+        tv.assertFocused(card(row * 3))
+        assertEquals(92f, tv.top(row * 3), 0.5f)
+    }
+
+    private fun TvKeys.arrow(
+        repeat: Int = 0,
+        code: Int = KeyEvent.KEYCODE_DPAD_DOWN,
+    ) = on(ComposeKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, code, repeat)))
+
+    @Test
+    fun aHeldButtonMovesEvery120Milliseconds() {
+        var now = 0L
+        tv.model.openingEnded()
+        tv.model.show(live(200))
+        val keys = TvKeys(tv.model) { now }
+        // How far apart the moves came.
+        val moves = mutableListOf<Long>()
+        repeat(31) {
+            now = it * 40L
+            val before = tv.model.grid.row
+            assertTrue("the system never gets an arrow", keys.arrow(repeat = it))
+            if (tv.model.grid.row > before) moves += now
+        }
+        assertTrue("$moves", moves.size in 10..11)
+        assertTrue("$moves", moves.zipWithNext().all { (a, b) -> b - a >= 120 })
+    }
+
+    @Test
+    fun quickSinglePressesAllCount() {
+        var now = 0L
+        tv.model.openingEnded()
+        tv.model.show(live(200))
+        val keys = TvKeys(tv.model) { now }
+        repeat(10) {
+            keys.arrow()
+            now += 40
+        }
+        assertEquals(10, tv.model.grid.row)
+
+        // Another button right after a held one doesn't wait either.
+        keys.arrow(repeat = 1)
+        now += 10
+        keys.arrow(code = KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertEquals(1, tv.model.grid.index % 3)
     }
 
     @Test
@@ -264,7 +308,7 @@ class TvFocusTest {
         }
         compose.runOnIdle { system.clearFocus(force = true) }
         tv.press(Key.DirectionDown)
-        tv.assertFocused(card(4))
+        tv.assertFocused(card(3))
     }
 
     @Test

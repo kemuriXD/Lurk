@@ -49,7 +49,8 @@ internal class WatchRemote(
     private var waking: Key? = null
 
     /** What had the focus when the key went down. A press that ends somewhere else, or began in the lists, is none. */
-    private var pressed: WatchSpot? = null
+    var pressed by mutableStateOf<WatchSpot?>(null)
+        private set
 
     /** The controls of a picture can be seen. */
     val hasControls: Boolean get() = state.view.hasControls && state.controls && !state.switching

@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.WithOpening
 import io.github.kemurixd.lurk.core.model.Platform
@@ -110,7 +112,12 @@ class PhoneScreenshotTest {
     }
 
     @Test
-    fun a5Refreshing() = shoot("A5_refreshing", live(refreshing = true))
+    fun a5Refreshing() {
+        show(live(refreshing = true))
+        compose.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown(startY = centerY, endY = bottom) }
+        settle()
+        capture("A5_refreshing")
+    }
 
     @Test
     fun a6FilterSheet() {

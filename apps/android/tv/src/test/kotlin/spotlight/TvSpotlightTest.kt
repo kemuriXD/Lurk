@@ -1,16 +1,25 @@
 package io.github.kemurixd.lurk.android.tv.spotlight
 
 import android.app.Application
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import io.github.kemurixd.lurk.android.tv.SpotlightRows
 import io.github.kemurixd.lurk.android.tv.TV
 import io.github.kemurixd.lurk.android.tv.TvPlace
@@ -39,7 +48,7 @@ import kotlin.math.abs
 
 /** Where the pictures of the row in its place are, and the next one below it. */
 private const val ROW = 331f
-private const val STEP = 206f
+private const val STEP = 248f
 
 /** Spotlight worked by the keys of a remote. */
 @RunWith(RobolectricTestRunner::class)
@@ -110,11 +119,70 @@ class TvSpotlightTest {
         assertEquals(ROW, tv.top(inRow(0, 0)), 0.5f)
     }
 
+    /** Measured in the picture, from the lowest letter to the line around the lifted card. */
+    @Test
+    fun theTitleOfARowKeepsClearOfTheChosenCardAndOfWatch() {
+        tv.openSpotlight()
+        val watch =
+            compose
+                .onNodeWithTag(TvSpot.Watch.tag)
+                .getUnclippedBoundsInRoot()
+                .bottom.value
+        listOf("Live now", "Just Chatting", "Chess").forEachIndexed { row, title ->
+            tv.press(Key.DirectionDown)
+            tv.assertFocused(inRow(row, 0))
+            val bright = brightBetween(watch + 2, ROW)
+            // The line is the last of them. A dot on an "i" stands apart from the rest of the title.
+            val toCard = bright.last().start - bright[bright.lastIndex - 1].endInclusive
+            val toWatch = bright.first().start - watch
+            assertTrue("$title: $toCard dp to the card", toCard in 11f..15f)
+            assertTrue("$title: $toWatch dp to Watch", toWatch >= 20f)
+        }
+    }
+
+    /** The bright stripes across the start of a row, from top to bottom in dp. */
+    private fun brightBetween(
+        top: Float,
+        bottom: Float,
+    ): List<ClosedFloatingPointRange<Float>> {
+        val picture = compose.onRoot().captureToImage().toPixelMap()
+        val scale = compose.density.density
+        val columns = (120 * scale).toInt()..(230 * scale).toInt()
+        val bright =
+            ((top * scale).toInt()..(bottom * scale).toInt()).filter { y ->
+                columns.any { x -> picture[x, y].luminance() > 0.3f }
+            }
+        val starts = bright.filter { it - 1 !in bright }
+        val ends = bright.filter { it + 1 !in bright }.map { it + 1 }
+        return starts.zip(ends) { start, end -> start / scale..end / scale }
+    }
+
+    @Test
+    fun noTitleOfTheNextRowIsInView() {
+        tv.openSpotlight()
+        tv.press(Key.DirectionDown)
+        listOf("Just Chatting", "Chess").forEach { next ->
+            val title = compose.onAllNodesWithText(next).fetchSemanticsNodes().filter { it.isHeading }
+            assertEquals(next, 1, title.size)
+            val top =
+                with(compose.density) {
+                    title
+                        .single()
+                        .positionInRoot.y
+                        .toDp()
+                }
+            assertTrue("$next at $top", top >= 540.dp)
+            tv.press(Key.DirectionDown)
+        }
+    }
+
+    private val SemanticsNode.isHeading get() = config.contains(SemanticsProperties.Heading)
+
     @Test
     fun aRowIsPassedToItsEndAndOnlyWhatIsNearIsDrawn() {
         tv.openSpotlight()
         tv.press(Key.DirectionDown)
-        assertEquals(7, drawn(0))
+        assertEquals(6, drawn(0))
         compose.onRoot().performKeyInput {
             keyDown(Key.DirectionRight)
             advanceEventTime(2_500)
@@ -123,9 +191,9 @@ class TvSpotlightTest {
         tv.assertFocused(inRow(0, 19))
         assertEquals(ROW, tv.top(inRow(0, 19)), 0.5f)
         assertTrue("${drawn(0)} cards", drawn(0) <= 9)
-        // The last card ends at the margin, beside the three before it.
-        assertEquals(112f + 3 * 204f, tv.left(inRow(0, 19)), 0.5f)
-        assertEquals(112f, tv.left(inRow(0, 16)), 0.5f)
+        // The last card ends at the margin, beside the two before it.
+        assertEquals(112f + 2 * 272f, tv.left(inRow(0, 19)), 0.5f)
+        assertEquals(112f, tv.left(inRow(0, 17)), 0.5f)
     }
 
     /** The core decides after a pause. Until then, and without a press, the big channel is the same. */
@@ -172,9 +240,26 @@ class TvSpotlightTest {
     }
 
     @Test
-    fun aServiceThatIsDownIsNamedInTheCorner() {
-        tv.openSpotlight(spotlight(page = LivePage.Channels(Platform.KICK)))
-        compose.onNodeWithText("Kick isn't responding. Trying again.").assertExists()
+    fun inSpotlightItGoesToWatch() {
+        tv.openSpotlight()
+        val row = tv.top(inRow(0, 0))
+        tv.showSpotlight(spotlight(page = LivePage.Channels(Platform.KICK)))
+        compose.onNodeWithText("Kick isn't responding").assertExists()
+        tv.assertFocused(TvSpot.Watch)
+        assertEquals(row, tv.top(inRow(0, 0)), 0.5f)
+        // In the middle of the space beside the menu.
+        val message = compose.onNodeWithTag("message").getUnclippedBoundsInRoot()
+        assertEquals(20f, message.top.value, 0.5f)
+        assertEquals(38f, message.height.value, 0.5f)
+        assertEquals(526f, (message.left.value + message.right.value) / 2, 0.5f)
+
+        tv.press(Key.DirectionUp)
+        tv.assertFocused(TvSpot.TryAgain)
+        tv.press(Key.DirectionCenter)
+        assertEquals(SpotlightIntent.Retry(Platform.KICK), tv.askedOfSpotlight.last())
+        tv.showSpotlight(spotlight())
+        tv.assertFocused(TvSpot.Watch)
+        compose.onNodeWithTag("message").assertDoesNotExist()
     }
 
     /** Building a card takes a slow TV as long as several frames. */
@@ -217,6 +302,6 @@ class TvSpotlightTest {
             assertTrue("$before, then $now", now.zip(before).sumOf { (a, b) -> abs(a - b) } <= 1)
             before = now
         }
-        assertEquals(listOf(7, 7, 7, 7, 7), rows())
+        assertEquals(listOf(6, 6, 6, 6, 6), rows())
     }
 }

@@ -33,9 +33,9 @@ class DesignSizeTest {
 
         // In pixels: what is inside counts its own dp.
         val screen = compose.onRoot().fetchSemanticsNode().size
-        val node = compose.onNodeWithTag(card(5).tag).fetchSemanticsNode()
-        assertEquals((112 + 204) / 960f, node.positionInRoot.x / screen.width, 0.001f)
-        assertEquals((92 + 175) / 540f, node.positionInRoot.y / screen.height, 0.001f)
-        assertEquals(151 / 540f, node.size.height.toFloat() / screen.height, 0.001f)
+        val node = compose.onNodeWithTag(card(4).tag).fetchSemanticsNode()
+        assertEquals((112 + 272) / 960f, node.positionInRoot.x / screen.width, 0.001f)
+        assertEquals((92 + 213) / 540f, node.positionInRoot.y / screen.height, 0.001f)
+        assertEquals(189 / 540f, node.size.height.toFloat() / screen.height, 0.001f)
     }
 }

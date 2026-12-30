@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
 private const val FIRST_ROW = 92f
-private const val STEP = 175f
+private const val STEP = 213f
 
 /** One press down is one row, and the focused row always comes to rest in the same place. */
 @RunWith(RobolectricTestRunner::class)
@@ -33,9 +33,9 @@ class RowScrollTest {
     private val tv = TvScreen(compose)
 
     private fun assertOnRow(row: Int) {
-        tv.assertFocused(card(row * 4))
-        assertEquals("the focused row", FIRST_ROW, tv.top(row * 4), 0.5f)
-        assertEquals("the row below", FIRST_ROW + STEP, tv.top(row * 4 + 4), 0.5f)
+        tv.assertFocused(card(row * 3))
+        assertEquals("the focused row", FIRST_ROW, tv.top(row * 3), 0.5f)
+        assertEquals("the row below", FIRST_ROW + STEP, tv.top(row * 3 + 3), 0.5f)
     }
 
     @Test
@@ -61,7 +61,7 @@ class RowScrollTest {
         listOf(1, 6, 26).forEach { row ->
             tv.press(Key.DirectionDown, times = row - tv.model.grid.row)
             compose.waitForIdle()
-            assertEquals("row $row", FIRST_ROW, screen.topForAReader(row * 4), 0.5f)
+            assertEquals("row $row", FIRST_ROW, screen.topForAReader(row * 3), 0.5f)
         }
     }
 
@@ -91,7 +91,7 @@ class RowScrollTest {
         }
         compose.waitForIdle()
         val row = tv.model.grid.row
-        assertTrue("only $row rows", row in 10..40)
+        assertTrue("only $row rows", row in 7..11)
         assertOnRow(row)
     }
 
@@ -103,7 +103,7 @@ class RowScrollTest {
             tv.press(Key.DirectionDown)
             compose.mainClock.advanceTimeBy(50)
             // Every part of the screen below the header has a row on it, however far the movement is behind.
-            val tops = (0 until 120 step 4).mapNotNull { index -> runCatching { tv.top(index) }.getOrNull() }
+            val tops = (0 until 120 step 3).mapNotNull { index -> runCatching { tv.top(index) }.getOrNull() }
             assertTrue("nothing at the top: $tops", tops.any { it <= FIRST_ROW })
             assertTrue("nothing at the bottom: $tops", tops.any { it >= FIRST_ROW + 2 * STEP })
         }
@@ -115,19 +115,19 @@ class RowScrollTest {
         tv.press(Key.DirectionDown, times = 30)
         tv.assertFocused(card(36))
         assertEquals(FIRST_ROW + STEP, tv.top(36), 0.5f)
-        assertEquals(FIRST_ROW, tv.top(32), 0.5f)
+        assertEquals(FIRST_ROW, tv.top(33), 0.5f)
 
         tv.press(Key.DirectionUp)
-        tv.assertFocused(card(32))
-        assertEquals(FIRST_ROW, tv.top(32), 0.5f)
+        tv.assertFocused(card(33))
+        assertEquals(FIRST_ROW, tv.top(33), 0.5f)
     }
 
     @Test
     fun onlyAFewCardsAreDrawnHoweverLongTheListIs() {
         tv.open(live(400))
-        assertEquals(20, tv.drawnCards())
+        assertEquals(15, tv.drawnCards())
         tv.press(Key.DirectionDown, times = 50)
-        assertEquals(28, tv.drawnCards())
+        assertEquals(21, tv.drawnCards())
     }
 
     /** Building a card takes a slow TV as long as several frames. */
@@ -135,25 +135,25 @@ class RowScrollTest {
     fun aCardThatStaysOnThePageIsNotBuiltAgain() {
         tv.open(live(120))
         tv.press(Key.DirectionDown, times = 4)
-        val before = (16 until 32).map { tv.built(card(it)) }
+        val before = (12 until 24).map { tv.built(card(it)) }
         assertTrue(before.none { it == null })
 
         tv.press(Key.DirectionDown)
-        assertEquals(before, (16 until 32).map { tv.built(card(it)) })
+        assertEquals(before, (12 until 24).map { tv.built(card(it)) })
 
         tv.press(Key.DirectionUp, times = 2)
-        assertEquals(before, (16 until 32).map { tv.built(card(it)) })
+        assertEquals(before, (12 until 24).map { tv.built(card(it)) })
     }
 
     @Test
     fun aCardThatMovesInARefreshedListIsNotBuiltAgain() {
         tv.open(live(120))
         tv.press(Key.DirectionDown, times = 4)
-        val before = (20 until 28).map { tv.built(card(it)) }
+        val before = (15 until 21).map { tv.built(card(it)) }
 
         tv.show(live(streams = List(120, ::channel).let { it.drop(9).take(1) + it.take(9) + it.drop(10) }.drop(1)))
 
-        assertEquals(before, (20 until 28).map { tv.built(card(it)) })
+        assertEquals(before, (15 until 21).map { tv.built(card(it)) })
     }
 
     @Test
@@ -176,16 +176,16 @@ class RowScrollTest {
             assertTrue("$before, then $now", abs(now - before) <= 1)
             before = now
         }
-        assertEquals((12..39).toList(), (0 until 120).filter { tv.built(card(it)) != null })
+        assertEquals((9..29).toList(), (0 until 120).filter { tv.built(card(it)) != null })
     }
 
     @Test
     fun aListThatHasJustComeIsBuiltAsFarAsItCanBeSeenAndTheRestAfterwards() {
         compose.mainClock.autoAdvance = false
         tv.open(live(120))
-        assertEquals(12, tv.drawnCards())
+        assertEquals(9, tv.drawnCards())
 
         compose.mainClock.advanceTimeBy(1_000)
-        assertEquals(20, tv.drawnCards())
+        assertEquals(15, tv.drawnCards())
     }
 }
