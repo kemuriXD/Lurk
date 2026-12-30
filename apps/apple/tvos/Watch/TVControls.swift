@@ -9,13 +9,13 @@ struct TVControls: View {
     var body: some View {
         let isPaused = snapshot.stage == .paused
         HStack(spacing: CGFloat(12).onTV) {
-            button(.playPause, isPaused ? "Play" : "Pause") {
-                PlayPauseIcon(playing: !isPaused, size: CGFloat(36).onTV)
+            button(.playPause, isPaused ? "Play" : "Pause", room: 28) {
+                PlayPauseIcon(playing: !isPaused, size: CGFloat(41).onTV)
             }
             if snapshot.offersLive {
                 // Its icon alone says too little, so its name is always there.
-                button(.backToLive, "Back to live", isAlwaysNamed: true, room: 18) {
-                    Icon(name: .goLive, side: CGFloat(18).onTV)
+                button(.backToLive, "Back to live", isAlwaysNamed: true, room: 20) {
+                    Icon(name: .goLive, side: CGFloat(20).onTV)
                 }
             }
             notReady(.tvHeart, "Follow", .follow)
@@ -25,7 +25,7 @@ struct TVControls: View {
         }
         .focusGroup()
         .padding(.leading, TVWatch.margin)
-        .padding(.top, CGFloat(462).onTV)
+        .padding(.top, CGFloat(460).onTV)
     }
 
     private func button(
@@ -60,16 +60,18 @@ private struct ControlLabel<Mark: View>: View {
     @ViewBuilder let icon: Mark
     @Environment(\.colors) private var colors
 
-    private let height = CGFloat(48)
+    private let height = CGFloat(52)
+    private let text = TextToken(size: 17, weight: .semibold, line: nil, tracking: 0)
 
     var body: some View {
-        HStack(spacing: CGFloat(room < 24 ? 6 : 8).onTV) {
+        HStack(spacing: CGFloat(8).onTV) {
             icon.frame(width: room.onTV, height: room.onTV)
-            if isNamed { Text(title).textStyle(Tokens.Text.TV.button).fixedSize() }
+            if isNamed { Text(title).textStyle(text).fixedSize() }
         }
         .foregroundStyle(isFocused ? colors.onText : colors.onVideo)
-        .padding(.horizontal, (isNamed ? 18 : (height - room) / 2).onTV)
+        .padding(.leading, (isNamed ? 17 : (height - room) / 2).onTV)
+        .padding(.trailing, (isNamed ? 21 : (height - room) / 2).onTV)
         .frame(height: height.onTV)
-        .background(isFocused ? colors.text : .white.opacity(0.16), in: Capsule())
+        .overVideo(in: Capsule(), isFocused: isFocused)
     }
 }

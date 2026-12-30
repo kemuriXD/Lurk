@@ -170,6 +170,18 @@ final class TVWatchTests: XCTestCase {
         remote.press(.menu, to: card(1))
     }
 
+    /// White shows further out than the tile is large.
+    func testTheChosenTileIsLifted() {
+        let remote = watching()
+        remote.press(.right, to: "switch")
+        remote.press(.select, to: tile(1))
+        for index in 1...2 {
+            if index > 1 { remote.press(.right, to: tile(index)) }
+            let left = 80 + (index - 1) * 438
+            XCTAssert(remote.wait { Pixels(remote.app.screenshot().image).map { $0[left - 4, 964] > 200 } ?? false })
+        }
+    }
+
     func testTilesThatAreStillComingTakeTheFocusWhenTheyAreThere() {
         let remote = watching("slowOthers")
         remote.press(.right, to: "switch")
