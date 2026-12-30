@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -22,6 +23,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import io.github.kemurixd.lurk.android.common.ui.TvCard
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
@@ -52,6 +55,7 @@ import io.github.kemurixd.lurk.android.tv.without
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.SpotlightRow
 import io.github.kemurixd.lurk.feature.common.key
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
@@ -112,20 +116,15 @@ internal fun SpotlightRows(
     }
 }
 
-/**
- * Cuts the rows off above and below, and lets the cards that go by disappear before the menu. There the page is of one
- * colour, which is drawn over them. The chosen card has grown, so there is little room for that beside it.
- */
+/** Cuts the rows off above and below. There the page is of one colour, which is drawn over them. */
 @Suppress("MagicNumber")
 @Composable
 private fun Modifier.rowWindow(): Modifier {
     val page = Tokens.color.background
     return drawWithCache {
         val top = 280.dp.toPx()
-        val left = 98.dp.toPx()
         val bottom = 529.dp.toPx()
         val clear = page.copy(alpha = 0f)
-        val beforeMenu = Brush.horizontalGradient(0f to page, 96f / 98f to page, 1f to clear, endX = left)
         val atEnd =
             Brush.verticalGradient(
                 0f to clear,
@@ -136,7 +135,6 @@ private fun Modifier.rowWindow(): Modifier {
             )
         onDrawWithContent {
             clipRect(top = top) { this@onDrawWithContent.drawContent() }
-            drawRect(beforeMenu, Offset(0f, top), Size(left, size.height - top))
             drawRect(atEnd, Offset(0f, bottom), Size(size.width, size.height - bottom))
         }
     }
@@ -191,7 +189,52 @@ private fun Cards(
             key(row.streams[index].key) { RowCard(row.streams[index], index, row.id, model, now) }
         }
     }
+    BeforeMenu(slide)
 }
+
+/**
+ * Lets the cards of a row that go by disappear before the menu, in the page's colour. At rest there is little room for
+ * that: the card before ends at 96, and the first one has grown to 99 when it is chosen. While the row slides the edge
+ * becomes wide and soft. It is drawn once and only its layer is stretched.
+ */
+@Suppress("MagicNumber")
+@Composable
+private fun BeforeMenu(slide: () -> Float) {
+    val page = Tokens.color.background
+    Spacer(
+        Modifier
+            .offset(y = PICTURES_BELOW - 12.dp)
+            .size(SOFT_EDGE, SpaceTokens.Tv.pictureHeight + 72.dp)
+            .graphicsLayer {
+                val at = slide()
+                val away = CARD_STEP * abs(at - at.roundToInt())
+                val open = (away / CLOSES_OVER).coerceAtMost(1f)
+                val start = lerp(96.dp, 72.dp, open)
+                val end = lerp(98.dp, 72.dp + SOFT_EDGE, open)
+                transformOrigin = TransformOrigin(0f, 0f)
+                translationX = start.toPx()
+                scaleX = (end - start) / SOFT_EDGE
+            }.drawWithCache {
+                fun left(strength: Float) = page.copy(alpha = strength)
+                val edge =
+                    Brush.horizontalGradient(
+                        0f to page,
+                        0.2f to left(0.9f),
+                        0.5f to left(0.5f),
+                        0.8f to left(0.1f),
+                        1f to left(0f),
+                    )
+                // To the left it goes on as the page, far enough for the edge of the screen when it isn't stretched.
+                val before = size.width * 50
+                onDrawBehind { drawRect(edge, Offset(-before, 0f), Size(before + size.width, size.height)) }
+            },
+    )
+}
+
+private val SOFT_EDGE = 72.dp
+
+/** The edge closes over the last part of the way. */
+private val CLOSES_OVER = 64.dp
 
 private fun rowPlace(index: Int) = DpOffset(SpaceTokens.Tv.contentStart + CARD_STEP * index, 0.dp)
 
