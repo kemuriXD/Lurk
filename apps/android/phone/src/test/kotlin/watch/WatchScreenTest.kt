@@ -38,6 +38,7 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.core.model.Platform
@@ -240,6 +241,43 @@ class WatchScreenTest {
         compose.onNodeWithText("Back to live").performClick()
 
         assertEquals(listOf<WatchIntent>(WatchIntent.BackToLive), sent)
+    }
+
+    private fun assertNothingMovesOnPausing(size: DpSize) {
+        show(size = size)
+
+        fun places(button: String) =
+            listOf(
+                compose.onNodeWithContentDescription(button),
+                compose.onNodeWithText("3:46:12"),
+                compose.onNodeWithContentDescription("Full screen", substring = true, ignoreCase = true),
+            ).map { it.getUnclippedBoundsInRoot() }
+        val playing = places("Pause")
+
+        state = watching(WatchView.PAUSED)
+        settle()
+
+        compose.onNodeWithText("Back to live").assertIsDisplayed()
+        assertEquals(playing, places("Play"))
+    }
+
+    @Test
+    fun nothingMovesOnPausing() = assertNothingMovesOnPausing(UPRIGHT)
+
+    @Test
+    fun norSideways() = assertNothingMovesOnPausing(SIDEWAYS)
+
+    /** It is higher than the row it stands in. */
+    @Test
+    fun backToLiveCanBePressedAtItsEdges() {
+        show(watching(WatchView.PAUSED))
+        val button = compose.onNodeWithText("Back to live")
+        assertEquals(28f, button.getUnclippedBoundsInRoot().height.value, 0.5f)
+
+        button.performTouchInput { click(Offset(centerX, 1f)) }
+        button.performTouchInput { click(Offset(centerX, height - 2f)) }
+
+        assertEquals(List(2) { WatchIntent.BackToLive }, sent)
     }
 
     @Test
