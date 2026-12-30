@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -36,6 +37,8 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.kemurixd.lurk.android.common.ui.FlightTags
 import io.github.kemurixd.lurk.android.phone.PhoneApp
 import io.github.kemurixd.lurk.android.phone.channel
+import io.github.kemurixd.lurk.core.common.Outcome
+import io.github.kemurixd.lurk.core.model.Page
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.player.EngineState
 import kotlinx.coroutines.CompletableDeferred
@@ -376,6 +379,74 @@ class WatchingTest {
         settle()
         assertNull(flying())
         assertOnTheList()
+    }
+
+    /** Pulls the list down. The new one, without the channel at [index], is there once the result is completed. */
+    private fun refreshWithout(index: Int): CompletableDeferred<Unit> {
+        val answer = CompletableDeferred<Unit>()
+        app.service.topLive = {
+            answer.await()
+            Outcome.Success(Page(streams - streams[index], null))
+        }
+        val before = app.service.topLiveCalls
+        compose.onNode(hasScrollToNodeAction()).performTouchInput { swipeDown() }
+        settle()
+        assertEquals("the list was asked for anew", before + 1, app.service.topLiveCalls)
+        return answer
+    }
+
+    /**
+     * It may look for its card for three frames before it fades, which is still shorter than any flight. In the frame
+     * in which it lands it is elsewhere, but has faded by then.
+     */
+    private fun assertFadesAt(place: Rect) {
+        val seen =
+            generateSequence {
+                frames(1)
+                flying()
+            }.take(30).toList()
+        assertTrue("${seen.size} frames", seen.size in 5..15)
+        assertEquals(setOf(place), seen.dropLast(1).toSet())
+    }
+
+    private fun assertGoneFromTheList(index: Int) {
+        assertNull(flying())
+        assertOnTheList()
+        compose.onNode(row(index)).assertDoesNotExist()
+        compose.onNode(row(index + 1)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aChannelThatLeftTheListUnderTheStreamFadesWhereItIs() {
+        show()
+        val answer = refreshWithout(2)
+        watch(2)
+        answer.complete(Unit)
+        settle()
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(2)
+        val start = flying()!!
+        assertEquals("as wide as the player", size.width.value, start.width, 1f)
+        assertFadesAt(start)
+        assertGoneFromTheList(2)
+    }
+
+    @Test
+    fun aChannelThatLeavesTheListOnTheWayBackFadesFromThere() {
+        show()
+        val answer = refreshWithout(2)
+        watch(2)
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        frames(10)
+        assertTrue("on its way", flying()!!.width < size.width.value * 0.95f)
+        answer.complete(Unit)
+        frames(3)
+        val there = flying()!!
+        assertTrue("$there", there.width > 200f)
+        assertFadesAt(there)
+        assertGoneFromTheList(2)
     }
 
     @Test
