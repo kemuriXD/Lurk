@@ -5,25 +5,22 @@ struct PhoneRoot: View {
     let model: PhoneModel
     @Environment(\.scenePhase) private var phase
     @Environment(\.colors) private var colors
-    /// The screen as it last stood upright.
-    @State private var upright: PhoneSpace?
 
     var body: some View {
         GeometryReader { geometry in
             let space = PhoneSpace(geometry)
-            // Behind a video that is sideways the lists stay laid out upright, and so keep their place.
-            let lists = space.isSideways ? upright ?? space : space
             ZStack(alignment: .topLeading) {
                 // What the lists fade into, and out of.
                 colors.background.ignoresSafeArea()
-                PhoneFrame(model: model)
-                    .frame(width: lists.inner.width, height: lists.inner.height)
+                // Behind a video that is sideways too, and so the lists keep their place.
+                StaysUpright { PhoneFrame(model: model) }
+                    .frame(width: space.size.width, height: space.size.height)
+                    .ignoresSafeArea()
                     .fades(behind: model.flight)
                     .allowsHitTesting(!model.watch.isOpen && !model.isOpening)
                 over(space)
             }
             .onChange(of: space, initial: true) { old, now in
-                if !now.isSideways { upright = now }
                 model.isSideways = now.isSideways
                 if old.isSideways != now.isSideways { phoneMoved() }
             }

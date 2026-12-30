@@ -44,6 +44,17 @@ struct Finger {
         choice.tap()
     }
 
+    /// Waits until `element` is twice in the same place.
+    func standsStill(_ element: XCUIElement) -> Bool {
+        var last = CGRect.null
+        return wait {
+            let before = last
+            last = element.frame
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.3))
+            return last == before
+        }
+    }
+
     func wait(for seconds: Double = 20, _ met: () -> Bool) -> Bool {
         let end = Date(timeIntervalSinceNow: seconds)
         while !met() {
