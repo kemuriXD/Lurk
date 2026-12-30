@@ -15,7 +15,7 @@ struct BigPick: View {
             actions.padding(.top, CGFloat(10).onTV)
         }
         .padding(.top, CGFloat(58).onTV)
-        .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+        .padding(.leading, SpotlightSpace.start)
     }
 
     private var about: some View {
@@ -71,7 +71,7 @@ struct BigPick: View {
                 .accessibilityAddTraits(.isButton)
                 .later(.channelPage)
         }
-        .frame(width: Tokens.Space.TV.contentWidth.onTV, alignment: .leading)
+        .frame(width: SpotlightSpace.width, alignment: .leading)
         .focusGroup()
     }
 }

@@ -1,5 +1,13 @@
 import CoreGraphics
 
+/// The sizes of Spotlight, whose cards are smaller than those of Browse.
+enum SpotlightSpace {
+    static let start = CGFloat(112).onTV
+    static let width = CGFloat(800).onTV
+    static let step = CGFloat(206).onTV
+    static let picture = CGSize(width: CGFloat(188).onTV, height: CGFloat(106).onTV)
+}
+
 /// Rows of cards, one below the other. The row with the focus always comes to rest in the same place, and every row
 /// down moves them all by the same step. Along a row the cards stand still until the next one isn't wholly in view.
 struct Shelves: Equatable {
@@ -32,8 +40,8 @@ struct Shelves: Equatable {
         }
     }
 
-    static let step = Tokens.Space.TV.spotlightStep.onTV
-    static let column = (Tokens.Space.TV.pictureWidth + 16).onTV
+    static let step = SpotlightSpace.step
+    static let column = SpotlightSpace.picture.width + CGFloat(16).onTV
     /// How many cards of a row can be seen whole.
     static let inView = 4
 
@@ -45,6 +53,7 @@ struct Shelves: Equatable {
     /// The row that still has the focus after a leap, until the focus has followed.
     private var leftBehind: Int?
 
+    var above: Shelf? { rows.indices.contains(row - 1) ? rows[row - 1] : nil }
     var current: Shelf? { rows.indices.contains(row) ? rows[row] : nil }
 
     /// The rows to draw: the one in its place, and enough around it for quick presses.

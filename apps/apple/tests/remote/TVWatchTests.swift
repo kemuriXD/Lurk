@@ -212,9 +212,9 @@ final class TVWatchTests: XCTestCase {
 
     func testFromSpotlightBackLandsOnWhatOpenedIt() {
         let remote = Remote("channels", on: card(0), stream: "plays")
-        remote.press(.left, to: "menu Browse")
-        remote.press(.up, to: "menu Following")
-        remote.press(.up, to: "menu Spotlight")
+        remote.press(.left, toMenu: "Browse")
+        remote.press(.up, toMenu: "Following")
+        remote.press(.up, toMenu: "Spotlight")
         remote.press(.select, to: "watch")
         remote.press(.select, to: "play or pause")
         remote.press(.menu, to: "picture")

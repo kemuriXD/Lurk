@@ -33,7 +33,7 @@ struct TVSpotlight: View {
     private func notice(_ service: Service) -> some View {
         TVNotice(text: "\(service.name) isn't responding. Trying again.")
             .frame(
-                width: (Tokens.Space.TV.contentStart + Tokens.Space.TV.contentWidth).onTV, alignment: .topTrailing
+                width: SpotlightSpace.start + SpotlightSpace.width, alignment: .topTrailing
             )
             .padding(.top, CGFloat(30).onTV)
     }
@@ -46,7 +46,7 @@ struct TVSpotlight: View {
         .accessibilityLabel("Loading")
         .accessibilityRemoveTraits(.isButton)
         .focusGroup()
-        .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+        .padding(.leading, SpotlightSpace.start)
     }
 }
 
@@ -130,8 +130,8 @@ private struct SpotlightRow: View {
         VStack(alignment: .leading, spacing: CGFloat(10).onTV) {
             SpotlightRowTitle(title: row.title).opacity(isInPlace ? 1 : 0.45)
             cards
-                .frame(width: CGFloat(960 - Tokens.Space.TV.contentStart).onTV, alignment: .leading)
-                .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+                .frame(width: CGFloat(960).onTV - SpotlightSpace.start, alignment: .leading)
+                .padding(.leading, SpotlightSpace.start)
                 // From the edge of the screen on, where cards come in. A press to the left doesn't find them
                 // outside of it.
                 .focusGroup()
@@ -147,7 +147,8 @@ private struct SpotlightRow: View {
                     if let channel = card.channel {
                         TVCard(
                             row: channel, isFocused: isFocused, now: now,
-                            place: TVSpot.inRow(row.id, channel.id).place(of: channel.id)
+                            place: TVSpot.inRow(row.id, channel.id).place(of: channel.id),
+                            size: SpotlightSpace.picture, isOutlined: true
                         )
                     } else {
                         LoadingCards()
@@ -191,8 +192,8 @@ private struct SpotlightRowTitle: View {
             .textStyle(Tokens.Text.TV.section)
             .foregroundStyle(colors.text)
             .lineLimit(1)
-            .frame(width: Tokens.Space.TV.contentWidth.onTV, height: CGFloat(23).onTV, alignment: .leading)
-            .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+            .frame(width: SpotlightSpace.width, height: CGFloat(23).onTV, alignment: .leading)
+            .padding(.leading, SpotlightSpace.start)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -206,7 +207,7 @@ private struct LoadingCards: View {
             ForEach(0..<5, id: \.self) { _ in card }
         }
         // What doesn't fit is cut by the screen.
-        .frame(width: CGFloat(960 - Tokens.Space.TV.contentStart).onTV, alignment: .leading)
+        .frame(width: CGFloat(960).onTV - SpotlightSpace.start, alignment: .leading)
         .clipped()
     }
 
@@ -214,7 +215,7 @@ private struct LoadingCards: View {
         VStack(alignment: .leading, spacing: CGFloat(9).onTV) {
             RoundedRectangle(cornerRadius: Tokens.Space.TV.pictureCorner.onTV)
                 .fill(colors.surface)
-                .frame(width: Tokens.Space.TV.pictureWidth.onTV, height: Tokens.Space.TV.pictureHeight.onTV)
+                .frame(width: SpotlightSpace.picture.width, height: SpotlightSpace.picture.height)
             HStack(spacing: CGFloat(9).onTV) {
                 Circle().fill(colors.surface).frame(width: CGFloat(34).onTV, height: CGFloat(34).onTV)
                 VStack(alignment: .leading, spacing: CGFloat(7).onTV) {
@@ -253,7 +254,7 @@ private struct SpotlightLoading: View {
             }
             .padding(.top, CGFloat(58).onTV)
             VStack(alignment: .leading, spacing: CGFloat(10).onTV) {
-                SpotlightRowTitle(title: "Live now").padding(.leading, -Tokens.Space.TV.contentStart.onTV)
+                SpotlightRowTitle(title: "Live now").padding(.leading, -SpotlightSpace.start)
                 LoadingCards()
             }
             .padding(.top, CGFloat(298).onTV)

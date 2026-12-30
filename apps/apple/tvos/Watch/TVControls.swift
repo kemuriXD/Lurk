@@ -24,7 +24,7 @@ struct TVControls: View {
             button(.switchStream, "Switch stream") { Icon(name: .tvSwitch, side: CGFloat(24).onTV) }
         }
         .focusGroup()
-        .padding(.leading, Tokens.Space.TV.margin.onTV)
+        .padding(.leading, TVWatch.margin)
         .padding(.top, CGFloat(462).onTV)
     }
 

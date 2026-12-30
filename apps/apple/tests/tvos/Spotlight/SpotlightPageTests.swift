@@ -14,7 +14,7 @@ struct SpotlightPageTests {
 
     init() {
         feed = FakeSpotlight(spotlightState([spotlightRow(nil, live), spotlightRow("Just Chatting", chatting)]))
-        model = TVModel(FakeFeed(liveState(sampleStreams(8))), spotlight: feed)
+        model = TVModel(FakeFeed(liveState(sampleStreams(8))), spotlight: feed, hasMenu: true)
         model.openingEnded()
     }
 
@@ -50,9 +50,9 @@ struct SpotlightPageTests {
         #expect(model.wish.spot == .watch)
     }
 
-    /// The focus is still in the menu when the channels arrive, on its way to what stood there before.
+    /// The focus is still on its way from the menu to what stood there before.
     @Test func channelsThatArriveWhileThePageOpensGetTheFocus() async {
-        model.focusMoved(to: .menu(.spotlight))
+        model.focusMoved(to: nil)
         model.open(.spotlight)
         #expect(model.wish.spot == .loading)
         let following = Task { await page.follow() }
@@ -65,7 +65,8 @@ struct SpotlightPageTests {
     @Test func channelsThatArriveWhileTheMenuIsOpenLeaveTheFocusThere() async {
         let following = await opened()
         defer { following.cancel() }
-        model.focusMoved(to: .menu(.spotlight))
+        model.focusMoved(to: nil)
+        await settle(until: { model.isMenuOpen })
         let asked = model.wish
         feed.push(spotlightState([], page: Browse.LivePage.Offline.shared))
         await settle(until: { page.snapshot.page == .offline })
@@ -90,7 +91,7 @@ struct SpotlightPageTests {
         defer { following.cancel() }
         model.focusMoved(to: inLive(1))
         model.focusMoved(to: inChatting(0))
-        model.focusMoved(to: .menu(.spotlight))
+        model.focusMoved(to: nil)
         model.focusMoved(to: .watch)
         #expect(feed.asked == ["live TWITCH:channel1", "category:just chatting TWITCH:chat0", "live -"])
     }
@@ -141,42 +142,26 @@ struct SpotlightPageTests {
         #expect(!model.canFocus(inLive(0)))
     }
 
-    @Test func backGoesToTheFirstRowThenToTheMenuThenOut() async {
+    @Test func fromTheMenuTheFocusGoesBackToTheSameCard() async {
         let following = await opened()
         defer { following.cancel() }
         model.focusMoved(to: inLive(1))
         model.focusMoved(to: inChatting(0))
-        model.back?()
-        #expect(model.wish.spot == inLive(1))
-        model.focusMoved(to: model.wish.spot)
-        model.back?()
-        #expect(model.wish.spot == .menu(.spotlight))
-        model.focusMoved(to: model.wish.spot)
         #expect(model.back == nil)
+        model.focusMoved(to: nil)
+        await settle(until: { model.isMenuOpen })
+        #expect(model.canFocus(inChatting(0)))
+        #expect(!model.canFocus(inLive(1)) && !model.canFocus(.watch))
     }
 
-    /// While a row still slides, the card to the left may not be on the screen yet. The menu is, and would be next.
-    @Test func theMenuIsLeftOfTheFirstCardOnly() async {
+    @Test func aboveARowIsTheOneBeforeAndAboveTheFirstWatch() async {
         let following = await opened()
         defer { following.cancel() }
-        #expect(model.canFocus(.menu(.spotlight)))
-        model.focusMoved(to: inLive(0))
-        #expect(model.canFocus(.menu(.spotlight)))
+        #expect(page.above == .menu)
         model.focusMoved(to: inLive(1))
-        #expect(!model.canFocus(.menu(.spotlight)))
-        model.back?()
-        #expect(model.wish.spot == .menu(.spotlight))
-        #expect(model.canFocus(.menu(.spotlight)))
-    }
-
-    @Test func watchBelongsToTheFirstRow() async {
-        let following = await opened()
-        defer { following.cancel() }
-        model.back?()
-        #expect(model.wish.spot == .menu(.spotlight))
-        model.focusMoved(to: model.wish.spot)
-        model.leaveMenu()
-        #expect(model.wish.spot == .watch)
+        #expect(page.above == .spot(.watch))
+        model.focusMoved(to: inChatting(0))
+        #expect(page.above == .spot(inLive(1)))
     }
 
     @Test func aRowOnItsWayCanHaveTheFocusAndHandsItToItsFirstChannel() async {

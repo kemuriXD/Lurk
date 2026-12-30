@@ -41,9 +41,22 @@ struct TVFlightTests {
         await settle(for: 0.5)
         model.focusMoved(to: model.wish.spot)
         model.focusMoved(to: .card(ids[index]))
-        // Until the list has scrolled to the row.
-        await settle(for: 0.6)
+        await settle(for: 0.3)
+        await scrolled(to: index, model)
         return (model, screen)
+    }
+
+    /// Waits until the card at `index` has stood still for a while.
+    private func scrolled(to index: Int, _ model: TVModel) async {
+        var last: CGRect?
+        var still = 0
+        await settle(
+            until: {
+                let now = model.places.frame(of: model.onPage.place(of: ids[index]))
+                still = now != nil && now == last ? still + 1 : 0
+                last = now
+                return still > 20
+            }, for: 5)
     }
 
     private func press(_ index: Int, _ model: TVModel) { model.open(StreamRowModel(streams[index])) }
@@ -57,7 +70,7 @@ struct TVFlightTests {
         #expect(feed.asked == ["open \(streams[1].displayName)"])
         #expect(model.flight.isFlying)
         let card = try #require(model.flight.card)
-        let column = CGFloat(Tokens.Space.TV.pictureWidth + 16).onTV
+        let column = Tokens.Space.TV.cardStep.onTV
         #expect(abs(card.minX - (Tokens.Space.TV.contentStart.onTV + column)) < 1)
         #expect(abs(card.minY - Tokens.Space.TV.firstRow.onTV) < 1)
         #expect(abs(card.width - Tokens.Space.TV.pictureWidth.onTV) < 1)
@@ -147,7 +160,8 @@ struct TVFlightTests {
         let card = try #require(model.flight.card)
         await settle(until: { !model.flight.isFlying }, for: 5)
         watch.close()
-        #expect(model.flight.card == card)
+        let back = try #require(model.flight.card)
+        #expect(abs(back.minX - card.minX) < 1 && abs(back.minY - card.minY) < 1 && back.size == card.size)
         #expect(model.wish.spot == .card(ids[6]))
         #expect(model.canFocus(.card(ids[6])))
         #expect(model.flight.isFlying && model.flight.card != nil)
@@ -164,51 +178,55 @@ struct TVFlightTests {
         defer { screen.close() }
         let card = try #require(try screen.window.red())
         press(Self.red, model)
-        await settle(for: 0.8)
-        try expectSeen(model, screen)
+        // With the focus the card is lifted, and at first it is seen around the preview.
+        await settle(until: { place(model).contains(card) })
+        #expect(model.flight.isFlying)
+        #expect(try isSeen(model, screen, over: card))
         await settle(until: { !model.flight.isFlying }, for: 5)
         watch.close()
-        for _ in 0..<4 {
-            await settle(for: 0.5)
-            try expectSeen(model, screen)
+        // Until the card, which is lifted again, comes out from behind the preview.
+        var looks = 0
+        while looks < 4, try isSeen(model, screen, over: card) {
+            looks += 1
+            await settle(for: 0.3)
         }
+        #expect(looks > 1)
         await settle(until: { !model.flight.isFlying }, for: 5)
         await settle(for: 0.3)
         let end = try #require(try screen.window.red())
         #expect(abs(end.midX - card.midX) < 3 && abs(end.midY - card.midY) < 3)
     }
 
-    /// It goes on moving while the picture is taken.
-    private func expectSeen(_ model: TVModel, _ screen: TVScreen) throws {
+    /// Whether the preview still covers the card, and if so, that it is seen where it is said to be. It goes on moving
+    /// while the picture is taken.
+    private func isSeen(_ model: TVModel, _ screen: TVScreen, over card: CGRect) throws -> Bool {
         let before = place(model)
         let seen = try #require(try screen.window.red())
         let after = place(model)
+        guard before.contains(card), after.contains(card) else { return false }
         for side in [\CGRect.minX, \.maxX, \.minY, \.maxY] {
             let range = [before[keyPath: side], after[keyPath: side]]
-            #expect(seen[keyPath: side] > (range.min() ?? 0) - 12 && seen[keyPath: side] < (range.max() ?? 0) + 12)
+            #expect(
+                seen[keyPath: side] > (range.min() ?? 0) - 12 && seen[keyPath: side] < (range.max() ?? 0) + 12,
+                "\(seen), not between \(before) and \(after)"
+            )
         }
+        return true
     }
 
-    /// The rows under the header can't be seen on the way if they can't be seen before.
+    /// What lies behind something else can't be seen on the way if it can't be seen before.
     @Test func theListFadesAsOne() async throws {
-        let (model, screen) = try await page(on: 9)
+        let flight = PreviewFlight(pace: 10, lessMotion: { false })
+        let page = ZStack {
+            Color.red
+            Color.black
+        }
+        let screen = try TVScreen(page.fades(behind: flight).background(.black))
         defer { screen.close() }
-        press(9, model)
-        await settle(for: 0.9)
-        #expect(model.flight.isFlying)
-        let image = try #require(screen.window.picture(scale: 1).cgImage)
-        // Between the title and the page tabs, where a card of the row above lies behind the header.
-        let gap = try #require(image.cropping(to: CGRect(x: 250, y: 4, width: 500, height: 30)))
-        #expect(brightest(gap) < 40)
-    }
-
-    private func brightest(_ image: CGImage) -> UInt8 {
-        var grey = [UInt8](repeating: 0, count: image.width * image.height)
-        CGContext(
-            data: &grey, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width,
-            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
-        )?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        return grey.max() ?? 0
+        flight.open(from: CGRect(x: 0, y: 0, width: 100, height: 100), picture: nil, channel: "one")
+        await settle(until: { flight.look(at: .now).list < 0.7 })
+        #expect((0.2..<0.7).contains(flight.look(at: .now).list))
+        #expect(try screen.window.red() == nil)
     }
 
     @Test func afterALongAbsenceNothingFlies() async throws {

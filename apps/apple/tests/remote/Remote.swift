@@ -26,19 +26,52 @@ struct Remote {
         expect(spot, file: file, line: line)
     }
 
+    /// Presses once and waits until the system's menu is open, with the focus on the row of `place`.
+    func press(_ button: XCUIRemote.Button, toMenu place: String, file: StaticString = #filePath, line: UInt = #line) {
+        press(button)
+        expectMenu(on: place, file: file, line: line)
+    }
+
+    /// Its rows have a name and nothing else to be found by.
+    func isInMenu(on place: String) -> Bool { focusedNames.contains { !$0.isSpot && $0.name == place } }
+
+    func expectMenu(on place: String, file: StaticString = #filePath, line: UInt = #line) {
+        let isThere = wait { isInMenu(on: place) }
+        XCTAssert(isThere, "The focus is on “\(focused)”, not on “\(place)” in the menu", file: file, line: line)
+    }
+
+    func expectToLeaveTheApp(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssert(wait { app.state != .runningForeground }, "The app is still there", file: file, line: line)
+    }
+
     func spot(_ name: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: name).firstMatch
     }
 
     /// What has the focus now.
-    var focused: String {
-        app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).allElementsBoundByIndex
-            .map(\.identifier).filter { !$0.isEmpty }.joined(separator: ", ")
+    var focused: String { focusedNames.map(\.name).filter { !$0.isEmpty }.joined(separator: ", ") }
+
+    /// A row of the system's menu has its name only further inside.
+    private func name(in element: any XCUIElementSnapshot) -> String {
+        element.label.isEmpty ? element.children.lazy.map { name(in: $0) }.first { !$0.isEmpty } ?? "" : element.label
+    }
+
+    /// The spot it is on, or inside of. What isn't one of the app's has only a name.
+    private var focusedNames: [(name: String, isSpot: Bool)] {
+        guard let page = try? app.snapshot() else { return [] }
+        var found: [(String, Bool)] = []
+        func look(in element: any XCUIElementSnapshot, spot: String) {
+            let spot = element.identifier.isEmpty ? spot : element.identifier
+            if element.hasFocus { found.append(spot.isEmpty ? (name(in: element), false) : (spot, true)) }
+            element.children.forEach { look(in: $0, spot: spot) }
+        }
+        look(in: page, spot: "")
+        return found
     }
 
     /// Waits for as long as a busy machine may need. What is asked for is where things come to rest.
     func expect(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let isThere = wait { spot(name).exists && spot(name).hasFocus }
+        let isThere = wait { focusedNames.contains { $0.isSpot && $0.name == name } }
         XCTAssert(isThere, "The focus is on “\(focused)”, not on “\(name)”", file: file, line: line)
     }
 
@@ -65,8 +98,8 @@ struct Remote {
         return grey.max() ?? 0
     }
 
-    func wait(_ met: () -> Bool) -> Bool {
-        let end = Date(timeIntervalSinceNow: 20)
+    func wait(for seconds: Double = 20, _ met: () -> Bool) -> Bool {
+        let end = Date(timeIntervalSinceNow: seconds)
         while !met() {
             if Date() > end { return false }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))

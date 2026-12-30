@@ -8,6 +8,7 @@ struct TVWatch: View {
     @FocusState private var focused: WatchSpot?
     @Environment(\.flight) private var flight
 
+    static let margin = CGFloat(48).onTV
     static let size = CGSize(width: CGFloat(960).onTV, height: CGFloat(540).onTV)
 
     /// `remote` is for a page that starts with the focus somewhere else.
@@ -128,10 +129,10 @@ private struct OverPicture: View {
         ZStack(alignment: .topLeading) {
             EdgeShades()
             TVWatchChannel(channel: snapshot.channel)
-                .padding(.leading, Tokens.Space.TV.margin.onTV)
+                .padding(.leading, TVWatch.margin)
                 .padding(.top, CGFloat(30).onTV)
             TVWatchTime(snapshot: snapshot)
-                .frame(width: CGFloat(960 - Tokens.Space.TV.margin).onTV, alignment: .trailing)
+                .frame(width: TVWatch.size.width - TVWatch.margin, alignment: .trailing)
                 .padding(.top, CGFloat(44).onTV)
             if snapshot.isSwitching {
                 SwitchTiles(focus: focus)

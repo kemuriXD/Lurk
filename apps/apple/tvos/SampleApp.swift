@@ -41,7 +41,7 @@
                 spotlight.moveOn()
             }
             // The next press comes before the step is drawn then.
-            .onChange(of: model.focused) { if isBusy { Thread.sleep(forTimeInterval: 0.25) } }
+            .onChange(of: model.focused) { if isBusy, model.focused != nil { Thread.sleep(forTimeInterval: 0.25) } }
         }
     }
 
@@ -53,6 +53,8 @@
 
         enum Start: String {
             case channels, loading, offline, quiet, oneDown
+            /// Kick fails again each time it is asked.
+            case staysDown
             /// The channel that is opened has gone once its stream is closed.
             case leaving
             /// The rows of Spotlight below the first take their time.
@@ -73,9 +75,11 @@
         private var filter = Lurk.feature.common.PlatformFilter.ALL
         private var minutes = 0
         private var gone: Set<String> = []
+        private var isDown: Bool
 
         init(_ start: Start) {
             self.start = start
+            isDown = [.oneDown, .staysDown].contains(start)
             current = Self.state([], page: Page.Loading.shared)
             switch start {
             case .loading: break
@@ -83,7 +87,7 @@
             case .quiet:
                 filter = .KICK
                 current = Self.state([], filter: .KICK, page: Page.Quiet(on: .KICK, instead: .TWITCH))
-            case .channels, .oneDown, .leaving, .slowRows, .lateRows, .rowsAtTheFocus,
+            case .channels, .oneDown, .staysDown, .leaving, .slowRows, .lateRows, .rowsAtTheFocus,
                 .kickLater, .busy:
                 current = channels()
             }
@@ -109,9 +113,14 @@
         }
 
         func send(_ intent: any Lurk.feature.browse.TopLiveIntent) {
-            if case let .selectFilter(select) = intent.sealedType() {
+            switch intent.sealedType() {
+            case let .selectFilter(select):
                 filter = select.value.filter
                 show(channels())
+            case .retry:
+                isDown = start == .staysDown
+                show(channels())
+            default: break
             }
         }
 
@@ -126,11 +135,11 @@
             }
             let shown = all.filter { stream in
                 let service = stream.channel.platform
-                let isDown = start == .oneDown && service == .KICK
+                let isMissing = isDown && service == .KICK
                 let isChosen = filter == .ALL || (filter == .KICK) == (service == .KICK)
-                return isChosen && !isDown && !gone.contains(stream.displayName)
+                return isChosen && !isMissing && !gone.contains(stream.displayName)
             }
-            let failed: Lurk.core.model.Platform? = start == .oneDown ? .KICK : nil
+            let failed: Lurk.core.model.Platform? = isDown ? .KICK : nil
             return Self.state(shown, filter: filter, page: Page.Channels(notResponding: failed))
         }
 

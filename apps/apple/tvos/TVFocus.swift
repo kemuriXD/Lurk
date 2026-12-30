@@ -6,11 +6,12 @@ struct TVFocus {
     let state: FocusState<TVSpot?>.Binding
 }
 
-/// Something that can have the focus and be pressed. It looks the way its label draws it: the system's own lift, shine
-/// and movement are off.
+/// Something that can have the focus and be pressed. It looks the way its label draws it.
 struct TVButton<Label: View>: View {
     let spot: TVSpot
     let focus: TVFocus
+    /// Whether a part of the label is lifted by the system.
+    var isLifted = false
     let action: () -> Void
     /// Told whether it has the focus.
     @ViewBuilder let label: (Bool) -> Label
@@ -18,7 +19,7 @@ struct TVButton<Label: View>: View {
     var body: some View {
         Button(action: action) { label(focus.model.focused == spot) }
             .buttonStyle(TVPressStyle())
-            .focusEffectDisabled()
+            .focusEffectDisabled(!isLifted)
             .focused(focus.state, equals: spot)
             .disabled(!focus.model.canFocus(spot))
             // Without the line around what has the focus, which is drawn outside of it.
@@ -57,9 +58,10 @@ extension TVSpot {
 
     var identifier: String {
         switch self {
-        case let .menu(place): "menu \(place.name)"
+        case .menuButton: "menu button"
         case .liveChannels: "live channels"
-        case let .filter(filter): "filter \(filter.shortName)"
+        case .filter: "filter"
+        case .tryAgain: "try again"
         case let .card(id): "card \(id)"
         case .watch: "watch"
         case let .inRow(row, id): "\(row) \(id ?? "loading")"

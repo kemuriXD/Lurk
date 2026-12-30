@@ -1,53 +1,5 @@
 import SwiftUI
 
-/// A page's title with what stands beside it.
-struct TVHeader<Beside: View>: View {
-    let title: String
-    @ViewBuilder let beside: Beside
-    @Environment(\.colors) private var colors
-
-    var body: some View {
-        HStack(spacing: CGFloat(24).onTV) {
-            Text(title)
-                .textStyle(Tokens.Text.TV.page)
-                .foregroundStyle(colors.text)
-                .fixedSize()
-                .accessibilityAddTraits(.isHeader)
-            beside
-        }
-        .frame(width: Tokens.Space.TV.contentWidth.onTV, height: CGFloat(39).onTV, alignment: .leading)
-        .focusGroup()
-        .padding(.top, CGFloat(30).onTV)
-        .padding(.leading, Tokens.Space.TV.contentStart.onTV)
-    }
-}
-
-/// A page tab or a filter. What is chosen is white, and the line around one says that it has the focus.
-struct TVChip: View {
-    let title: String
-    let isChosen: Bool
-    let isFocused: Bool
-    @Environment(\.colors) private var colors
-
-    private static let line = CGFloat(3).onTV
-
-    var body: some View {
-        Text(title)
-            .textStyle(Tokens.Text.TV.chip)
-            .foregroundStyle(isChosen ? colors.onText : colors.text)
-            .fixedSize()
-            .padding(.horizontal, CGFloat(14).onTV)
-            .frame(height: CGFloat(33).onTV)
-            .background(isChosen ? colors.text : colors.surface, in: Capsule())
-            .overlay {
-                Capsule()
-                    .inset(by: -Self.line * 1.5)
-                    .stroke(.white, lineWidth: Self.line)
-                    .opacity(isFocused ? 1 : 0)
-            }
-    }
-}
-
 /// A button of a message. The one with the focus is white.
 struct TVPill: View {
     let title: String
@@ -78,7 +30,7 @@ struct TVPill: View {
     }
 }
 
-/// What a page says instead of a list, in the middle beside the menu, with equal gaps measured from the letters.
+/// What a page says instead of a list, in the middle of the screen, with equal gaps measured from the letters.
 struct TVMessage<Buttons: View>: View {
     var icon: IconName?
     let title: String

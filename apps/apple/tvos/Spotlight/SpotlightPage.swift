@@ -1,3 +1,4 @@
+import CoreGraphics
 import Observation
 
 /// Spotlight: one big channel over rows of live channels. The core decides which one is big; it is told where the
@@ -27,7 +28,13 @@ final class SpotlightPage: TVPage {
         }
     }
 
-    var isAtFirstRow: Bool { shelves.row == 0 }
+    /// The big channel stays where it is.
+    let down: CGFloat = 0
+
+    var above: Above? {
+        guard isInRows else { return .menu }
+        return .spot(shelves.above.map(resting) ?? .watch)
+    }
 
     /// While a row slides, the card to the left may still be off the screen, and the menu would be taken for it.
     var isBesideMenu: Bool { !isInRows || shelves.current?.index == 0 }
@@ -67,10 +74,6 @@ final class SpotlightPage: TVPage {
         default:
             isInRows = false
         }
-    }
-
-    func toFirstRow() {
-        shelves.leapToFirstRow()
     }
 
     func startOver() {

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Observation
 
 /// Browse, Live channels: the list, how far it is scrolled, and what had the focus last.
@@ -18,14 +19,21 @@ final class BrowsePage: TVPage {
 
     var spot: TVSpot { has(last) ? last : home }
 
-    /// The menu is only looked for where there is no card to the left.
-    let isBesideMenu = true
+    var down: CGFloat { grid.down }
 
-    var isAtFirstRow: Bool { grid.isAtFirstRow || !spot.isCard }
+    var isBesideMenu: Bool { !spot.isCard || grid.column == 0 }
+
+    var above: Above? {
+        guard spot.isCard else { return spot == .answer || spot == .loading ? .menu : nil }
+        if let above = grid.above { return .spot(.card(above)) }
+        return grid.column == 0 && failed == nil ? .menu : nil
+    }
 
     func has(_ spot: TVSpot) -> Bool {
         switch spot {
-        case .liveChannels, .filter: true
+        case .liveChannels: true
+        case .filter: live.snapshot.page.canBeFiltered
+        case .tryAgain: failed != nil
         // Until the viewer has moved, the focus belongs to whichever card is the first.
         case let .card(id): home.isCard && (grid.isFresh ? id == grid.focusedID : grid.ids.contains(id))
         case .loading, .answer: home == spot
@@ -33,9 +41,18 @@ final class BrowsePage: TVPage {
         }
     }
 
-    /// The header is reached from the first row only.
+    /// What is above the cards is reached from the first row only: from each column what is over it, or the message if
+    /// there is one.
     func canFocus(_ spot: TVSpot, from focused: TVSpot?) -> Bool {
-        spot.isCard || spot == .loading || grid.isAtFirstRow || focused?.isCard != true
+        if spot.isCard || spot == .loading || spot == .answer { return true }
+        guard focused?.isCard == true else { return true }
+        guard grid.isAtFirstRow else { return false }
+        if failed != nil { return spot == .tryAgain }
+        return switch grid.column {
+        case 0: spot == .menuButton
+        case 1: spot == .liveChannels
+        default: spot == .filter
+        }
     }
 
     func focusMoved(to spot: TVSpot, byViewer: Bool) {
@@ -43,11 +60,6 @@ final class BrowsePage: TVPage {
         guard case let .card(id) = spot else { return }
         grid.focus(id, byViewer: byViewer)
         loadAhead()
-    }
-
-    func toFirstRow() {
-        grid.leapToFirstRow()
-        last = home
     }
 
     func startOver() {
@@ -80,8 +92,24 @@ final class BrowsePage: TVPage {
         live.answer(message)
     }
 
+    /// The service whose part of the list is missing, or whose next page is.
+    var failed: Service? {
+        guard case let .channels(notResponding) = live.snapshot.page else { return nil }
+        return notResponding ?? live.snapshot.failedMore.first
+    }
+
+    /// Asks only the service that failed.
+    func tryAgain() {
+        if let failed { live.retry(failed) }
+    }
+
     private func listChanged() {
         grid.update(live.snapshot.rows.map(\.id))
+        // The message has gone from under the focus.
+        if last == .tryAgain, failed == nil, let first = grid.ids.first {
+            grid.focus(first, byViewer: false)
+            last = home
+        }
         didChange()
     }
 

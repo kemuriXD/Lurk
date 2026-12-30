@@ -33,11 +33,21 @@ struct TVScreen {
 extension TVModel {
     convenience init(
         _ feed: FakeFeed, spotlight: FakeSpotlight? = nil, flight: PreviewFlight? = nil,
+        hasMenu: Bool = TVModel.startsWithMenu,
         now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         self.init(
             live: LiveModel(feed: feed), spotlight: spotlight ?? FakeSpotlight(spotlightState([])), flight: flight,
-            now: now
+            hasMenu: hasMenu, now: now
         )
+    }
+
+    /// Follows the list, with the focus where it was asked for.
+    func opened() async -> Task<Void, Never> {
+        openingEnded()
+        let following = Task { await browse.live.follow() }
+        await settle(until: { wish.number > 0 })
+        focusMoved(to: wish.spot)
+        return following
     }
 }

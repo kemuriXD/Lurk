@@ -27,7 +27,7 @@ struct SwitchTiles: View {
             }
             .focusGroup()
         }
-        .padding(.leading, Tokens.Space.TV.margin.onTV)
+        .padding(.leading, TVWatch.margin)
         .padding(.top, CGFloat(423).onTV)
     }
 
