@@ -18,7 +18,8 @@ import androidx.compose.ui.text.style.TextOverflow
  *
  * Arabic letters are joined, and the last one before the dots gets another shape, which can be wider. The system
  * measures without it, so the line may come out a letter's edge wider than its box, and would lose that much of its
- * first letter. Such a line is drawn that little bit narrower instead.
+ * first letter. Such a line is drawn that little bit narrower instead. Other texts are left alone and cost no more than
+ * any text.
  */
 @Composable
 fun OneLineText(
@@ -27,17 +28,22 @@ fun OneLineText(
     style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
-    val line = remember { Line() }
+    val isJoined = remember(text) { text.any { it in JOINED || it in JOINED_FORMS } }
+    val line = remember(isJoined) { if (isJoined) Line() else null }
     Text(
         text,
-        modifier.drawWithContent { draw(line, color) },
+        if (line == null) modifier else modifier.drawWithContent { draw(line, color) },
         color = color,
         style = style,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        onTextLayout = { line.laidOut = it },
+        onTextLayout = line?.let { { laidOut -> it.laidOut = laidOut } },
     )
 }
+
+/** Arabic, Syriac and the like, and the shapes of Arabic letters that have places of their own. */
+private val JOINED = '\u0600'..'\u08FF'
+private val JOINED_FORMS = '\uFB50'..'\uFEFC'
 
 private class Line {
     var laidOut: TextLayoutResult? = null

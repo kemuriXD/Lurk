@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -30,11 +29,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import io.github.kemurixd.lurk.android.common.ui.OneLineText
 import io.github.kemurixd.lurk.android.common.ui.TvCard
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
@@ -146,8 +145,10 @@ private fun Name(
     title: String,
     below: () -> Float,
 ) {
-    Text(
+    OneLineText(
         title,
+        Tokens.color.text,
+        TextTokens.Tv.section,
         Modifier
             .offset(x = SpaceTokens.Tv.contentStart)
             .width(SpaceTokens.Tv.contentWidth)
@@ -158,10 +159,6 @@ private fun Name(
                 alpha = 1 - (1 - NEXT_NAME) * away
                 translationY = NEXT_NAME_DOWN.toPx() * away
             }.semantics { heading() },
-        color = Tokens.color.text,
-        style = TextTokens.Tv.section,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
     )
 }
 

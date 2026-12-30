@@ -32,7 +32,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.images.Preview
@@ -204,23 +203,19 @@ private fun About(stream: Stream) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
+            OneLineText(
                 stream.displayName,
+                Tokens.color.text,
+                TextTokens.Tv.name,
                 Modifier.weight(1f, fill = false),
-                color = Tokens.color.text,
-                style = TextTokens.Tv.name,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             PlatformBadge(stream.channel.platform)
         }
-        Text(
+        OneLineText(
             stream.category?.name.orEmpty(),
+            Tokens.color.textQuiet,
+            TextTokens.Tv.detail,
             Modifier.testTag(TvCardTags.CATEGORY).line(17.dp),
-            color = Tokens.color.textQuiet,
-            style = TextTokens.Tv.detail,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

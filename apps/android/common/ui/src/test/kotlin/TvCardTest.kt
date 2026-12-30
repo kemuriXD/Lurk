@@ -15,7 +15,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -27,6 +30,7 @@ import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
@@ -93,6 +97,42 @@ class TvCardTest {
         val name = "قناة الألعاب 🎮🏆"
         show(testStream(Platform.TWITCH, displayName = name, category = Category(Platform.TWITCH, "1", name, null)))
         assertTheCardKeepsItsShape()
+    }
+
+    /** Where such a text is cut its last letter gets another shape, and the line can come out wider than asked for. */
+    @Test
+    fun theFirstLetterOfALongArabicNameIsWhole() {
+        val words = "مكملين معكم لنهاية العام مع أقوى الجيمات والتحديات"
+        // One line at a time, because tall letters of one reach into the other.
+        var name by mutableStateOf("")
+        var category by mutableStateOf("")
+        compose.setContent {
+            val shown = Category(Platform.KICK, "1", category, boxArtUrl = null)
+            val stream = testStream(Platform.KICK, displayName = name, category = shown)
+            LurkTheme { TvCard(stream, { false }, { now }, Modifier.background(Color.Black)) }
+        }
+
+        fun isCut(text: String): Boolean {
+            compose.waitForIdle()
+            return compose.onNodeWithText(text, useUnmergedTree = true).hasInkAtTheRightEdge()
+        }
+
+        val cut =
+            words.indices.take(18).flatMap { from ->
+                val text = "${words.drop(from).trim()} $words"
+                name = text
+                category = ""
+                val names = listOf("name $from").filter { isCut(text) }
+                name = ""
+                category = text
+                names + listOf("category $from").filter { isCut(text) }
+            }
+        assertEquals(emptyList<String>(), cut)
+    }
+
+    private fun SemanticsNodeInteraction.hasInkAtTheRightEdge(): Boolean {
+        val line = captureToImage().toPixelMap()
+        return (0 until line.height).any { y -> line[line.width - 1, y].luminance() > 0.2f }
     }
 
     @Test

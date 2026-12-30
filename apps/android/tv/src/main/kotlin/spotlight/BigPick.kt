@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.kemurixd.lurk.android.common.ui.OneLineText
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
@@ -90,14 +91,7 @@ private fun About(stream: Stream) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            stream.title,
-            Modifier.line(25.dp),
-            colors.text,
-            style = texts.heroTitle,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        OneLineText(stream.title, colors.text, texts.heroTitle, Modifier.line(25.dp))
         Numbers(stream)
     }
 }
@@ -110,14 +104,7 @@ private fun Numbers(stream: Stream) {
     Row(Modifier.line(21.dp).semantics(mergeDescendants = true) {}) {
         val category = stream.category?.name.orEmpty()
         if (category.isNotBlank()) {
-            Text(
-                category,
-                Modifier.weight(1f, fill = false).alignByBaseline(),
-                color,
-                style = style,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            OneLineText(category, color, style, Modifier.weight(1f, fill = false).alignByBaseline())
             Text("   ·   ", Modifier.alignByBaseline(), color, style = style, maxLines = 1)
         }
         val watching = stringResource(R.string.tv_watching, formatViewers(stream.viewers))

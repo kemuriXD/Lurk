@@ -21,9 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.Avatar
+import io.github.kemurixd.lurk.android.common.ui.OneLineText
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.tv.R
@@ -89,21 +89,9 @@ private fun SwitchTile(
     ) {
         Avatar(stream.avatarUrl, stream.channel, 40.dp)
         Column {
-            Text(
-                stream.displayName,
-                color = if (focused) colors.onText else colors.onVideo,
-                style = TextTokens.Tv.name,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            OneLineText(stream.displayName, if (focused) colors.onText else colors.onVideo, TextTokens.Tv.name)
             stream.category?.name?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    it,
-                    color = if (focused) CategoryFocused else Category,
-                    style = TextTokens.Tv.detail,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                OneLineText(it, if (focused) CategoryFocused else Category, TextTokens.Tv.detail)
             }
         }
     }
