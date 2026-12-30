@@ -14,7 +14,7 @@ struct LiveScreenTests {
         phone.openingEnded()
         let screen = try Screen(PhoneRoot(model: phone).environment(\.holdsStill, true))
         await settle(until: { phone.live.snapshot.rows.count == feed.current.streams.count })
-        await settle(for: 0.3)
+        await screen.rest()
         return screen
     }
 
@@ -41,7 +41,7 @@ struct LiveScreenTests {
         #expect(screen.controls().contains { $0.label == ofBrowse })
         #expect(!screen.controls().contains { $0.label == ofFollowing })
         phone.tab = .following
-        await settle(for: 0.3)
+        await settle(until: { screen.has(ofFollowing) && !screen.has(ofBrowse) }, for: 20)
         #expect(screen.controls().contains { $0.label == ofFollowing })
         #expect(!screen.controls().contains { $0.label == ofBrowse })
         #expect(screen.controls().contains { $0.label == "Browse" })
@@ -54,7 +54,7 @@ struct LiveScreenTests {
         await settle(for: 0.3)
         #expect(screen.controls().isEmpty)
         phone.openingEnded()
-        await settle(for: 0.3)
+        await settle(until: { screen.has("Browse") }, for: 20)
         #expect(screen.controls().contains { $0.label == "Browse" })
     }
 
@@ -120,25 +120,24 @@ struct LiveScreenTests {
     @Test func aNoticeComesInAndTheListMakesRoom() async throws {
         let phone = phone()
         phone.openingEnded()
-        let screen = try Screen(PhoneRoot(model: phone))
+        let room = HandMovement()
+        let screen = try Screen(PhoneRoot(model: phone).environment(\.movement, room.animation))
         defer { screen.close() }
         await settle(until: { phone.live.snapshot.rows.count == 30 })
         await settle(for: 0.5)
         for failed in [Lurk.core.model.Platform.KICK, nil] {
             let first = try screen.firstPicture()
-            var seen: [CGFloat] = []
-            feed.push(liveState(sampleStreams(30), page: Browse.LivePage.Channels(notResponding: failed)))
-            // Read off the layers and not off pictures: a slow machine takes as long over one of those as the whole
-            // movement lasts.
-            await settle(
-                until: {
-                    if let now = try? screen.firstPicture() { seen.append(now) }
-                    return false
-                }, for: 0.8
-            )
-            let last = try #require(seen.last)
-            #expect(last - first == (failed == nil ? -80 : 80))
-            #expect(seen.contains { min(first, last) + 1 < $0 && $0 < max(first, last) - 1 })
+            let way: CGFloat = failed == nil ? -80 : 80
+            for progress in [0.5, 1] {
+                room.progress = progress
+                if progress < 1 {
+                    let page = Browse.LivePage.Channels(notResponding: failed)
+                    feed.push(liveState(sampleStreams(30), page: page))
+                }
+                let place = first + way * progress
+                await settle(until: { (try? abs(screen.firstPicture() - place) < 1) ?? false }, for: 20)
+                #expect(try abs(screen.firstPicture() - place) < 1)
+            }
         }
     }
 

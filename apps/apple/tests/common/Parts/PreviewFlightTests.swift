@@ -105,29 +105,37 @@ struct PreviewFlightTests {
     }
 
     @Test func noListIsDrawnOnceItHasLanded() async {
-        let flight = flight()
+        let clock = HandClock()
+        let flight = PreviewFlight(clock: clock, lessMotion: { false })
         flight.open(from: card, picture: nil, channel: "a")
         #expect(flight.isFlying)
-        await settle(until: { !flight.isFlying })
+        clock.move(by: 0.33)
+        await settle(until: { !flight.isFlying }, for: 20)
         #expect(!flight.isFlying)
-        #expect(flight.look(at: .now).list == 0)
+        #expect(flight.look().list == 0)
         #expect(flight.progress == 1)
         flight.close(to: card)
         #expect(flight.isFlying)
-        await settle(until: { !flight.isFlying })
-        #expect(flight.look(at: .now).list == 1)
+        clock.move(by: 0.33)
+        await settle(until: { !flight.isFlying }, for: 20)
+        #expect(!flight.isFlying)
+        #expect(flight.look().list == 1)
         #expect(flight.progress == 0)
     }
 
     /// The way back takes over the clock of the way there.
     @Test func whatEndsLaterDoesNotEndTheNextFlight() async {
-        let flight = flight()
+        let clock = HandClock()
+        let flight = PreviewFlight(clock: clock, lessMotion: { false })
         flight.open(from: card, picture: nil, channel: "a")
-        await settle(for: 0.25)
+        clock.move(by: 0.25)
         flight.close(to: card)
-        await settle(for: 0.12)
+        // The way there would be over by now.
+        clock.move(by: 0.12)
+        await settle(for: 0.1)
         #expect(flight.isFlying)
-        await settle(until: { !flight.isFlying })
-        #expect(flight.progress == 0)
+        clock.move(by: 0.2)
+        await settle(until: { !flight.isFlying }, for: 20)
+        #expect(!flight.isFlying && flight.progress == 0)
     }
 }

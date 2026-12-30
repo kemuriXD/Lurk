@@ -69,7 +69,7 @@ private struct FlightTime<Content: View>: View {
     var body: some View {
         TimelineView(.animation(paused: !flight.isFlying)) { time in
             // At rest the time stands still as well, at some moment on the way.
-            content(flight.look(at: flight.isFlying ? time.date : .distantFuture))
+            content(flight.isFlying ? flight.look(drawnAt: time.date) : flight.look(at: .distantFuture))
         }
     }
 }

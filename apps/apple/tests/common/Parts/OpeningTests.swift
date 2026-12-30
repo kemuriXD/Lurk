@@ -139,7 +139,7 @@ struct OpeningTests {
         let window = try window(frames.view(still: true))
         defer { window.isHidden = true }
         await settle(until: { frames.isRunning })
-        await settle(for: 0.2)
+        await settle(until: { (try? Dots(window.picture(scale: 1)))?.any { $0 == Self.letter } == true }, for: 20)
         let first = try Dots(window.picture(scale: 1))
         #expect(first.any { $0 == Self.letter })
         #expect(first.any { $0 == Self.face })

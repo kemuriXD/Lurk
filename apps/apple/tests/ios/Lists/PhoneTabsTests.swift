@@ -16,7 +16,7 @@ struct PhoneTabsTests {
         let page = PhoneRoot(model: phone).environment(\.holdsStill, true).environment(\.dynamicTypeSize, textSize)
         let screen = try Screen(page, size: size, top: top, bottom: bottom)
         await settle(until: { phone.live.snapshot.rows.count == 30 })
-        await settle(for: 0.5)
+        await screen.rest()
         return screen
     }
 
@@ -42,7 +42,8 @@ struct PhoneTabsTests {
         phone.openingEnded()
         let screen = try Screen(PhoneRoot(model: phone).environment(\.glassLook, .solid))
         defer { screen.close() }
-        await settle(for: 0.5)
+        await settle(until: { screen.has("Following") }, for: 20)
+        await screen.rest()
         let following = try screen.control("Following").frame
         #expect(abs(following.minY - 798) <= 1, "\(following)")
         #expect(screen.views(UITabBar.self).isEmpty)

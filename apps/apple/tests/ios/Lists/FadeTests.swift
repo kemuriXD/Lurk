@@ -16,9 +16,9 @@ struct FadeTests {
         phone.tab = tab
         let screen = try Screen(PhoneRoot(model: phone).environment(\.holdsStill, true))
         defer { screen.close() }
-        await settle(for: 0.6)
-        let image = screen.image()
         // Beside the bar and everything else.
+        await settle(until: { (try? red(of: screen.image(), down: 868)).map { $0 <= 4 } ?? false }, for: 20)
+        let image = screen.image()
         #expect(try red(of: image, down: 700) == 14)
         #expect((8...10).contains(try red(of: image, down: 772)))
         #expect(try red(of: image, down: 868) <= 4)

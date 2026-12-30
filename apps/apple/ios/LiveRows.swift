@@ -6,13 +6,14 @@ struct LiveRows: View {
     let place: ReadingPlace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.holdsStill) private var holdsStill
+    @Environment(\.movement) private var movement
 
     private static let gap = Tokens.Space.Phone.rowStep - Tokens.Space.Phone.rowHeight
 
     /// The list makes room for a notice, and closes up behind it.
     private var roomForNotices: Animation? {
         guard !reduceMotion, !holdsStill, case let .channels(failed) = model.snapshot.page else { return nil }
-        return .easeOut(duration: failed == nil ? 0.15 : 0.2)
+        return movement ?? .easeOut(duration: failed == nil ? 0.15 : 0.2)
     }
 
     private func notice(_ service: Service, retry: @escaping () -> Void) -> some View {

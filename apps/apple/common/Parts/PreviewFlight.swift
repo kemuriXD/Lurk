@@ -49,27 +49,38 @@ final class PreviewFlight {
     private var way = Leg(at: 0)
     private var presence = Leg(at: 1)
     @ObservationIgnored private var landing: Task<Void, Never>?
-    @ObservationIgnored private let pace: Double
+    @ObservationIgnored private let atOnce: Bool
+    @ObservationIgnored private let clock: any FlightClock
     @ObservationIgnored private let lessMotion: () -> Bool
 
-    /// `pace` makes it slower for a test that looks at it on the way. At 0 it is there at once.
+    /// `atOnce`: without a way at all. A test that looks at it on the way has a `clock` of its own.
     init(
-        pace: Double = 1, lessMotion: @escaping () -> Bool = { UIAccessibility.isReduceMotionEnabled }
+        atOnce: Bool = false, clock: (any FlightClock)? = nil,
+        lessMotion: @escaping () -> Bool = { UIAccessibility.isReduceMotionEnabled }
     ) {
-        self.pace = pace
+        self.atOnce = atOnce
+        self.clock = clock ?? WallClock()
         self.lessMotion = lessMotion
     }
 
     /// 0 for the lists, 1 for the player.
-    var progress: Double { 1 - look(at: .now).list }
+    var progress: Double { 1 - look().list }
 
-    func look(at time: Date) -> Look {
-        Look(card: card, way: way.value(at: time), preview: presence.value(at: time))
+    /// How it stands in a frame that is drawn at `time`.
+    func look(drawnAt time: Date) -> Look { look(at: clock.time(at: time)) }
+
+    /// nil: now.
+    func look(at time: Date? = nil) -> Look {
+        let time = time ?? now
+        return Look(card: card, way: way.value(at: time), preview: presence.value(at: time))
     }
 
+    private var now: Date { clock.time(at: .now) }
+
     /// Grows out of `card`. A press while a stream is open already does nothing.
-    func open(from card: CGRect?, picture: URL?, channel: String? = nil, at time: Date = .now) {
+    func open(from card: CGRect?, picture: URL?, channel: String? = nil, at time: Date? = nil) {
         guard !isOpen else { return }
+        let time = time ?? now
         isOpen = true
         let turnsRound = isFlying && channel != nil && channel == self.channel
         self.picture = picture
@@ -90,8 +101,9 @@ final class PreviewFlight {
     }
 
     /// Shrinks into `card`, from wherever it is. nil: the card has gone.
-    func close(to card: CGRect?, at time: Date = .now) {
+    func close(to card: CGRect?, at time: Date? = nil) {
         guard isOpen else { return }
+        let time = time ?? now
         isOpen = false
         if let card, !lessMotion() {
             self.card = card
@@ -110,8 +122,9 @@ final class PreviewFlight {
     }
 
     /// The card isn't where the preview was to go any more.
-    func lostCard(at time: Date = .now) {
+    func lostCard(at time: Date? = nil) {
         guard isFlying, !isOpen, presence.end == 1 else { return }
+        let time = time ?? now
         fadeAway(at: time)
         takeOff(at: time)
     }
@@ -128,16 +141,16 @@ final class PreviewFlight {
     }
 
     private func leg(from start: Double, to end: Double, at time: Date, in length: Double) -> Leg {
-        Leg(start: start, end: end, startedAt: time, length: length * pace * abs(end - start))
+        Leg(start: start, end: end, startedAt: time, length: length * abs(end - start))
     }
 
     private func takeOff(at time: Date) {
         landing?.cancel()
         let end = max(way.endsAt, presence.endsAt)
-        guard pace > 0, end > time else { return self.end() }
+        guard !atOnce, end > time else { return self.end() }
         isFlying = true
-        landing = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(end.timeIntervalSince(time)))
+        landing = Task { [weak self, clock] in
+            await clock.sleep(from: time, until: end)
             if !Task.isCancelled { self?.end() }
         }
     }
@@ -153,6 +166,22 @@ final class PreviewFlight {
             picture = nil
             channel = nil
         }
+    }
+}
+
+/// The time that the preview goes by.
+@MainActor
+protocol FlightClock {
+    /// What it says at a moment of the real time.
+    func time(at moment: Date) -> Date
+    func sleep(from start: Date, until end: Date) async
+}
+
+struct WallClock: FlightClock {
+    func time(at moment: Date) -> Date { moment }
+
+    func sleep(from start: Date, until end: Date) async {
+        try? await Task.sleep(for: .seconds(end.timeIntervalSince(start)))
     }
 }
 

@@ -46,7 +46,7 @@ struct WatchScreenTests {
         await settle(until: { !page.phone.watch.isOpen })
         #expect(!page.phone.watch.isOpen)
         #expect(page.feed.asked.last == "close")
-        await settle(for: 0.2)
+        await settle(until: { !page.labels().contains("Close stream") }, for: 20)
         #expect(!page.labels().contains("Close stream"))
     }
 

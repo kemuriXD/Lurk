@@ -13,7 +13,7 @@ struct FilterMenuTests {
         phone.openingEnded()
         let screen = try Screen(PhoneRoot(model: phone).environment(\.holdsStill, true))
         await settle(until: { phone.live.snapshot.rows.count == 30 })
-        await settle(for: 0.3)
+        await screen.rest()
         return (phone, screen)
     }
 
@@ -43,7 +43,7 @@ struct FilterMenuTests {
         #expect(try screen.filterButton().configuration?.title == "All")
         feed.push(liveState(sampleStreams(5), filter: .KICK))
         await settle(until: { phone.live.snapshot.filter == .kick })
-        await settle(for: 0.3)
+        await settle(until: { screen.has("Show channels from Kick") }, for: 20)
         let button = try screen.filterButton()
         #expect(button.configuration?.title == "Kick")
         #expect(try choices(button).map(\.state) == [.on, .off, .off])

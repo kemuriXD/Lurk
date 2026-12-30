@@ -66,6 +66,7 @@ private struct VideoArea: View {
     let isSideways: Bool
     let insets: EdgeInsets
     @Environment(\.flight) private var flight
+    @Environment(\.holdsStill) private var holdsStill
 
     var body: some View {
         ZStack {
@@ -83,7 +84,9 @@ private struct VideoArea: View {
             }
             .opacity(flight?.page ?? 1)
         }
-        .animation(ControlsFade.animation(showing: snapshot.showsControls), value: snapshot.showsControls)
+        .animation(
+            holdsStill ? nil : ControlsFade.animation(showing: snapshot.showsControls), value: snapshot.showsControls
+        )
         .simultaneousGesture(
             DragGesture().onEnded { if SwipeDown.leaves($0.translation) { watch.close() } }
         )

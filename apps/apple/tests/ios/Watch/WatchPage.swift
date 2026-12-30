@@ -33,7 +33,7 @@ struct WatchPage {
         let watch = WatchModel(feed: self.feed, player: self.player)
         phone = PhoneModel(
             live: LiveModel(feed: FakeFeed(liveState(sampleStreams(30)))), watch: watch,
-            flight: flight ?? PreviewFlight(pace: still ? 0 : 1)
+            flight: flight ?? PreviewFlight(atOnce: still)
         )
         phone.openingEnded()
         let isUpright = size.height > size.width
@@ -53,13 +53,13 @@ struct WatchPage {
             phone.watch.snapshot?.stage == WatchStage(state.view)
                 && phone.watch.snapshot?.hasControlsUp == state.controls
         })
-        await settle(for: 0.3)
+        await screen.rest()
     }
 
     func turn(_ size: CGSize) async {
         screen.window.frame = CGRect(origin: .zero, size: size)
         screen.window.layoutIfNeeded()
-        await settle(for: 0.3)
+        await screen.rest()
     }
 
     func labels() -> [String] { screen.controls().map(\.label) }

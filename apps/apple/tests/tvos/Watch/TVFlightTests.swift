@@ -4,7 +4,7 @@ import Testing
 
 @testable import LurkApple
 
-/// The preview on its way between a card and the video of the TV app, ten times slower than for a viewer.
+/// The preview on its way between a card and the video of the TV app, by a clock that waits for each look.
 @MainActor
 struct TVFlightTests {
     private static let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
@@ -15,6 +15,7 @@ struct TVFlightTests {
     private let ids: [String]
     private let player: LurkPlayer
     private let watch: WatchModel
+    private let clock = HandClock()
 
     init() {
         streams = (0..<20).map {
@@ -29,8 +30,8 @@ struct TVFlightTests {
     }
 
     /// The app with the focus on the card at `index`.
-    private func page(on index: Int, pace: Double = 10) async throws -> (TVModel, TVScreen) {
-        let model = TVModel(list, flight: PreviewFlight(pace: pace, lessMotion: { false }))
+    private func page(on index: Int) async throws -> (TVModel, TVScreen) {
+        let model = TVModel(list, flight: PreviewFlight(clock: clock, lessMotion: { false }))
         model.watches(with: watch)
         model.openingEnded()
         let pictures = Pictures { _ in await plainPicture(width: 320, height: 180, colour: .red) }
@@ -48,20 +49,32 @@ struct TVFlightTests {
 
     /// Waits until the card at `index` has stood still for a while.
     private func scrolled(to index: Int, _ model: TVModel) async {
+        _ = await rest { model.places.frame(of: model.onPage.place(of: ids[index])) }
+    }
+
+    /// Where `place` is once it has stayed the same for a while.
+    private func rest(_ place: () -> CGRect?) async -> CGRect? {
         var last: CGRect?
-        var still = 0
+        var since = ContinuousClock.now
         await settle(
             until: {
-                let now = model.places.frame(of: model.onPage.place(of: ids[index]))
-                still = now != nil && now == last ? still + 1 : 0
+                let now = place()
+                if now == nil || now != last { since = .now }
                 last = now
-                return still > 20
-            }, for: 5)
+                return ContinuousClock.now - since > .milliseconds(500)
+            }, for: 20)
+        return last
     }
 
     private func press(_ index: Int, _ model: TVModel) { model.open(StreamRowModel(streams[index])) }
 
-    private func place(_ model: TVModel) -> CGRect { model.flight.look(at: .now).frame(over: Self.screen) }
+    private func place(_ model: TVModel) -> CGRect { model.flight.look().frame(over: Self.screen) }
+
+    private func land(_ model: TVModel) async {
+        clock.move(by: 1)
+        await settle(until: { !model.flight.isFlying }, for: 20)
+        #expect(!model.flight.isFlying)
+    }
 
     @Test func opensFromTheCardThatWasPressed() async throws {
         let (model, screen) = try await page(on: 1)
@@ -81,13 +94,13 @@ struct TVFlightTests {
         let (model, screen) = try await page(on: 1)
         defer { screen.close() }
         press(1, model)
-        await settle(for: 1.6)
+        clock.move(by: 0.16)
         let before = place(model)
         watch.close()
-        #expect(abs(place(model).width - before.width) < 60)
+        #expect(place(model) == before)
         #expect(model.flight.isFlying && !model.flight.isOpen)
         #expect(feed.asked.last == "close")
-        await settle(until: { !model.flight.isFlying }, for: 5)
+        await land(model)
         #expect(model.flight.progress == 0)
         #expect(player.current == nil && player.previous == nil)
     }
@@ -106,26 +119,28 @@ struct TVFlightTests {
         let (model, screen) = try await page(on: 1)
         defer { screen.close() }
         press(1, model)
-        await settle(until: { !model.flight.isFlying }, for: 5)
+        await land(model)
         // It shows another channel after a switch, and the card is still the first one's.
         watch.open(streams[7])
         watch.close()
         #expect(model.flight.isFlying)
-        await settle(for: 0.5)
+        clock.move(by: 0.05)
         #expect(place(model) == Self.screen)
-        #expect(model.flight.look(at: .now).preview < 1)
+        #expect(model.flight.look().preview < 1)
     }
 
     @Test func aCardThatGoesOnTheWayBackMeansAFadeFromThere() async throws {
         let (model, screen) = try await page(on: 1)
         defer { screen.close() }
         press(1, model)
-        await settle(until: { !model.flight.isFlying }, for: 5)
+        await land(model)
         list.push(liveState(streams.enumerated().filter { $0.offset != 1 }.map(\.element)))
         watch.close()
-        await settle(for: 0.6)
+        clock.move(by: 0.06)
+        // The list says so only once it is followed again.
+        await settle(until: { model.flight.look(at: clock.now + 0.2).preview == 0 }, for: 20)
         let before = place(model)
-        await settle(for: 0.2)
+        clock.move(by: 0.05)
         #expect(model.flight.isFlying)
         #expect(place(model) == before)
     }
@@ -134,7 +149,7 @@ struct TVFlightTests {
         let (model, screen) = try await page(on: 1)
         defer { screen.close() }
         press(1, model)
-        await settle(for: 0.5)
+        clock.move(by: 0.05)
         press(2, model)
         #expect(model.flight.isFlying)
         #expect(feed.asked == ["open \(streams[1].displayName)"])
@@ -145,12 +160,12 @@ struct TVFlightTests {
         let (model, screen) = try await page(on: 1)
         defer { screen.close() }
         press(1, model)
-        await settle(for: 0.8)
+        clock.move(by: 0.08)
         // On the way it can still be seen.
-        let list = model.flight.look(at: .now).list
+        let list = model.flight.look().list
         #expect(list > 0 && list < 1)
-        await settle(until: { !model.flight.isFlying }, for: 5)
-        #expect(model.flight.look(at: .now).list == 0)
+        await land(model)
+        #expect(model.flight.look().list == 0)
     }
 
     @Test func theFocusIsOnTheCardAfterwards() async throws {
@@ -158,7 +173,7 @@ struct TVFlightTests {
         defer { screen.close() }
         press(6, model)
         let card = try #require(model.flight.card)
-        await settle(until: { !model.flight.isFlying }, for: 5)
+        await land(model)
         watch.close()
         let back = try #require(model.flight.card)
         #expect(abs(back.minX - card.minX) < 1 && abs(back.minY - card.minY) < 1 && back.size == card.size)
@@ -176,47 +191,56 @@ struct TVFlightTests {
     @Test func whatIsSeenLeavesTheCardAndComesBackToIt() async throws {
         let (model, screen) = try await page(on: Self.red)
         defer { screen.close() }
-        let card = try #require(try screen.window.red())
+        let card = try #require(await rest { seen(screen) })
+        // The system lifts the card with the focus by up to this much, and then it is seen around the preview.
+        let lifted = card.insetBy(dx: -34, dy: -34)
         press(Self.red, model)
-        // With the focus the card is lifted, and at first it is seen around the preview.
-        await settle(until: { place(model).contains(card) })
-        #expect(model.flight.isFlying)
-        #expect(try isSeen(model, screen, over: card))
-        await settle(until: { !model.flight.isFlying }, for: 5)
+        #expect(await looks(screen, model, around: lifted) >= 3)
+        await land(model)
         watch.close()
-        // Until the card, which is lifted again, comes out from behind the preview.
-        var looks = 0
-        while looks < 4, try isSeen(model, screen, over: card) {
-            looks += 1
-            await settle(for: 0.3)
+        #expect(await looks(screen, model, around: lifted) >= 4)
+        await land(model)
+        // Looked for right away: nobody has moved the focus of the system here, and later it scrolls to where that is.
+        func isBack() -> Bool {
+            guard let back = seen(screen) else { return false }
+            return back.insetBy(dx: -2, dy: -2).contains(card) && lifted.contains(back)
         }
-        #expect(looks > 1)
-        await settle(until: { !model.flight.isFlying }, for: 5)
-        await settle(for: 0.3)
-        let end = try #require(try screen.window.red())
-        #expect(abs(end.midX - card.midX) < 3 && abs(end.midY - card.midY) < 3)
+        await settle(until: isBack, for: 20)
+        #expect(isBack(), "\(String(describing: seen(screen))), not \(card)")
     }
 
-    /// Whether the preview still covers the card, and if so, that it is seen where it is said to be. It goes on moving
-    /// while the picture is taken.
-    private func isSeen(_ model: TVModel, _ screen: TVScreen, over card: CGRect) throws -> Bool {
-        let before = place(model)
-        let seen = try #require(try screen.window.red())
-        let after = place(model)
-        guard before.contains(card), after.contains(card) else { return false }
-        for side in [\CGRect.minX, \.maxX, \.minY, \.maxY] {
-            let range = [before[keyPath: side], after[keyPath: side]]
-            #expect(
-                seen[keyPath: side] > (range.min() ?? 0) - 12 && seen[keyPath: side] < (range.max() ?? 0) + 12,
-                "\(seen), not between \(before) and \(after)"
-            )
+    /// Goes nearly all the way and looks on it, as long as the preview hides the lifted card. Returns how often.
+    private func looks(_ screen: TVScreen, _ model: TVModel, around lifted: CGRect) async -> Int {
+        var looks = 0
+        for _ in 0..<7 {
+            #expect(model.flight.isFlying)
+            let place = place(model)
+            if place.contains(lifted) {
+                looks += 1
+                #expect(await isSeen(screen, at: place), "\(place), not \(String(describing: seen(screen)))")
+            }
+            clock.move(by: 0.04)
         }
-        return true
+        return looks
+    }
+
+    private func seen(_ screen: TVScreen) -> CGRect? { (try? screen.window.red()).flatMap { $0 } }
+
+    /// As soon as it has been drawn. The glass around it takes on a little of its colour.
+    private func isSeen(_ screen: TVScreen, at place: CGRect) async -> Bool {
+        func isThere() -> Bool {
+            guard let seen = seen(screen) else { return false }
+            return [\CGRect.minX, \.maxX, \.minY, \.maxY].allSatisfy {
+                abs(seen[keyPath: $0] - place[keyPath: $0]) < 12
+            }
+        }
+        await settle(until: isThere, for: 20)
+        return isThere()
     }
 
     /// What lies behind something else can't be seen on the way if it can't be seen before.
     @Test func theListFadesAsOne() async throws {
-        let flight = PreviewFlight(pace: 10, lessMotion: { false })
+        let flight = PreviewFlight(clock: clock, lessMotion: { false })
         let page = ZStack {
             Color.red
             Color.black
@@ -224,8 +248,9 @@ struct TVFlightTests {
         let screen = try TVScreen(page.fades(behind: flight).background(.black))
         defer { screen.close() }
         flight.open(from: CGRect(x: 0, y: 0, width: 100, height: 100), picture: nil, channel: "one")
-        await settle(until: { flight.look(at: .now).list < 0.7 })
-        #expect((0.2..<0.7).contains(flight.look(at: .now).list))
+        clock.move(by: 0.16)
+        #expect(abs(flight.look().list - 0.5) < 0.01)
+        await settle(for: 0.3)
         #expect(try screen.window.red() == nil)
     }
 
@@ -235,6 +260,6 @@ struct TVFlightTests {
         press(1, model)
         model.startOver()
         #expect(!model.flight.isFlying && !model.flight.isOpen)
-        #expect(model.flight.look(at: .now).list == 1)
+        #expect(model.flight.look().list == 1)
     }
 }

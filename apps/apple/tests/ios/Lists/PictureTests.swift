@@ -50,7 +50,7 @@ struct PictureTests {
         defer { screen.close() }
         row.channel = "b"
         row.address = URL(fileURLWithPath: "/pictures/other.png")
-        await settle(for: 0.3)
+        await settle(until: { (try? isRed(screen)) == false }, for: 20)
         #expect(try !isRed(screen))
     }
 
@@ -59,17 +59,16 @@ struct PictureTests {
             try? await Task.sleep(for: .milliseconds(300))
             return await plainPicture(width: 40, height: 40, colour: .red)
         }
-        let screen = try Screen(Host(row: row).environment(\.pictures, pictures))
+        let fade = HandMovement(at: 0.5)
+        let page = Host(row: row).environment(\.pictures, pictures).environment(\.movement, fade.animation)
+        let screen = try Screen(page)
         defer { screen.close() }
-        var between = false
-        await settle(
-            until: {
-                guard let red = try? middle(screen)[0] else { return false }
-                // Neither the ground any more nor the whole picture yet. It takes 150 ms, and each look about 40.
-                between = between || (40...230).contains(red)
-                return red > 230
-            }, for: 20)
-        #expect(between)
+        // Neither the ground any more nor the whole picture yet.
+        func isHalfThere() -> Bool { (try? (100...180).contains(middle(screen)[0])) ?? false }
+        await settle(until: isHalfThere, for: 20)
+        #expect(isHalfThere())
+        fade.progress = 1
+        await settle(until: { (try? isRed(screen)) == true }, for: 20)
         #expect(try isRed(screen))
     }
 
