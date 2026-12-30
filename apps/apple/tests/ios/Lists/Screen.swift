@@ -64,6 +64,18 @@ struct Screen {
         return try #require(found.max { $0.contentSize.height < $1.contentSize.height })
     }
 
+    /// Where the first row's picture stands at this moment.
+    func firstPicture() throws -> CGFloat {
+        let size = CGSize(width: Tokens.Space.Phone.pictureWidth, height: Tokens.Space.Phone.pictureHeight)
+        var found: [CGFloat] = []
+        func search(_ layer: CALayer) {
+            if layer.bounds.size == size { found.append(layer.convert(layer.bounds, to: window.layer).minY) }
+            layer.sublayers?.forEach(search)
+        }
+        search(window.layer)
+        return try #require(found.min())
+    }
+
     func scroll(to offset: CGFloat) async throws {
         try list().setContentOffset(CGPoint(x: 0, y: offset), animated: false)
         await settle(for: 0.3)

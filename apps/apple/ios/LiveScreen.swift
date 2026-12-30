@@ -4,8 +4,6 @@ import SwiftUI
 struct LiveScreen: View {
     let model: LiveModel
     @Environment(\.colors) private var colors
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.holdsStill) private var holdsStill
     /// Holds the list at what is being read while a new order comes in.
     @State private var position = ScrollPosition(idType: String.self)
     @State private var place = ReadingPlace()
@@ -14,11 +12,6 @@ struct LiveScreen: View {
     private struct End: Equatable {
         let isNear: Bool
         let rows: Int
-    }
-
-    private var roomForNotices: Animation? {
-        guard !reduceMotion, !holdsStill, case let .channels(failed) = model.snapshot.page else { return nil }
-        return .easeOut(duration: failed == nil ? 0.15 : 0.2)
     }
 
     var body: some View {
@@ -49,8 +42,6 @@ struct LiveScreen: View {
                 LiveRows(model: model, place: place)
             }
             .scrollTargetLayout()
-            // The list makes room for a notice, and closes up behind it.
-            .animation(roomForNotices, value: model.snapshot.page)
             // The last row can be scrolled clear of the filter button.
             .padding(.bottom, 60)
         }

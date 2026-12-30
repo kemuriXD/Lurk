@@ -124,20 +124,21 @@ struct LiveScreenTests {
         defer { screen.close() }
         await settle(until: { phone.live.snapshot.rows.count == 30 })
         await settle(for: 0.5)
-        // The first rows' pictures, which are plain here.
-        let place = { try pixels(of: screen.image(), in: CGRect(x: 30, y: 176, width: 60, height: 400)) }
         for failed in [Lurk.core.model.Platform.KICK, nil] {
-            var seen = [try place()]
+            let first = try screen.firstPicture()
+            var seen: [CGFloat] = []
             feed.push(liveState(sampleStreams(30), page: Browse.LivePage.Channels(notResponding: failed)))
+            // Read off the layers and not off pictures: a slow machine takes as long over one of those as the whole
+            // movement lasts.
             await settle(
                 until: {
-                    if let now = try? place() { seen.append(now) }
+                    if let now = try? screen.firstPicture() { seen.append(now) }
                     return false
                 }, for: 0.8
             )
             let last = try #require(seen.last)
-            #expect(last != seen[0])
-            #expect(seen.contains { $0 != seen[0] && $0 != last })
+            #expect(last - first == (failed == nil ? -80 : 80))
+            #expect(seen.contains { min(first, last) + 1 < $0 && $0 < max(first, last) - 1 })
         }
     }
 

@@ -5,8 +5,15 @@ struct LiveRows: View {
     let model: LiveModel
     let place: ReadingPlace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.holdsStill) private var holdsStill
 
     private static let gap = Tokens.Space.Phone.rowStep - Tokens.Space.Phone.rowHeight
+
+    /// The list makes room for a notice, and closes up behind it.
+    private var roomForNotices: Animation? {
+        guard !reduceMotion, !holdsStill, case let .channels(failed) = model.snapshot.page else { return nil }
+        return .easeOut(duration: failed == nil ? 0.15 : 0.2)
+    }
 
     private func notice(_ service: Service, retry: @escaping () -> Void) -> some View {
         Notice(text: "\(service.name) isn't responding", button: "Retry", action: retry)
@@ -26,6 +33,8 @@ struct LiveRows: View {
                 StreamRow(row: row) { model.open(row) }
                     .padding(.horizontal, Tokens.Space.Phone.margin)
                     .padding(.bottom, Self.gap)
+                    // On each row: a lazy list doesn't hand one down to where its rows stand.
+                    .animation(roomForNotices, value: model.snapshot.page)
                     .onGeometryChange(for: CGRect.self) {
                         $0.frame(in: .scrollView)
                     } action: {
