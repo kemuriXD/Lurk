@@ -75,9 +75,6 @@ struct VideoControls: View {
                     .padding(.bottom, isSideways ? 6 : 2)
             }
             Spacer(minLength: 0)
-            if isSideways {
-                GlassButton(name: .chat, icon: 21, side: side, label: "Chat", feature: .chat) {}.reads(.chat)
-            }
             GlassButton(
                 name: isSideways ? .fullScreenExit : .fullScreen, icon: isSideways ? 21 : 20, side: side,
                 label: isSideways ? "Exit full screen" : "Full screen"
@@ -171,22 +168,16 @@ private struct GlassButton: View {
     let icon: CGFloat
     let side: CGFloat
     let label: String
-    /// What it leads to, if that can be missing. The glass stays as it is while the icon is dimmed.
-    var feature: ComingLater?
     let action: () -> Void
 
     var body: some View {
         let size = CGSize(width: side, height: side)
         VideoButton(size: size, label: label, action: action) {
             Icon(name: name, side: icon)
-                .opacity(isMissing ? 0.4 : 1)
                 .frame(width: side, height: side)
                 .lurkGlass(in: Circle(), over: .video)
         }
-        .notYet(isMissing, isDimmed: false)
     }
-
-    private var isMissing: Bool { feature.map { !$0.isReady } ?? false }
 }
 
 /// Goes to what is live now, from a pause or from behind.

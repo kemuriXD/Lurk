@@ -134,8 +134,7 @@ enum SwipeDown {
 /// The order in which VoiceOver goes through the page. On screen the controls lie over the video, so their places say
 /// nothing about it.
 enum ReadingOrder: Int {
-    case video, close, channelOverVideo, pip, settings, middle, action, time, backToLive, chat, fullScreen, channel
-    case follow
+    case video, close, channelOverVideo, pip, settings, middle, action, time, backToLive, fullScreen, channel, follow
 }
 
 extension View {
