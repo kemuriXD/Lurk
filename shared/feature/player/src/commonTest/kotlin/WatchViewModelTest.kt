@@ -24,6 +24,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -423,6 +425,24 @@ class WatchViewModelTest {
             screen.player.emit(EngineState.Playing)
             assertEquals(WatchView.PLAYING, screen.ui.view)
             assertFalse(screen.ui.controls)
+        }
+
+    /** A page that is on its way out still shows the last state with a stream. */
+    @Test
+    fun closingBringsNoControlsUp() =
+        runTest {
+            val screen = screen()
+            screen.watch()
+            screen.player.wait(3.seconds)
+
+            screen.model.onIntent(WatchIntent.Close)
+            assertNotNull(screen.ui.stream)
+            assertFalse(screen.ui.controls)
+
+            runCurrent()
+            assertNull(screen.ui.stream)
+            screen.watch()
+            assertTrue(screen.ui.controls)
         }
 
     // Other channels
