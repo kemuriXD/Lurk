@@ -41,7 +41,6 @@ extension View {
 struct FloatingBar18: View {
     @Binding var tab: PhoneModel.Tab
     @Environment(\.colors) private var colors
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let height: CGFloat = 62
@@ -57,7 +56,6 @@ struct FloatingBar18: View {
             search
         }
         .padding(.horizontal, 21)
-        .background(alignment: .top) { fade }
         // Bars don't grow with the text, like the system's own.
         .dynamicTypeSize(.large)
     }
@@ -108,14 +106,5 @@ struct FloatingBar18: View {
         .accessibilityLabel("Search")
         .later(.search)
         .lurkGlass(in: Circle(), over: .page)
-    }
-
-    /// The list fades out under the bar.
-    private var fade: some View {
-        let end = scheme == .dark ? Color.black : colors.background
-        return LinearGradient(colors: [end.opacity(0), end.opacity(0.85)], startPoint: .top, endPoint: .bottom)
-            .frame(height: 166)
-            .padding(.top, -60)
-            .allowsHitTesting(false)
     }
 }

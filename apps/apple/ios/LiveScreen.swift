@@ -17,6 +17,7 @@ struct LiveScreen: View {
     var body: some View {
         list
             .overlay { LiveMessage(model: model) }
+            .fadesUnderTheBar()
             .overlay(alignment: .bottomTrailing) {
                 // Unless there is nothing to choose between.
                 if model.snapshot.page.canBeFiltered {

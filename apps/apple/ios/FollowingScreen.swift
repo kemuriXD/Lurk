@@ -18,6 +18,7 @@ struct FollowingScreen: View {
                 MessageButton(title: "Browse live channels", look: .quiet, isWide: true, action: browse)
             }
         }
+        .fadesUnderTheBar()
         .background { colors.background.ignoresSafeArea() }
         .titled("Following")
     }
