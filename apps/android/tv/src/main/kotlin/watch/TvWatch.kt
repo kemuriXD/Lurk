@@ -164,8 +164,25 @@ private val TOP_SHADE = 190.dp
 private val BOTTOM_SHADE = 190.dp
 private val SIDE_SHADE = 110.dp
 
-private val TopShade = arrayOf(0f to shade(0.86f), 0.4f to shade(0.55f), 1f to shade(0f))
-private val BottomShade = arrayOf(0f to shade(0f), 0.6f to shade(0.6f), 1f to shade(0.9f))
+// Dark enough that text can be read over a white picture, and in small steps, so that no edge is seen.
+private val TopShade =
+    arrayOf(
+        0f to shade(0.86f),
+        49 / 190f to shade(0.785f),
+        79 / 190f to shade(0.65f),
+        106 / 190f to shade(0.45f),
+        146 / 190f to shade(0.2f),
+        1f to shade(0f),
+    )
+private val BottomShade =
+    arrayOf(
+        0f to shade(0f),
+        19 / 190f to shade(0.12f),
+        51 / 190f to shade(0.38f),
+        76 / 190f to shade(0.572f),
+        118 / 190f to shade(0.75f),
+        1f to shade(0.9f),
+    )
 private val SideShade = arrayOf(0f to shade(0.5f), 1f to shade(0f))
 
 private fun shade(alpha: Float): Color = Shade.copy(alpha = alpha)
