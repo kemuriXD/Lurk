@@ -179,17 +179,19 @@ private fun Cards(
     val seen = if (isInPlace) shelf.seen else IntRange.EMPTY
     val built = rememberBuilt(shelf.drawn, seen, spare = 1, turns, shelf.index) { !model.flight.isFlying }
     val missing = seen.filter { it !in built && it in row.streams.indices }
-    Box(
-        Modifier
-            .offset {
-                IntOffset(-(slide() * CARD_STEP.toPx()).roundToInt(), PICTURES_BELOW.roundToPx())
-            }.cardShapes(missing, ::rowPlace),
-    ) {
-        for (index in (built.first..minOf(built.last, row.streams.lastIndex)).without(model.flight.cleared)) {
-            key(row.streams[index].key) { RowCard(row.streams[index], index, row.id, model, now) }
+    Box {
+        Box(
+            Modifier
+                .offset {
+                    IntOffset(-(slide() * CARD_STEP.toPx()).roundToInt(), PICTURES_BELOW.roundToPx())
+                }.cardShapes(missing, ::rowPlace),
+        ) {
+            for (index in (built.first..minOf(built.last, row.streams.lastIndex)).without(model.flight.cleared)) {
+                key(row.streams[index].key) { RowCard(row.streams[index], index, row.id, model, now) }
+            }
         }
+        BeforeMenu(slide)
     }
-    BeforeMenu(slide)
 }
 
 /**
