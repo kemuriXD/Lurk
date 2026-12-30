@@ -39,6 +39,10 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     /// The load before it, while its picture is still the one on screen.
     private(set) var previous: LoadedStream?
 
+    /// The stream that was left, at a standstill, while its last picture goes back to the list.
+    private(set) var left: LoadedStream?
+    private static let leaving = Duration.milliseconds(500)
+
     /// The last order, or what the system made of it.
     private var shouldPlay = false
     /// The system paused it, and nobody has said play or pause since.
@@ -85,6 +89,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     func load(id: Int32, address: String, play: Bool, behindLive: Double?) {
         log("load \(id)")
+        letGo()
         keepPicture()
         shouldPlay = play
         recentPlays = 0
@@ -151,12 +156,30 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         wasPausedBySystem = false
         resumesAfterInterruption = false
         endDoubt()
+        letGo()
+        keepLastPicture()
         previous?.close()
         previous = nil
         current?.close()
         current = nil
         keepScreenOn()
         displayMode.giveBack()
+    }
+
+    private func keepLastPicture() {
+        guard screen.window != nil, let shown = previous ?? current, shown.layer.isReadyForDisplay else { return }
+        shown.rest()
+        left = shown
+        if shown === previous { previous = nil } else { current = nil }
+        Task { [weak self, weak shown] in
+            try? await Task.sleep(for: Self.leaving)
+            if let self, let shown, shown === self.left { self.letGo() }
+        }
+    }
+
+    private func letGo() {
+        left?.close()
+        left = nil
     }
 
     // MARK: Reports

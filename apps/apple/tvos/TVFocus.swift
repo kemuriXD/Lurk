@@ -52,6 +52,9 @@ struct TVPressStyle: ButtonStyle {
 }
 
 extension TVSpot {
+    /// The name of its picture among the places on the screen. Another channel's is another place.
+    func place(of channel: String) -> String { "\(identifier) \(channel)" }
+
     var identifier: String {
         switch self {
         case let .menu(place): "menu \(place.name)"

@@ -26,6 +26,8 @@ final class TVModel {
     let browse: BrowsePage
     let spotlight: SpotlightPage
     private let following = FollowingPage()
+    let flight: PreviewFlight
+    let places = PlacesOnScreen()
 
     /// Opens a stream over the pages, which stay as they are until `streamClosed`. nil: a press does nothing.
     @ObservationIgnored var onWatch: ((Lurk.core.model.Stream) -> Void)?
@@ -42,8 +44,10 @@ final class TVModel {
     @ObservationIgnored private var absence = Absence()
 
     init(
-        live: LiveModel, spotlight: any SpotlightFeed, now: @escaping () -> ContinuousClock.Instant = { .now }
+        live: LiveModel, spotlight: any SpotlightFeed, flight: PreviewFlight? = nil,
+        now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
+        self.flight = flight ?? PreviewFlight()
         browse = BrowsePage(live: live)
         self.spotlight = SpotlightPage(feed: spotlight)
         self.now = now
@@ -125,6 +129,8 @@ final class TVModel {
         if let focused { page.focusMoved(to: focused, byViewer: true) }
         isWatching = true
         onWatch(channel.stream)
+        let card = focused.flatMap { places.frame(of: $0.place(of: channel.id)) }
+        flight.open(from: card, picture: channel.picture, channel: channel.id)
     }
 
     /// nil where Back is the system's: it closes the app.
@@ -137,8 +143,10 @@ final class TVModel {
             }
         case .toMenu:
             return { [self] in ask(for: .menu(place)) }
-        case .closeLayer, .leaveStream, .exit:
-            // A stream and what lies over it take Back themselves.
+        case .leaveStream:
+            // The stream takes Back itself, as soon as it has the focus.
+            return { [self] in onLeaveStream() }
+        case .closeLayer, .exit:
             return nil
         }
     }
@@ -150,10 +158,19 @@ final class TVModel {
     }
 
     /// The stream is off the screen. The focus goes back to what opened it, or to the card in its place.
-    func streamClosed() {
+    /// `channel` was on last.
+    func streamClosed(on channel: String? = nil) {
         guard isWatching else { return }
         isWatching = false
         ask(for: onPage)
+        flight.close(to: channel.flatMap { places.frame(of: onPage.place(of: $0)) })
+    }
+
+    /// The preview doesn't fly to a card that has gone, or to where it was.
+    private func followCard() {
+        guard flight.isFlying, !flight.isOpen, let card = flight.card, let channel = flight.channel else { return }
+        let now = page.has(onPage) ? places.frame(of: onPage.place(of: channel)) : nil
+        if now.map({ abs($0.minX - card.minX) > 2 || abs($0.minY - card.minY) > 2 }) ?? true { flight.lostCard() }
     }
 
     func wentAway() {
@@ -171,7 +188,12 @@ final class TVModel {
     /// Before the stream is told that the app is back, so that one from hours ago isn't loaded only to be closed.
     private func startOverAfterLong() {
         guard absence.ended(at: now(), playing: isPlaying()) else { return }
+        startOver()
+    }
+
+    func startOver() {
         if isWatching { onLeaveStream() }
+        flight.forget()
         pages.forEach { $0.startOver() }
         place = .browse
         ask(for: onPage)
@@ -180,6 +202,11 @@ final class TVModel {
     /// The page on screen has something else to show.
     private func pageChanged() {
         guard !isWatching else { return }
+        Task {
+            // Until the cards are laid out.
+            try? await Task.sleep(for: .milliseconds(60))
+            followCard()
+        }
         // On its way from the menu to the page, the focus belongs to the page already.
         let spot = isWishOpen ? wish.spot : focused
         if let spot, spot.isMenu || page.has(spot) { return }

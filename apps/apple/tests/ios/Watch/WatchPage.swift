@@ -26,12 +26,15 @@ struct WatchPage {
 
     init(
         _ stream: Lurk.core.model.Stream = sampleStream(), feed: FakeWatchFeed? = nil, player: LurkPlayer? = nil,
-        size: CGSize = upright, still: Bool = true, look: GlassLook? = nil
+        size: CGSize = upright, still: Bool = true, look: GlassLook? = nil, flight: PreviewFlight? = nil
     ) async throws {
         self.feed = feed ?? FakeWatchFeed()
         self.player = player ?? LurkPlayer(engine: FakeEngine())
         let watch = WatchModel(feed: self.feed, player: self.player)
-        phone = PhoneModel(live: LiveModel(feed: FakeFeed(liveState(sampleStreams(30)))), watch: watch)
+        phone = PhoneModel(
+            live: LiveModel(feed: FakeFeed(liveState(sampleStreams(30)))), watch: watch,
+            flight: flight ?? PreviewFlight(pace: still ? 0 : 1)
+        )
         phone.openingEnded()
         let isUpright = size.height > size.width
         screen = try Screen(

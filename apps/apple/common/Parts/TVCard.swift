@@ -6,6 +6,8 @@ struct TVCard: View {
     let row: StreamRowModel
     let isFocused: Bool
     let now: Date
+    /// Its picture's name among the places on the screen.
+    let place: String
     @Environment(\.colors) private var colors
 
     private enum Size {
@@ -32,6 +34,7 @@ struct TVCard: View {
         Picture(address: row.picture, channel: row.id)
             .frame(width: Size.width, height: Size.height)
             .clipShape(RoundedRectangle(cornerRadius: Size.corner))
+            .placed(place)
             .overlay(alignment: .bottom) { numbers }
             .overlay {
                 // Around the picture, so that it covers nothing of it.

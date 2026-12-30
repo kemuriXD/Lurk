@@ -4,6 +4,7 @@ import SwiftUI
 struct PhoneRoot: View {
     let model: PhoneModel
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colors) private var colors
     /// The screen as it last stood upright.
     @State private var upright: PhoneSpace?
 
@@ -13,15 +14,26 @@ struct PhoneRoot: View {
             // Behind a video that is sideways the lists stay laid out upright, and so keep their place.
             let lists = space.isSideways ? upright ?? space : space
             ZStack(alignment: .topLeading) {
+                // What the lists fade into, and out of.
+                colors.background.ignoresSafeArea()
                 PhoneFrame(model: model)
                     .frame(width: lists.inner.width, height: lists.inner.height)
-                    .opacity(model.watch.isOpen ? 0 : 1)
+                    .fades(behind: model.flight)
                     .allowsHitTesting(!model.watch.isOpen && !model.isOpening)
                 over(space)
             }
             .onChange(of: space, initial: true) { old, now in
                 if !now.isSideways { upright = now }
+                model.isSideways = now.isSideways
                 if old.isSideways != now.isSideways { phoneMoved() }
+            }
+        }
+        .environment(\.places, model.places)
+        .onChange(of: model.live.snapshot.rows.map(\.id)) {
+            Task {
+                // Until the rows are laid out, and what is being read is back in its place.
+                try? await Task.sleep(for: .milliseconds(60))
+                model.listMoved()
             }
         }
         .task(id: model.followsList) {
@@ -43,11 +55,22 @@ struct PhoneRoot: View {
     /// What lies over the lists, on the whole screen.
     private func over(_ space: PhoneSpace) -> some View {
         ZStack(alignment: .topLeading) {
-            if let snapshot = model.watch.snapshot {
-                WatchScreen(
-                    watch: model.watch, snapshot: snapshot, turning: model.turning, screen: space.size,
-                    insets: space.insets
-                )
+            FlightLayer(
+                flight: model.flight, video: VideoPlace.preview(on: space.size, insets: space.insets),
+                corner: Tokens.Space.Phone.pictureCorner
+            ) {
+                if let snapshot = model.shown {
+                    WatchScreen(
+                        watch: model.watch, snapshot: snapshot, turning: model.turning, screen: space.size,
+                        insets: space.insets
+                    )
+                    .allowsHitTesting(model.watch.isOpen)
+                    .accessibilityHidden(true, isEnabled: !model.watch.isOpen)
+                }
+            } shade: {
+                if let snapshot = model.shown, snapshot.showsControls {
+                    VideoShade(stage: snapshot.stage, isSideways: space.isSideways)
+                }
             }
             if model.isOpening {
                 Opening { model.openingEnded() }

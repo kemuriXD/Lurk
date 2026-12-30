@@ -111,7 +111,7 @@ struct TVGrid: View {
                 TVButton(spot: .card(card.id), focus: focus) {
                     focus.model.open(card.row)
                 } label: {
-                    TVCard(row: card.row, isFocused: $0, now: now)
+                    TVCard(row: card.row, isFocused: $0, now: now, place: TVSpot.card(card.id).place(of: card.id))
                 }
                 .accessibilityLabel(card.row.spoken)
                 .offset(

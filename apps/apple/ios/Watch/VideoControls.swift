@@ -7,10 +7,11 @@ struct VideoControls: View {
     let turning: Turning
     let isSideways: Bool
     let insets: EdgeInsets
+    @Environment(\.flight) private var flight
 
     var body: some View {
         ZStack {
-            VideoShade(stage: snapshot.stage, isSideways: isSideways)
+            if flight == nil { VideoShade(stage: snapshot.stage, isSideways: isSideways) }
             VStack(spacing: 0) {
                 top
                 Spacer(minLength: 0)
@@ -237,7 +238,7 @@ private struct ChannelOverVideo: View {
 }
 
 /// Darkens the picture so that what lies over it can be read.
-private struct VideoShade: View {
+struct VideoShade: View {
     let stage: WatchStage
     let isSideways: Bool
 

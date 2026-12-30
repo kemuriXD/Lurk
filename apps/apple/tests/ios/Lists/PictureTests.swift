@@ -65,7 +65,8 @@ struct PictureTests {
         await settle(
             until: {
                 guard let red = try? middle(screen)[0] else { return false }
-                between = between || (60...180).contains(red)
+                // Neither the ground any more nor the whole picture yet. It takes 150 ms, and each look about 40.
+                between = between || (40...230).contains(red)
                 return red > 230
             }, for: 20)
         #expect(between)

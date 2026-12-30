@@ -44,6 +44,35 @@ final class TVWatchTests: XCTestCase {
         XCTAssertEqual(remote.app.state, .runningForeground)
     }
 
+    /// The preview is somewhere else on its way each time, and once it has arrived.
+    func testBackAtAnyPointOfTheWayLandsOnTheCard() {
+        for wait in [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.5] {
+            // From the start each time: only the first stream goes on loading, which leaves nothing else to close.
+            let remote = Remote("channels", on: card(0), stream: "waits")
+            remote.press(.right, to: card(1))
+            remote.press(.select)
+            pause(wait)
+            remote.press(.menu, to: card(1))
+            pause(0.6)
+            remote.expect(card(1))
+            XCTAssertFalse(remote.spot("picture").exists)
+            XCTAssertEqual(remote.app.state, .runningForeground)
+            remote.press(.right, to: card(2))
+        }
+    }
+
+    /// And the way back never keeps the next press waiting.
+    func testAPressDuringTheWayBackCounts() {
+        let remote = Remote("channels", on: card(0), stream: "waits")
+        remote.press(.right, to: card(1))
+        remote.press(.select, to: "picture")
+        XCUIRemote.shared.press(.menu)
+        XCUIRemote.shared.press(.right)
+        remote.expect(card(2))
+        remote.press(.select, to: "picture")
+        XCTAssert(remote.spot("channel").label.hasPrefix("Channel2"))
+    }
+
     func testASecondStreamOpensLikeTheFirst() {
         let remote = watching()
         remote.press(.menu, to: "picture")

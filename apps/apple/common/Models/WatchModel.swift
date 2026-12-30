@@ -11,6 +11,8 @@ final class WatchModel {
     /// A picture has been on screen since it was opened or loaded again.
     private(set) var hasPlayed = false
     private(set) var isAway = false
+    /// The stream that was closed last, as it stood then.
+    @ObservationIgnored private(set) var left: WatchSnapshot?
     /// Shows the picture. A page only places its `PlayerSurface`.
     @ObservationIgnored let player: LurkPlayer
     /// Told when the stream is closed, whoever closed it.
@@ -56,6 +58,7 @@ final class WatchModel {
     /// Leaves the stream. It stops, also when it was still starting.
     func close() {
         guard isOpen else { return }
+        left = snapshot
         snapshot = nil
         feed.send(Lurk.feature.player.WatchIntent.Close.shared)
         onClose()

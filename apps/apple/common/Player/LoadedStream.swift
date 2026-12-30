@@ -119,6 +119,14 @@ final class LoadedStream {
 
     /// Silent at once, and nothing of it is kept.
     func close() {
+        rest()
+        layer.removeFromSuperlayer()
+        layer.player = nil
+        player.replaceCurrentItem(with: nil)
+    }
+
+    /// Silent and at a standstill. Its picture stays until `close`.
+    func rest() {
         isOver = true
         player.pause()
         loader.stop()
@@ -128,9 +136,6 @@ final class LoadedStream {
         notices = []
         if let clock { player.removeTimeObserver(clock) }
         clock = nil
-        layer.removeFromSuperlayer()
-        layer.player = nil
-        player.replaceCurrentItem(with: nil)
     }
 
     private func watch(_ name: Notification.Name, _ then: @escaping @MainActor (LoadedStream, NSError?) -> Void) {
