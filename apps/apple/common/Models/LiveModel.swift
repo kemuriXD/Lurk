@@ -5,7 +5,19 @@ import Observation
 @MainActor
 @Observable
 final class LiveModel {
-    private(set) var snapshot = LiveSnapshot()
+    /// Views are told of a new one once it is in place. SwiftUI on 18 sometimes draws them right then: told
+    /// beforehand, as `@Observable` does it, they drew the old list and never heard of the new one.
+    private(set) var snapshot: LiveSnapshot {
+        get {
+            access(keyPath: \.snapshot)
+            return current
+        }
+        set {
+            current = newValue
+            withMutation(keyPath: \.snapshot) {}
+        }
+    }
+    @ObservationIgnored private var current = LiveSnapshot()
     /// Goes up each time the list is to go back to its top.
     private(set) var returnsToTop = 0
     var isChoosingFilter = false

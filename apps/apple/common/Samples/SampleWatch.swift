@@ -2,7 +2,7 @@
     import Foundation
     import LurkShared
 
-    /// The core's watching screen with streams that no one sends. It does with the remote what the core does.
+    /// The core's watching screen with streams that no one sends. It answers the viewer as the core does.
     @MainActor
     final class SampleWatch: WatchFeed {
         typealias State = Lurk.feature.player.WatchUiState

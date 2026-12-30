@@ -6,8 +6,18 @@ import Observation
 @MainActor
 @Observable
 final class WatchModel {
-    /// nil while no stream is open.
-    private(set) var snapshot: WatchSnapshot?
+    /// nil while no stream is open. Views are told once it is in place, as in `LiveModel`.
+    private(set) var snapshot: WatchSnapshot? {
+        get {
+            access(keyPath: \.snapshot)
+            return current
+        }
+        set {
+            current = newValue
+            withMutation(keyPath: \.snapshot) {}
+        }
+    }
+    @ObservationIgnored private var current: WatchSnapshot?
     /// A picture has been on screen since it was opened or loaded again.
     private(set) var hasPlayed = false
     private(set) var isAway = false

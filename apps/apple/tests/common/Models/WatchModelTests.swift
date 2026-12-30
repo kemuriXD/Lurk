@@ -32,6 +32,21 @@ struct WatchModelTests {
         #expect(watch.snapshot?.stage == .starting)
     }
 
+    @Test func whoeverIsToldOfAStreamReadsTheNewState() async throws {
+        let opened = ReadWhenTold { watch.isOpen }
+        watch.open(stream)
+        #expect(opened.value == true)
+        try await followed {
+            let stage = ReadWhenTold { watch.snapshot?.stage }
+            feed.push(watchState(stream, .PAUSED))
+            await settle(until: { stage.value != nil })
+            #expect(stage.value == .paused)
+        }
+        let closed = ReadWhenTold { watch.isOpen }
+        watch.close()
+        #expect(closed.value == false)
+    }
+
     @Test func itIsFollowedOnlyWhileAStreamIsOpenAndTheAppIsThere() {
         #expect(!watch.isFollowed)
         watch.open(stream)
