@@ -126,6 +126,26 @@ struct TVMenuTests {
         #expect(model.menu == 1)
     }
 
+    /// While the choices of the filter close, nothing on the page hears Back.
+    @Test(arguments: [false, true])
+    func backWhileTheFilterClosesOpensTheMenuOnce(hasMenu: Bool) async {
+        let model = TVModel(feed, hasMenu: hasMenu)
+        let following = await model.opened()
+        defer { following.cancel() }
+        let before = model.menu
+        model.focusMoved(to: .filter)
+        model.focusMoved(to: nil)
+        for _ in 0..<2 {
+            model.backWentDown()
+            model.backWasLost()
+        }
+        await settle(for: 0.2)
+        #expect(model.menu == before)
+        model.focusMoved(to: .filter)
+        await settle(for: 0.6)
+        #expect(model.menu == before + 1)
+    }
+
     /// Its button is on the screen as long as the page is at its top.
     @Test func furtherDownTheAppOpensTheMenuItself() async throws {
         let model = TVModel(feed, hasMenu: true)

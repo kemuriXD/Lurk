@@ -126,6 +126,8 @@ struct MenuButtonFollower: View {
 /// Hears the button for Back go down, before the system acts when it comes up.
 struct BackPress: UIViewRepresentable {
     let action: () -> Void
+    /// Instead of the system, for a press that nothing on the screen would hear. The system would leave the app.
+    let whenLost: (() -> Void)?
 
     func makeCoordinator() -> Listener { Listener() }
 
@@ -136,7 +138,10 @@ struct BackPress: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_: UIView, context: Context) { context.coordinator.action = action }
+    func updateUIView(_: UIView, context: Context) {
+        context.coordinator.action = action
+        context.coordinator.whenLost = whenLost
+    }
 
     static func dismantleUIView(_: UIView, coordinator: Listener) { coordinator.listen(in: nil) }
 
@@ -152,23 +157,49 @@ struct BackPress: UIViewRepresentable {
     @MainActor
     final class Listener: NSObject, UIGestureRecognizerDelegate {
         var action: () -> Void = {}
-        private var press: UILongPressGestureRecognizer?
+        var whenLost: (() -> Void)?
+        private let press = UILongPressGestureRecognizer()
+        private let lost = UITapGestureRecognizer()
+
+        override init() {
+            super.init()
+            press.addTarget(self, action: #selector(heard))
+            press.minimumPressDuration = 0
+            press.cancelsTouchesInView = false
+            lost.addTarget(self, action: #selector(caught))
+            for recognizer in [press, lost] {
+                recognizer.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
+                recognizer.delegate = self
+            }
+        }
 
         func listen(in window: UIWindow?) {
-            if let press { press.view?.removeGestureRecognizer(press) }
-            press = nil
-            guard let window else { return }
-            let press = UILongPressGestureRecognizer(target: self, action: #selector(heard))
-            press.minimumPressDuration = 0
-            press.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
-            press.cancelsTouchesInView = false
-            press.delegate = self
-            window.addGestureRecognizer(press)
-            self.press = press
+            for recognizer in [press, lost] {
+                recognizer.view?.removeGestureRecognizer(recognizer)
+                window?.addGestureRecognizer(recognizer)
+            }
         }
 
         @objc private func heard(_ press: UIGestureRecognizer) {
             if press.state == .began { action() }
+        }
+
+        @objc private func caught() { whenLost?() }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive _: UIPress) -> Bool {
+            guard recognizer === lost else { return true }
+            guard whenLost != nil, let window = recognizer.view as? UIWindow else { return false }
+            return isDeaf(window)
+        }
+
+        /// Nothing hears a press while nothing has the focus, or while what has it is on its way out. The choices of
+        /// the filter keep it until they have closed, and by then they are no longer part of what is presented.
+        private func isDeaf(_ window: UIWindow) -> Bool {
+            guard let focused = UIFocusSystem.focusSystem(for: window)?.focusedItem else { return true }
+            let root = window.rootViewController
+            if let presented = root?.presentedViewController { return presented.isBeingDismissed }
+            guard let view = focused as? UIView, let page = root?.view else { return false }
+            return !view.isDescendant(of: page)
         }
 
         func gestureRecognizer(

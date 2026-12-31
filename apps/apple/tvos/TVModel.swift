@@ -54,6 +54,8 @@ final class TVModel {
     @ObservationIgnored private var detours = 0
     /// When a press in a direction moved the focus. nil once the app was told of that press.
     @ObservationIgnored private var movedAt: ContinuousClock.Instant?
+    /// What Back does unless the system does it.
+    @ObservationIgnored private var backWaits: Task<Void, Never>?
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private var absence = Absence()
 
@@ -172,9 +174,20 @@ final class TVModel {
     /// stream.
     func backWentDown() {
         guard back == nil, !isWatching, let from = focused else { return }
-        Task {
+        backWaits?.cancel()
+        backWaits = Task {
             try? await Task.sleep(for: .milliseconds(300))
-            if focused == from, !isWatching, !isWishOpen { openMenu() }
+            if !Task.isCancelled, focused == from, !isWatching, !isWishOpen { openMenu() }
+        }
+    }
+
+    /// Back was pressed while nothing could hear it, as the choices of the filter close. It counts as soon as the page
+    /// has the focus again. However often it was pressed, it opens the menu once.
+    func backWasLost() {
+        backWaits?.cancel()
+        backWaits = Task {
+            await focusComes()
+            if !Task.isCancelled, focused != nil, !isWatching { openMenu() }
         }
     }
 

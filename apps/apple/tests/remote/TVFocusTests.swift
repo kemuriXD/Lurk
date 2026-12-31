@@ -103,14 +103,30 @@ final class TVFocusTests: XCTestCase {
         remote.press(.right, to: "filter")
     }
 
+    /// Its choices take a moment to close, and nothing on the page has the focus until they have.
+    func testBackWhileTheFilterClosesOpensTheMenu() {
+        for back in 1...2 {
+            let remote = Remote("channels", on: card(0))
+            remote.press(.right, times: 2)
+            remote.press(.up, to: "filter")
+            if back == 1 {
+                choose("Kick", in: remote)
+            } else {
+                // The first press closes the choices.
+                remote.press(.select, toMenu: "All")
+                remote.press(.menu)
+            }
+            remote.press(.menu, toMenu: "Browse")
+            remote.press(.right, to: "filter")
+            XCTAssertEqual(remote.spot("filter").label, back == 1 ? "Kick" : "Twitch and Kick")
+        }
+    }
+
     /// Opens the filter's menu and goes down to `name`. The system always starts on its first line.
     private func choose(_ name: String, in remote: Remote) {
         remote.press(.select, toMenu: "All")
         for next in ["Twitch", "Kick"] where name != "All" {
-            remote.press(.down)
-            // The system may lose a press while it still opens its menu.
-            if !remote.wait(for: 3, { remote.isInMenu(on: next) }) { remote.press(.down) }
-            remote.expectMenu(on: next)
+            remote.press(.down, toMenu: next)
             if next == name { break }
         }
         remote.press(.select)

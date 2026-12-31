@@ -101,7 +101,12 @@ struct TVPlacePage: View {
             }
             .background(colors.background)
             .ignoresSafeArea()
-            .background { BackPress { model.backWentDown() } }
+            .background {
+                BackPress(
+                    action: { model.backWentDown() },
+                    whenLost: model.isWatching || model.isOpening ? nil : { model.backWasLost() }
+                )
+            }
             .onMoveCommand { model.pressed($0) }
             .onExitCommand(perform: isCurrent ? model.back : nil)
             .onChange(of: focused) { _, spot in moved(to: spot) }
