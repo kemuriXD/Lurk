@@ -65,18 +65,21 @@ struct Remote {
         var row: CGRect?
         var looks: [TimeInterval] = []
         var hasClosed = false
+        func look(menusBefore: Int?) -> Bool {
+            // Before the look, which may show the page as it was before the menu came.
+            let hasOpened = menusBefore.map { menusOpened > $0 } ?? false
+            let start = Date()
+            let before = row
+            let found = focusedNames
+            looks.append(-start.timeIntervalSinceNow)
+            row = found.first { !$0.isSpot && $0.name == place }?.frame
+            hasClosed = hasOpened && found.contains(where: \.isSpot)
+            return hasClosed || (row != nil && row == before)
+        }
         func isThere(menusBefore: Int?) -> Bool {
-            wait {
-                // Before the look, which may show the page as it was before the menu came.
-                let hasOpened = menusBefore.map { menusOpened > $0 } ?? false
-                let start = Date()
-                let before = row
-                let found = focusedNames
-                looks.append(-start.timeIntervalSinceNow)
-                row = found.first { !$0.isSpot && $0.name == place }?.frame
-                hasClosed = hasOpened && found.contains(where: \.isSpot)
-                return hasClosed || (row != nil && row == before)
-            } && !hasClosed
+            let isDone = wait { look(menusBefore: menusBefore) }
+            // A row that only the last look has found may still grow, so it gets one more.
+            return (isDone || (row != nil && look(menusBefore: menusBefore))) && !hasClosed
         }
         var isOpen = isThere(menusBefore: pressed?.menusBefore)
         if hasClosed, let pressed {
@@ -160,13 +163,16 @@ struct Remote {
         return grey.max() ?? 0
     }
 
+    /// The last look begins after the time is up: one look at a busy machine can take all of it, and shows only what
+    /// was there before.
     func wait(for seconds: Double = 20, _ met: () -> Bool) -> Bool {
         let end = Date(timeIntervalSinceNow: seconds)
-        while !met() {
-            if Date() > end { return false }
+        while true {
+            let isLast = Date() > end
+            if met() { return true }
+            if isLast { return false }
             RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
         }
-        return true
     }
 }
 
