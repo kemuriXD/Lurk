@@ -25,6 +25,18 @@ final class TVSpotlightMessageTests: XCTestCase {
         remote.press(.up, toMenu: "Spotlight")
     }
 
+    /// The first row arrives after the ones below it.
+    func testAfterNothingAnsweredTheFocusIsWhereItCanBeSeen() {
+        let remote = Remote.spotlight("downAtFirst", on: "answer")
+        remote.press(.select, to: "watch")
+        XCTAssert(remote.wait { remote.app.staticTexts["Live now"].exists }, "The first row is not there")
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
+        remote.expect("watch")
+        remote.expectDrawn("watch")
+        remote.press(.down, to: first)
+        remote.expectDrawn(first)
+    }
+
     func testFailingAgainKeepsTheFocusOnTryAgain() {
         let remote = Remote.spotlight("staysDown")
         remote.press(.up, to: "try again")

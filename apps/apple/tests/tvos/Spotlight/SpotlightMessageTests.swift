@@ -87,4 +87,55 @@ struct SpotlightMessageTests {
         #expect(model.isWishOpen)
         #expect(model.wish.spot == .watch)
     }
+
+    /// Nothing answered at first. The rows then come in any order.
+    private func recovered(focus: TVSpot) async -> Task<Void, Never> {
+        feed.push(spotlightState([], page: Browse.LivePage.NotResponding(platform: nil)))
+        let following = await opened()
+        #expect(model.focused == .answer)
+        page.answer()
+        let first = spotlightRow("Just Chatting", chatting)
+        feed.push(spotlightState([first]))
+        await settle(until: { model.wish.spot == .watch })
+        model.focusMoved(to: .watch)
+        if focus != .watch { model.focusMoved(to: focus) }
+        feed.push(spotlightState([spotlightRow(nil, live), first]))
+        await settle(until: { page.shelves.rows.count == 2 })
+        return following
+    }
+
+    @Test func aRowThatArrivesAboveTheFirstComesIntoItsPlace() async {
+        let following = await recovered(focus: .watch)
+        defer { following.cancel() }
+        #expect(page.shelves.current?.id == "live")
+        #expect(model.focused == .watch)
+        #expect(model.canFocus(.watch))
+    }
+
+    /// Otherwise the system would put it on a card above the screen.
+    @Test func aRowThatArrivesWhileTheFocusIsOnItsWayLeavesWatchInReach() async {
+        feed.push(spotlightState([], page: Browse.LivePage.NotResponding(platform: nil)))
+        let following = await opened()
+        defer { following.cancel() }
+        page.answer()
+        let chattingRow = spotlightRow("Just Chatting", chatting)
+        feed.push(spotlightState([chattingRow]))
+        await settle(until: { model.wish.spot == .watch })
+        feed.push(spotlightState([spotlightRow(nil, live), chattingRow]))
+        await settle(until: { page.shelves.rows.count == 2 })
+        #expect(model.isWishOpen)
+        #expect(model.canFocus(.watch))
+        #expect(page.shelves.current?.id == "live")
+    }
+
+    @Test func aRowThatArrivesAboveTheOneInUseMovesNobody() async {
+        let card = spot("category:just chatting", chatting[2])
+        let following = await recovered(focus: card)
+        defer { following.cancel() }
+        let asked = model.wish
+        #expect(page.shelves.current?.id == "category:just chatting")
+        #expect(page.spot == card)
+        #expect(model.focused == card)
+        #expect(model.wish == asked)
+    }
 }

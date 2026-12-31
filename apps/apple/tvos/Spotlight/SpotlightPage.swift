@@ -103,7 +103,7 @@ final class SpotlightPage: TVPage {
     func follow() async {
         await feed.follow { state in
             snapshot = SpotlightSnapshot(state, after: snapshot)
-            shelves.update(snapshot.rows.map { .init(id: $0.id, cards: $0.channels.map(\.id)) })
+            shelves.update(snapshot.rows.map { .init(id: $0.id, cards: $0.channels.map(\.id)) }, isInUse: isInRows)
             didChange()
         }
     }

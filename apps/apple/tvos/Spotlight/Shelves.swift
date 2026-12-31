@@ -81,8 +81,9 @@ struct Shelves: Equatable {
     }
 
     /// Takes in new rows. The card with the focus keeps it wherever it is now, and so does the row. When either has
-    /// gone, the one in its place takes over.
-    mutating func update(_ new: [Content]) {
+    /// gone, the one in its place takes over. While nobody is in the rows, the first one is in its place, even when it
+    /// arrives after the others.
+    mutating func update(_ new: [Content], isInUse: Bool = true) {
         guard new != rows.map({ Content(id: $0.id, cards: $0.cards) }) else { return }
         let focused = current?.id
         let old = Dictionary(rows.map { ($0.id, $0) }) { first, _ in first }
@@ -95,7 +96,8 @@ struct Shelves: Equatable {
             return shelf
         }
         leftBehind = nil
-        let place = rows.firstIndex { $0.id == focused } ?? min(row, max(rows.count - 1, 0))
+        let same = rows.firstIndex { $0.id == focused } ?? min(row, max(rows.count - 1, 0))
+        let place = isInUse ? same : 0
         if place != row {
             leapt = true
             row = place

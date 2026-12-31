@@ -21,6 +21,7 @@
         private var picking: Task<Void, Never>?
         private var gone: Set<String> = []
         private var isDown: Bool
+        private var hasFirstRow = true
         /// `lateRows`: the last row that has been asked for. And also for `rowsAtTheFocus`: those that are here.
         private var asked = 1
         private var arrived: Set<Int> = [0, 1]
@@ -28,7 +29,8 @@
         init(_ start: SampleFeed.Start) {
             self.start = start
             isDown = [.oneDown, .staysDown].contains(start)
-            isWaiting = [.loading, .offline, .quiet].contains(start)
+            isWaiting = [.loading, .offline, .quiet, .downAtFirst].contains(start)
+            hasFirstRow = start != .downAtFirst
             if start == .rowsAtTheFocus { arriveAtTheFocus() }
         }
 
@@ -68,6 +70,12 @@
 
         func refresh() {
             moveOn()
+            guard start == .downAtFirst, !hasFirstRow else { return }
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                hasFirstRow = true
+                show()
+            }
         }
 
         func retry(_: Service) {
@@ -109,12 +117,13 @@
                 let page: Page =
                     switch start {
                     case .offline: Page.Offline.shared
+                    case .downAtFirst: Page.NotResponding(platform: nil)
                     case .quiet: Page.Quiet(on: nil, instead: nil)
                     default: Page.Loading.shared
                     }
                 return State(picked: nil, rows: [], page: page)
             }
-            let rows = (0...names.count).map { place in
+            let rows = ((hasFirstRow ? 0 : 1)...names.count).map { place in
                 let isHere =
                     switch start {
                     // Nothing below the first row arrives before the test says so.
