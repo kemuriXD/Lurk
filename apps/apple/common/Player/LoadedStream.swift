@@ -19,6 +19,10 @@ final class LoadedStream {
     /// The state the core was told last.
     var reported: apple.ApplePlayerState?
 
+    /// There is a picture of it. After the network has gone the layer says no, though the last one is still on screen.
+    var hasPicture: Bool { hadPicture || layer.isReadyForDisplay }
+    private var hadPicture = false
+
     /// AVPlayer gave up on the way, which its item's status doesn't show.
     private var hasBrokenOff = false
     private var breakOffError: NSError?
@@ -51,7 +55,11 @@ final class LoadedStream {
         onTick: @escaping @MainActor (LoadedStream) -> Void
     ) {
         let changed: @Sendable () -> Void = { [weak self] in
-            DispatchQueue.main.async { self.map(onChange) }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.hadPicture = self.hasPicture
+                onChange(self)
+            }
         }
         watches = [
             player.observe(\.timeControlStatus) { _, _ in changed() },

@@ -101,6 +101,7 @@ final class WatchModel {
     private func show(_ stream: Lurk.core.model.Stream) {
         isTaken = false
         hasPlayed = false
+        player.willChange()
         snapshot = WatchSnapshot(opening: stream)
     }
 

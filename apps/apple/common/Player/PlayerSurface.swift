@@ -29,6 +29,8 @@ struct PlayerSurface: UIViewRepresentable {
 /// Holds the layer of what plays and, for a moment, that of what comes next behind it.
 final class PlayerScreen: UIView {
     var onWindow: (() -> Void)?
+    /// It is on no page any more, if only for a moment.
+    var onLeave: (() -> Void)?
 
     func put(_ layer: CALayer, behind front: CALayer?) {
         withoutAnimation {
@@ -49,6 +51,7 @@ final class PlayerScreen: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         onWindow?()
+        if window == nil { onLeave?() }
     }
 
     private func withoutAnimation(_ change: () -> Void) {

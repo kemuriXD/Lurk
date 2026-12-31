@@ -39,9 +39,13 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     /// The load before it, while its picture is still the one on screen.
     private(set) var previous: LoadedStream?
 
-    /// The stream that was left, at a standstill, while its last picture goes back to the list.
+    /// The stream that was unloaded, at a standstill. Its last picture stays for as long as a page shows it, or until
+    /// the next stream has one: while the core reconnects, and while the preview goes back to the list.
     private(set) var left: LoadedStream?
+    /// From when the picture is on no page. It has none for a moment when another page takes it over.
     private static let leaving = Duration.milliseconds(500)
+    /// The next load shows something else, so there is nothing to bridge.
+    private var isChanging = false
 
     /// The last order, or what the system made of it.
     private var shouldPlay = false
@@ -89,7 +93,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     func load(id: Int32, address: String, play: Bool, behindLive: Double?) {
         log("load \(id)")
-        letGo()
+        isChanging = false
         keepPicture()
         shouldPlay = play
         recentPlays = 0
@@ -106,7 +110,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         }
         current = stream
         stream.player.isMuted = previous != nil
-        screen.put(stream.layer, behind: previous?.layer)
+        screen.put(stream.layer, behind: (previous ?? left)?.layer)
         stream.start(
             onChange: { [weak self] in self?.changed($0) },
             onStall: { [weak self] in self?.stalled($0) },
@@ -156,7 +160,6 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         wasPausedBySystem = false
         resumesAfterInterruption = false
         endDoubt()
-        letGo()
         keepLastPicture()
         previous?.close()
         previous = nil
@@ -166,14 +169,27 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         displayMode.giveBack()
     }
 
+    /// Another stream is about to be opened. The last picture of this one isn't kept for it.
+    func willChange() {
+        isChanging = true
+        letGo()
+    }
+
+    /// A try to reconnect that never had a picture leaves the one from before it.
     private func keepLastPicture() {
-        guard screen.window != nil, let shown = previous ?? current, shown.layer.isReadyForDisplay else { return }
+        guard screen.window != nil, !isChanging else { return letGo() }
+        guard let shown = previous ?? current, shown.hasPicture else { return }
+        letGo()
         shown.rest()
         left = shown
         if shown === previous { previous = nil } else { current = nil }
-        Task { [weak self, weak shown] in
+        screen.onLeave = { [weak self] in self?.letGoUnlessShown() }
+    }
+
+    private func letGoUnlessShown() {
+        Task { [weak self] in
             try? await Task.sleep(for: Self.leaving)
-            if let self, let shown, shown === self.left { self.letGo() }
+            if let self, self.screen.window == nil { self.letGo() }
         }
     }
 
@@ -188,7 +204,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     private func keepPicture() {
         guard let last = current else { return }
         current = nil
-        if previous == nil, !last.isOver, last.layer.isReadyForDisplay {
+        if previous == nil, !last.isOver, last.hasPicture {
             previous = last
         } else {
             last.close()
@@ -240,6 +256,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
             previous?.close()
             previous = nil
         }
+        if left != nil, stream.isReady(playing: shouldPlay) { letGo() }
         keepScreenOn()
         if stream.item.status == .readyToPlay, previous == nil { displayMode.ask(for: stream.item.asset) }
         guard !contradictsOrder(stream) else {
