@@ -58,6 +58,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.Duration
 
+private const val FRAME = 16L
 private val UPRIGHT = DpSize(412.dp, 915.dp)
 private val SIDEWAYS = DpSize(915.dp, 412.dp)
 
@@ -142,6 +143,31 @@ class WatchingTest {
             is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).find() }
             else -> null
         }
+
+    /** How long the picture is on its way after [press], by the test clock. */
+    private fun flightAfter(press: () -> Unit): Long {
+        press()
+        var count = 0
+        repeat(40) {
+            frames(1)
+            if (flying() != null) count++
+        }
+        return count * FRAME
+    }
+
+    @Test
+    fun theWayToThePlayerAndBackTakesAQuarterOfASecond() {
+        show()
+
+        val there = flightAfter { compose.onNode(row(0)).performClick() }
+        engine.emit(EngineState.Playing)
+        settle()
+        val back = flightAfter { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() } }
+
+        // With the few frames it takes to set off.
+        assertTrue("$there", there in 240L..240L + 4 * FRAME)
+        assertTrue("$back", back in 240L..240L + 4 * FRAME)
+    }
 
     @Test
     fun aChannelInTheListOpensAndPlays() {
