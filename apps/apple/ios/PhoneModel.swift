@@ -35,7 +35,7 @@ final class PhoneModel {
     ) {
         self.live = live
         self.watch = watch
-        let flight = flight ?? PreviewFlight()
+        let flight = flight ?? PreviewFlight(length: 0.24)
         self.flight = flight
         self.now = now
         flight.player = watch.player

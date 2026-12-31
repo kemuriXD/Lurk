@@ -65,6 +65,19 @@ struct FlightTests {
         phone.live.open(try #require(phone.live.snapshot.rows.dropFirst(Self.pressed).first))
     }
 
+    @Test func thePhoneOpensAndClosesInLessTime() {
+        let flight = PhoneModel(live: LiveModel(feed: list), watch: WatchModel(feed: feed, player: player)).flight
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let card = CGRect(x: 20, y: 500, width: 132, height: 74)
+        flight.open(from: card, picture: nil, channel: "a", at: start)
+        #expect(flight.look(at: start + 0.23).frame(over: Self.video) != Self.video)
+        #expect(flight.look(at: start + 0.24).frame(over: Self.video) == Self.video)
+        flight.close(to: card, at: start + 1)
+        #expect(flight.look(at: start + 1.23).frame(over: Self.video) != card)
+        #expect(flight.look(at: start + 1.24).frame(over: Self.video) == card)
+        flight.forget()
+    }
+
     @Test func opensFromTheCardThatWasPressed() async throws {
         let (phone, screen) = try await page()
         defer { screen.close() }
