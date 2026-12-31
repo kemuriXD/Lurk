@@ -37,12 +37,37 @@ extension View {
         accessibilityElement(children: .contain).focusSection()
     }
 
-    /// Moves a list, or a row of it, as one.
+    /// Moves a list, or a row of it. For the focus it is at its end at once, and only its picture slides there.
     ///
-    /// Without the group every button moves on its own, and those off the screen are at their end at once. Until the
-    /// others have followed, the next row lies on the one with the focus, and a quick press goes one too far.
+    /// The system goes by where things are when a press comes. Halfway, Watch would be under the card that comes down
+    /// to it, and a quick press up would find nothing and open the menu, or go back to that card.
     func slid(across: CGFloat = 0, down: CGFloat = 0) -> some View {
-        geometryGroup().offset(x: across, y: down)
+        let end = CGSize(width: across, height: down)
+        return modifier(AtItsEnd(end: end)).modifier(
+            SlidingPicture(now: end.animatableData, end: end).ignoredByLayout())
+    }
+}
+
+/// Has nothing to animate.
+private struct AtItsEnd: GeometryEffect {
+    let end: CGSize
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: end.width, y: end.height))
+    }
+}
+
+private struct SlidingPicture: GeometryEffect {
+    var now: CGSize.AnimatableData
+    let end: CGSize
+
+    var animatableData: CGSize.AnimatableData {
+        get { now }
+        set { now = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: now.first - end.width, y: now.second - end.height))
     }
 }
 

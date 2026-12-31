@@ -146,6 +146,18 @@ final class TVSpotlightTests: XCTestCase {
         remote.expectTop(of: below(1), at: top)
     }
 
+    /// The second press comes while the row still slides down from where Watch is.
+    func testTwoQuickPressesUpFromTheSecondRowLandOnWatch() {
+        let remote = Remote.spotlight("busy")
+        for _ in 0..<3 {
+            remote.press(.down, to: live(0))
+            remote.press(.down, to: below(1))
+            remote.expectTop(of: below(1), at: top)
+            remote.press(.up, times: 2)
+            remote.expect("watch")
+        }
+    }
+
     func testQuickPressesAlongARowAreOneCardEach() {
         for start in ["channels", "busy"] {
             let remote = Remote.spotlight(start)
