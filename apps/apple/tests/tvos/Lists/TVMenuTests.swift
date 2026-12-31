@@ -76,6 +76,7 @@ struct TVMenuTests {
         // The system finds nothing else to give the focus to.
         #expect(!ids.contains { model.canFocus(.card($0)) })
         #expect(model.back == nil)
+        model.focusFound()
         await settle(until: { model.canFocus(.card(ids[0])) })
         #expect(ids.filter { model.canFocus(.card($0)) } == [ids[0]])
     }
@@ -89,14 +90,40 @@ struct TVMenuTests {
         model.pressed(.left)
         await settle(for: 0.1)
         #expect(!model.hasMenu)
-        // Told only after the focus has moved: that press has done its work.
+        // Told only after the focus has moved, on a slow device much later: that press has done its work.
+        model.focusFound(byPress: true)
         model.focusMoved(to: .card(ids[6]))
+        await settle(for: 0.25)
         model.pressed(.left)
         await settle(for: 0.1)
         #expect(!model.hasMenu)
         model.pressed(.left)
         await settle(until: { model.hasMenu })
         #expect(model.hasMenu)
+    }
+
+    @Test func thePressRightAfterTheFocusCameByItselfCounts() async {
+        let model = TVModel(feed, hasMenu: false)
+        let following = await model.opened()
+        defer { following.cancel() }
+        model.pressed(.left)
+        await settle(until: { model.hasMenu })
+        #expect(model.menu == 1)
+    }
+
+    /// The system shows the card with the focus a little before the page is told.
+    @Test func aPressBeforeThePageKnowsOfItsFocusCountsOnceItDoes() async {
+        let model = TVModel(feed, hasMenu: false)
+        model.openingEnded()
+        let following = Task { await model.browse.live.follow() }
+        defer { following.cancel() }
+        await settle(until: { model.wish.number > 0 })
+        model.pressed(.left)
+        await settle(for: 0.2)
+        #expect(!model.hasMenu)
+        model.focusMoved(to: model.wish.spot)
+        await settle(until: { model.hasMenu })
+        #expect(model.menu == 1)
     }
 
     /// Its button is on the screen as long as the page is at its top.
@@ -110,6 +137,8 @@ struct TVMenuTests {
         let back = try #require(model.back)
         back()
         #expect(model.menu == before + 1 && model.isMenuOpen)
+        // A slow device needs a while for its menu.
+        await settle(for: 0.8)
         #expect(!model.canFocus(.card(ids[22])))
         model.focusFound()
         #expect(model.canFocus(.card(ids[22])))

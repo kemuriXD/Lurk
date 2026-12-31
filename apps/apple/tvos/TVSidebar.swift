@@ -20,10 +20,6 @@ struct TVMenu: View {
             }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { news in
-            let context = news.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext
-            if context?.nextFocusedItem != nil { model.focusFound() }
-        }
         .modifier(MenuTop())
     }
 }

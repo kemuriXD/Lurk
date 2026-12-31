@@ -52,7 +52,8 @@ final class TVModel {
 
     /// How often the system put the focus elsewhere since the last wish.
     @ObservationIgnored private var detours = 0
-    @ObservationIgnored private var movedAt = ContinuousClock.now
+    /// When a press in a direction moved the focus. nil once the app was told of that press.
+    @ObservationIgnored private var movedAt: ContinuousClock.Instant?
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private var absence = Absence()
 
@@ -103,7 +104,6 @@ final class TVModel {
     /// The system may put the focus somewhere of its own choice when what had it goes away. That doesn't count while
     /// a wish is open, but the focus isn't fought over for ever.
     func focusMoved(to spot: TVSpot?) {
-        movedAt = .now
         if isWishOpen, spot != wish.spot, detours < 5 {
             detours += 1
             return
@@ -149,18 +149,21 @@ final class TVModel {
         giveAway()
     }
 
-    /// Leaves the system no place for the focus but its menu, until it is there.
+    /// Leaves the system no place for the focus but its menu, until it is there. A slow device needs a second for it.
     private func giveAway() {
         givesAway = true
+        let opened = menu
         Task {
-            try? await Task.sleep(for: .milliseconds(500))
-            givesAway = false
+            // Should it never come, the page isn't lost.
+            try? await Task.sleep(for: .seconds(4))
+            if menu == opened { givesAway = false }
         }
     }
 
-    /// Something has the focus. If it isn't on the page, that is the menu, and the next press may lead back. The page
-    /// is told of its own only a little later.
-    func focusFound() {
+    /// Something has the focus, because of a press in a direction or by itself. If it isn't on the page, that is the
+    /// menu, and the next press may lead back. The page is told of its own only a little later.
+    func focusFound(byPress: Bool = false) {
+        if byPress { movedAt = .now }
         givesAway = false
         mayBeInMenu(after: .milliseconds(60))
     }
@@ -177,19 +180,32 @@ final class TVModel {
 
     /// Told of every press in a direction, after the system has done with it. Some lead nowhere that should.
     func pressed(_ way: MoveCommandDirection) {
-        guard !isWatching, let from = focused, ContinuousClock.now - movedAt > .milliseconds(80) else { return }
-        guard let instead = instead(of: way) else { return }
+        // One that moved the focus has done its work, unless the button was held and there was nowhere left to go.
+        let hasMoved = movedAt.map { ContinuousClock.now - $0 < .milliseconds(500) } ?? false
+        movedAt = nil
+        // What the focus is on its way to can already be seen to have it.
+        guard !isWatching, !hasMoved, let from = focused ?? (isWishOpen ? wish.spot : nil),
+            let instead = instead(of: way, from: from)
+        else { return }
         Task {
             try? await Task.sleep(for: .milliseconds(30))
-            if focused == from, !isWishOpen { instead() }
+            await focusComes()
+            if focused == from, !isWatching { instead() }
         }
     }
 
-    private func instead(of way: MoveCommandDirection) -> (() -> Void)? {
+    /// Waits for the focus if it is on its way.
+    private func focusComes() async {
+        for _ in 0..<150 where !Task.isCancelled && (focused == nil || isWishOpen) {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    private func instead(of way: MoveCommandDirection, from spot: TVSpot) -> (() -> Void)? {
         switch way {
         case .left where !hasMenu && page.isBesideMenu:
             return openMenu
-        case .up where focused == .tryAgain && page.above == .menu:
+        case .up where spot == .tryAgain && page.above == .menu:
             // The menu's button is beside it, and not above.
             return openMenu
         case .up where hasMenu && Self.helpsUp:

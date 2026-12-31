@@ -56,6 +56,11 @@ struct TVFrame: View {
         // The menu fades in over the page as it was.
         .animation(.easeOut(duration: 0.2), value: model.menu)
         .frame(width: TVWatch.size.width, height: TVWatch.size.height)
+        .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { news in
+            let context = news.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext
+            guard let context, context.nextFocusedItem != nil else { return }
+            model.focusFound(byPress: !context.focusHeading.isEmpty)
+        }
     }
 
     private struct Layer: View {
