@@ -49,6 +49,12 @@ struct Brightness {
         return (ink + 0.05) / (found[found.count / 2] + 0.05)
     }
 
+    func isWhite(at point: CGPoint) -> Bool {
+        let column = Int(point.x * scale)
+        let line = Int(point.y * scale)
+        return (0..<width).contains(column) && (0..<height).contains(line) && points[line * width + column] > 0.8
+    }
+
     /// Where what has the focus, which is white, begins and ends along a line.
     func white(at line: Int, in columns: Range<Int>) -> ClosedRange<CGFloat>? {
         let line = Int(CGFloat(line) * scale)
