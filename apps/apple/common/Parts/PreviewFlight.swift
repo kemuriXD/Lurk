@@ -33,7 +33,6 @@ final class PreviewFlight {
         func corner(of card: CGFloat) -> CGFloat { card * (1 - way) }
     }
 
-    private static let length = 0.32
     private static let fade = 0.15
 
     private(set) var isFlying = false
@@ -51,15 +50,18 @@ final class PreviewFlight {
     private var way = Leg(at: 0)
     private var presence = Leg(at: 1)
     @ObservationIgnored private var landing: Task<Void, Never>?
+    /// How long the whole way takes.
+    @ObservationIgnored private let length: Double
     @ObservationIgnored private let atOnce: Bool
     @ObservationIgnored private let clock: any FlightClock
     @ObservationIgnored private let lessMotion: () -> Bool
 
     /// `atOnce`: without a way at all. A test that looks at it on the way has a `clock` of its own.
     init(
-        atOnce: Bool = false, clock: (any FlightClock)? = nil,
+        length: Double = 0.32, atOnce: Bool = false, clock: (any FlightClock)? = nil,
         lessMotion: @escaping () -> Bool = { UIAccessibility.isReduceMotionEnabled }
     ) {
+        self.length = length
         self.atOnce = atOnce
         self.clock = clock ?? WallClock()
         self.lessMotion = lessMotion
@@ -88,11 +90,11 @@ final class PreviewFlight {
         self.picture = picture
         self.channel = channel
         if turnsRound {
-            way = leg(from: way.value(at: time), to: 1, at: time, in: Self.length)
+            way = leg(from: way.value(at: time), to: 1, at: time, in: length)
             presence = leg(from: presence.value(at: time), to: 1, at: time, in: Self.fade)
         } else if let card, !lessMotion() {
             self.card = card
-            way = leg(from: 0, to: 1, at: time, in: Self.length)
+            way = leg(from: 0, to: 1, at: time, in: length)
             presence = Leg(at: 1)
         } else {
             self.card = nil
@@ -109,7 +111,7 @@ final class PreviewFlight {
         isOpen = false
         if let card, !lessMotion() {
             self.card = card
-            way = leg(from: way.value(at: time), to: 0, at: time, in: Self.length)
+            way = leg(from: way.value(at: time), to: 0, at: time, in: length)
         } else {
             fadeAway(at: time)
         }
