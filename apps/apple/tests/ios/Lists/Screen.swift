@@ -48,6 +48,9 @@ struct Screen {
         comparePicture(window.pictureAtRest(scale: 2), name, testName: testName, file: file)
     }
 
+    /// One of the system's menus is open, and no longer on its way.
+    var showsMenu: Bool { host.presentedViewController.map { !$0.isBeingPresented } ?? false }
+
     func close() {
         window.isHidden = true
         window.rootViewController = nil

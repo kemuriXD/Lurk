@@ -52,10 +52,13 @@ struct ListPictures {
     }
 
     @Test func filterOpen() async throws {
-        try await page(liveState(channels), "I6-filter") { _, phone in
+        try await page(liveState(channels), "I6-filter") { screen, phone in
+            // Where the menu comes late, the system never ends its movement and keeps the glass it moves with.
+            UIView.setAnimationsEnabled(false)
+            defer { UIView.setAnimationsEnabled(true) }
             phone.live.isChoosingFilter = true
-            // The system's menu still moves a little for almost two seconds.
-            await settle(for: 2.5)
+            await settle(until: { screen.showsMenu }, for: 20)
+            try #require(screen.showsMenu, "The menu didn't open")
         }
     }
 

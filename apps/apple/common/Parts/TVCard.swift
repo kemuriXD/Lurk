@@ -15,14 +15,16 @@ struct TVCard: View {
     private enum Size {
         static let corner = Tokens.Space.TV.pictureCorner.onTV
         static let inset = CGFloat(7).onTV
+        static let line = CGFloat(3).onTV
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CGFloat(9).onTV) {
-            // The system lifts it.
+            // The system lifts it, or where nothing may move, a line goes around it.
             picture
                 .hoverEffect(.highlight, isEnabled: !reduceMotion)
                 .brightness(isFocused && reduceMotion ? 0.15 : 0)
+                .overlay { if isFocused && reduceMotion { outline } }
             HStack(spacing: CGFloat(9).onTV) {
                 Avatar(address: row.avatar, channel: row.id, side: CGFloat(34).onTV)
                 about
@@ -38,6 +40,13 @@ struct TVCard: View {
             .clipShape(RoundedRectangle(cornerRadius: Size.corner))
             .placed(place)
             .overlay(alignment: .bottom) { numbers }
+    }
+
+    /// Outside of the picture, so that it covers nothing.
+    private var outline: some View {
+        RoundedRectangle(cornerRadius: Size.corner + Size.line)
+            .strokeBorder(.white, lineWidth: Size.line)
+            .padding(-Size.line)
     }
 
     private var numbers: some View {
