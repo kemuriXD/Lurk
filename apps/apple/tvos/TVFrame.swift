@@ -42,6 +42,8 @@ struct TVRoot<Stream: View>: View {
 struct TVFrame: View {
     let model: TVModel
 
+    /// The system takes no press in a menu that can't be seen at all, so it is there a little from the start.
+    private static let appearing = AnyTransition.modifier(active: Seen(part: 0.02), identity: Seen(part: 1))
     /// Goes when the new one covers it.
     private static let covered = AnyTransition.opacity.animation(.linear(duration: 0.01).delay(0.25))
 
@@ -49,7 +51,7 @@ struct TVFrame: View {
         ZStack {
             ForEach([model.menu], id: \.self) { number in
                 Layer(model: model, number: number)
-                    .transition(.asymmetric(insertion: .opacity, removal: Self.covered))
+                    .transition(.asymmetric(insertion: Self.appearing, removal: Self.covered))
                     .zIndex(Double(number))
             }
         }
@@ -61,6 +63,12 @@ struct TVFrame: View {
             guard let context, context.nextFocusedItem != nil else { return }
             model.focusFound(byPress: !context.focusHeading.isEmpty)
         }
+    }
+
+    private struct Seen: ViewModifier {
+        let part: Double
+
+        func body(content: Content) -> some View { content.opacity(part) }
     }
 
     private struct Layer: View {

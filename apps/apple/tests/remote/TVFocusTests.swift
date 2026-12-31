@@ -103,6 +103,14 @@ final class TVFocusTests: XCTestCase {
         remote.press(.right, to: "filter")
     }
 
+    /// While the menu still fades in.
+    func testAPressRightAfterTheMenuHasOpenedCounts() {
+        let remote = Remote("channels", on: card(0))
+        remote.press(.left)
+        XCTAssert(remote.wait { remote.isInMenu(on: "Browse") })
+        remote.press(.up, toMenu: "Following")
+    }
+
     /// Its choices take a moment to close, and nothing on the page has the focus until they have.
     func testBackWhileTheFilterClosesOpensTheMenu() {
         for back in 1...2 {
