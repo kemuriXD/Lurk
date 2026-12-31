@@ -15,8 +15,15 @@ struct ServiceMessage: View {
                 .focusGroup()
                 .padding(.leading, Tokens.Space.TV.contentStart.onTV)
                 .padding(.top, top.onTV)
-                .transition(.opacity)
+                .transition(.modifier(active: Leaving(isGone: true), identity: Leaving(isGone: false)))
         }
+    }
+
+    /// It fades, but takes no press any more from the moment it is over. The focus would go down with it.
+    private struct Leaving: ViewModifier {
+        let isGone: Bool
+
+        func body(content: Content) -> some View { content.opacity(isGone ? 0 : 1).disabled(isGone) }
     }
 }
 
