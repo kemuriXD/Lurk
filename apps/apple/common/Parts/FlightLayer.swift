@@ -81,7 +81,7 @@ private struct FlyingPreview: View {
     var body: some View {
         ZStack {
             Picture(address: flight.picture, channel: flight.channel)
-            if !flight.isOpen, let player = flight.player { PlayerSurface(player: player) }
+            if !flight.isOpen, flight.hasVideo, let player = flight.player { PlayerSurface(player: player) }
         }
     }
 }

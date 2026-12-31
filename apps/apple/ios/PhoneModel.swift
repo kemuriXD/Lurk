@@ -54,6 +54,7 @@ final class PhoneModel {
 
     /// Sideways the list isn't where the preview could go: it still lies there upright.
     private func streamClosed() {
+        flight.hasVideo = watch.leftVideo
         flight.close(to: isSideways ? nil : watch.left.flatMap { place(of: $0.channel.id) })
     }
 

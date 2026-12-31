@@ -43,8 +43,10 @@ final class PreviewFlight {
     private(set) var channel: String?
     /// The card it goes to or comes from.
     private(set) var card: CGRect?
-    /// Whose last picture is shown on the way back.
+    /// Whose last picture is shown on the way back, if it `hasVideo`. Otherwise it is of another stream, or the page
+    /// showed the preview by then.
     @ObservationIgnored var player: LurkPlayer?
+    var hasVideo = false
 
     private var way = Leg(at: 0)
     private var presence = Leg(at: 1)

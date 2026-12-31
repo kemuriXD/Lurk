@@ -23,6 +23,8 @@ final class WatchModel {
     private(set) var isAway = false
     /// The stream that was closed last, as it stood then.
     @ObservationIgnored private(set) var left: WatchSnapshot?
+    /// Whether that one was on screen with a picture of the video.
+    @ObservationIgnored private(set) var leftVideo = false
     /// Shows the picture. A page only places its `PlayerSurface`.
     @ObservationIgnored let player: LurkPlayer
     /// Told when the stream is closed, whoever closed it.
@@ -69,6 +71,7 @@ final class WatchModel {
     func close() {
         guard isOpen else { return }
         left = snapshot
+        leftVideo = hasPlayed && left?.stage.isOver == false
         snapshot = nil
         feed.send(Lurk.feature.player.WatchIntent.Close.shared)
         onClose()
