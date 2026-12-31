@@ -24,6 +24,8 @@ final class LoadedStream {
     private var breakOffError: NSError?
     private var seeks = 0
     private var ownOffset: CMTime?
+    /// A distance from live that waits until the picture moves again. The inner nil: AVPlayer's own.
+    private var waitingDistance: Double??
     private var watches: [NSKeyValueObservation] = []
     private var notices: [any NSObjectProtocol] = []
     private var clock: Any?
@@ -101,6 +103,8 @@ final class LoadedStream {
     func seekToLive() {
         // AVFoundation ends the app over a seek before the item is ready. It starts at live anyway.
         guard item.status == .readyToPlay else { return }
+        // It jumps anyway, and then to the distance asked for last.
+        if let distance = waitingDistance { setDistance(distance) }
         seeks += 1
         item.seek(to: .positiveInfinity) { [weak self] _ in
             DispatchQueue.main.async { self?.seeks -= 1 }
@@ -108,13 +112,33 @@ final class LoadedStream {
     }
 
     /// Counts for the start and for every jump to live after this.
+    ///
+    /// Not while AVPlayer has nothing to play: it would jump back to that distance, into what it has shown already,
+    /// and the systems before 27 lose track of it there. They say that it plays with nothing left to show, and stay
+    /// that way when the network is back. A stall adds to the distance by itself.
     func setBehindLive(_ seconds: Double?) {
-        if let seconds {
+        waitingDistance = .some(seconds)
+        catchUpWithDistance()
+    }
+
+    /// To be called as time goes on.
+    func catchUpWithDistance() {
+        if let distance = waitingDistance, !isStuck { setDistance(distance) }
+    }
+
+    private func setDistance(_ distance: Double?) {
+        waitingDistance = nil
+        if let seconds = distance {
             if ownOffset == nil { ownOffset = item.configuredTimeOffsetFromLive }
             item.configuredTimeOffsetFromLive = CMTime(seconds: seconds, preferredTimescale: 600)
         } else if let ownOffset {
             item.configuredTimeOffsetFromLive = ownOffset
         }
+    }
+
+    private var isStuck: Bool {
+        item.status == .readyToPlay && player.timeControlStatus != .paused
+            && (player.timeControlStatus == .waitingToPlayAtSpecifiedRate || item.isPlaybackBufferEmpty)
     }
 
     /// Silent at once, and nothing of it is kept.

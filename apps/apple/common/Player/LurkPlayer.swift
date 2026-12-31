@@ -301,6 +301,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     }
 
     private func tick(_ stream: LoadedStream) {
+        stream.catchUpWithDistance()
         // This comes every second while it plays, but at the start as well, which is too early.
         if doubt == nil, stream.player.timeControlStatus == .playing, playedAt.duration(to: .now) > .seconds(1) {
             recentPlays = 0
