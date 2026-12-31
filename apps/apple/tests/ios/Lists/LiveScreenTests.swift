@@ -14,7 +14,7 @@ struct LiveScreenTests {
         phone.openingEnded()
         let screen = try Screen(PhoneRoot(model: phone).environment(\.holdsStill, true))
         await settle(until: { phone.live.snapshot.rows.count == feed.current.streams.count })
-        await settle(for: 0.3)
+        await screen.rest()
         return screen
     }
 
@@ -41,21 +41,20 @@ struct LiveScreenTests {
         #expect(screen.controls().contains { $0.label == ofBrowse })
         #expect(!screen.controls().contains { $0.label == ofFollowing })
         phone.tab = .following
-        await settle(for: 0.3)
+        await settle(until: { screen.has(ofFollowing) && !screen.has(ofBrowse) }, for: 20)
         #expect(screen.controls().contains { $0.label == ofFollowing })
         #expect(!screen.controls().contains { $0.label == ofBrowse })
         #expect(screen.controls().contains { $0.label == "Browse" })
     }
 
     @Test func voiceOverReadsNothingBehindTheOpening() async throws {
-        let edges = PhoneEdges(EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
         let phone = phone()
-        let screen = try Screen(PhoneFrame(model: phone, edges: edges))
+        let screen = try Screen(PhoneFrame(model: phone))
         defer { screen.close() }
         await settle(for: 0.3)
         #expect(screen.controls().isEmpty)
         phone.openingEnded()
-        await settle(for: 0.3)
+        await settle(until: { screen.has("Browse") }, for: 20)
         #expect(screen.controls().contains { $0.label == "Browse" })
     }
 
@@ -74,13 +73,16 @@ struct LiveScreenTests {
         let screen = try await shown(phone)
         defer { screen.close() }
         try await screen.scroll(to: 800)
+        // Before 26 the title gets smaller then, and the list moves by as much.
+        let place = try screen.list().contentOffset.y
         phone.tab = .following
         await settle(until: { !feed.isFollowed })
         #expect(!feed.isFollowed)
         phone.tab = .browse
         await settle(until: { feed.isFollowed })
         await settle(for: 0.3)
-        #expect(try screen.list().contentOffset.y == 800)
+        let offset = try screen.list().contentOffset.y
+        #expect(offset == place)
     }
 
     @Test func aNewOrderDoesNotMoveWhatIsBeingRead() async throws {
@@ -111,7 +113,32 @@ struct LiveScreenTests {
         feed.push(liveState([sampleStream("Newcomer", viewers: 20000)] + sampleStreams(30)))
         await settle(until: { phone.live.snapshot.rows.count == 31 })
         await settle(for: 0.5)
-        #expect(try screen.list().contentOffset.y == 0)
+        #expect(try screen.list().isAtTop)
+    }
+
+    /// What went wrong comes down from under the page switch while the list makes room, and goes the same way.
+    @Test func aNoticeComesInAndTheListMakesRoom() async throws {
+        let phone = phone()
+        phone.openingEnded()
+        let room = HandMovement()
+        let screen = try Screen(PhoneRoot(model: phone).environment(\.movement, room.animation))
+        defer { screen.close() }
+        await settle(until: { phone.live.snapshot.rows.count == 30 })
+        await settle(for: 0.5)
+        for failed in [Lurk.core.model.Platform.KICK, nil] {
+            let first = try screen.firstPicture()
+            let way: CGFloat = failed == nil ? -80 : 80
+            for progress in [0.5, 1] {
+                room.progress = progress
+                if progress < 1 {
+                    let page = Browse.LivePage.Channels(notResponding: failed)
+                    feed.push(liveState(sampleStreams(30), page: page))
+                }
+                let place = first + way * progress
+                await settle(until: { (try? abs(screen.firstPicture() - place) < 1) ?? false }, for: 20)
+                #expect(try abs(screen.firstPicture() - place) < 1)
+            }
+        }
     }
 
     @Test func isBroughtToTheTopEachTimeItIsAskedTo() async throws {
@@ -121,8 +148,8 @@ struct LiveScreenTests {
         for _ in 0..<2 {
             try await screen.scroll(to: 900)
             phone.live.toTop()
-            await settle(until: { (try? screen.list().contentOffset.y) == 0 })
-            #expect(try screen.list().contentOffset.y == 0)
+            await settle(until: { (try? screen.list().isAtTop) == true })
+            #expect(try screen.list().isAtTop)
         }
     }
 
@@ -167,9 +194,9 @@ struct LiveScreenTests {
     @Test func theScreenLeavesTheTopAndBottomAsDrawn() {
         let notched = PhoneEdges(EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0))
         #expect(notched.top == 62)
-        #expect(notched.bottom == 28)
+        #expect(FloatingBar18.gap(over: 34) == 18)
         let small = PhoneEdges(EdgeInsets(top: 20, leading: 0, bottom: 0, trailing: 0))
         #expect(small.top == 32)
-        #expect(small.bottom == 16)
+        #expect(FloatingBar18.gap(over: 0) == 12)
     }
 }

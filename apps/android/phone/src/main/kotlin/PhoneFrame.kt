@@ -1,9 +1,11 @@
 package io.github.kemurixd.lurk.android.phone
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,10 +40,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
+import androidx.compose.ui.zIndex
 import io.github.kemurixd.lurk.android.common.ui.EDGE_ALPHA
+import io.github.kemurixd.lurk.android.common.ui.Fading
+import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.TabBar
 import io.github.kemurixd.lurk.android.common.ui.TabItem
 import io.github.kemurixd.lurk.android.common.ui.label
+import io.github.kemurixd.lurk.android.common.ui.pressed
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
@@ -82,20 +89,17 @@ fun PhoneFrame(
     }
     BackHandler(places.place == Place.FOLLOWING) { places.place = Place.BROWSE }
     Box(modifier.fillMaxSize().background(Tokens.color.background)) {
-        when (places.place) {
-            Place.BROWSE -> {
-                LiveScreen(live, onIntent, select, onOpenStream, places.liveList, room)
-            }
-
-            Place.FOLLOWING -> {
-                FollowingScreen(room, onBrowse = { places.place = Place.BROWSE })
-            }
+        Page(Place.BROWSE, places) {
+            // A tap meant for the page that is coming doesn't open a stream of the one that goes.
+            val open = { stream: Stream -> if (places.place == Place.BROWSE) onOpenStream(stream) }
+            LiveScreen(live, onIntent, select, open, places.liveList, room)
         }
+        Page(Place.FOLLOWING, places) { FollowingScreen(room, onBrowse = { places.place = Place.BROWSE }) }
         Bottom(
             places = places,
             // Without a connection there is nothing to filter.
             filter = live.filter.takeIf { places.place == Place.BROWSE && live.page.canBeFiltered() },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f),
             below = below,
         )
         if (places.filterSheet) {
@@ -109,6 +113,19 @@ fun PhoneFrame(
             )
         }
     }
+}
+
+private const val CROSS_MILLIS = 150
+
+/** One of the pages. It gives way to the next one by fading, both at the same time. */
+@Composable
+private fun Page(
+    place: Place,
+    places: PhonePlaces,
+    content: @Composable () -> Unit,
+) {
+    val isHere = places.place == place
+    Fading(isHere, CROSS_MILLIS, CROSS_MILLIS, Modifier.zIndex(if (isHere) 1f else 0f), content)
 }
 
 private fun LivePage.canBeFiltered(): Boolean =
@@ -157,13 +174,15 @@ private fun FilterButton(
     val colors = Tokens.color
     val name = filter.name()
     val said = stringResource(R.string.filter_label, name)
+    val presses = remember { MutableInteractionSource() }
     Row(
         Modifier
+            .pressed(presses, Press.BUTTON)
             .heightIn(min = SpaceTokens.Phone.touch)
             .clip(CircleShape)
             .background(colors.surface)
             .border(1.dp, colors.text.copy(alpha = EDGE_ALPHA), CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(presses, LocalIndication.current, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = said }
             .padding(start = 17.dp, end = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp),

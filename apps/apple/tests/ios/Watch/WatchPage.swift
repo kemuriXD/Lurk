@@ -26,17 +26,20 @@ struct WatchPage {
 
     init(
         _ stream: Lurk.core.model.Stream = sampleStream(), feed: FakeWatchFeed? = nil, player: LurkPlayer? = nil,
-        size: CGSize = upright, still: Bool = true
+        size: CGSize = upright, still: Bool = true, look: GlassLook? = nil, flight: PreviewFlight? = nil
     ) async throws {
         self.feed = feed ?? FakeWatchFeed()
         self.player = player ?? LurkPlayer(engine: FakeEngine())
         let watch = WatchModel(feed: self.feed, player: self.player)
-        phone = PhoneModel(live: LiveModel(feed: FakeFeed(liveState(sampleStreams(30)))), watch: watch)
+        phone = PhoneModel(
+            live: LiveModel(feed: FakeFeed(liveState(sampleStreams(30)))), watch: watch,
+            flight: flight ?? PreviewFlight(atOnce: still)
+        )
         phone.openingEnded()
         let isUpright = size.height > size.width
         screen = try Screen(
-            PhoneRoot(model: phone).environment(\.holdsStill, still), size: size, top: isUpright ? 62 : 0,
-            bottom: isUpright ? 34 : 20, sides: isUpright ? 0 : 62
+            PhoneRoot(model: phone).environment(\.holdsStill, still).environment(\.glassLook, look), size: size,
+            top: isUpright ? 62 : 0, bottom: isUpright ? 34 : 20, sides: isUpright ? 0 : 62
         )
         // Nobody taps a list that isn't there yet.
         await settle(until: { [self] in phone.live.snapshot.rows.count == 30 })
@@ -50,13 +53,13 @@ struct WatchPage {
             phone.watch.snapshot?.stage == WatchStage(state.view)
                 && phone.watch.snapshot?.hasControlsUp == state.controls
         })
-        await settle(for: 0.3)
+        await screen.rest()
     }
 
     func turn(_ size: CGSize) async {
         screen.window.frame = CGRect(origin: .zero, size: size)
         screen.window.layoutIfNeeded()
-        await settle(for: 0.3)
+        await screen.rest()
     }
 
     func labels() -> [String] { screen.controls().map(\.label) }

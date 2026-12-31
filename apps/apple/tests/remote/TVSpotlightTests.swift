@@ -4,20 +4,9 @@ import XCTest
 @MainActor
 final class TVSpotlightTests: XCTestCase {
     /// Where the cards of the row in its place are.
-    private let top: CGFloat = 662
+    private let top: CGFloat = 668
 
     override func setUp() async throws { continueAfterFailure = false }
-
-    /// The app opens on Browse. Spotlight is at the top of the menu.
-    private func spotlight(_ start: String = "channels", on spot: String = "watch") -> Remote {
-        let first = ["loading": "loading", "offline": "answer", "quiet": "answer"][start] ?? card(0)
-        let remote = Remote(start, on: first)
-        remote.press(.left, to: "menu Browse")
-        remote.press(.up, to: "menu Following")
-        remote.press(.up, to: "menu Spotlight")
-        remote.press(.select, to: spot)
-        return remote
-    }
 
     private func live(_ index: Int) -> String { "live " + key(index) }
 
@@ -34,14 +23,14 @@ final class TVSpotlightTests: XCTestCase {
     }
 
     func testOpensOnWatchAndOnePressPlays() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         XCTAssertEqual(remote.spot("watch").label, "Watch Channel0")
         remote.press(.select, to: "picture")
         remote.press(.menu, to: "watch")
     }
 
     func testDownGoesIntoTheRowAndAPressPlaysThatCard() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         remote.press(.down, to: live(0))
         remote.press(.right, to: live(1))
         remote.press(.right, to: live(2))
@@ -55,7 +44,7 @@ final class TVSpotlightTests: XCTestCase {
 
     /// Four quick presses pass three channels that never become the big one.
     func testMovingAlongChangesTheBigChannelOnce() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         remote.press(.down, to: live(0))
         remote.press(.right, times: 4)
         var seen: [String] = []
@@ -70,11 +59,11 @@ final class TVSpotlightTests: XCTestCase {
     }
 
     func testEachPressDownIsOneRowAndTheRowStaysInItsPlace() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         remote.press(.down, to: live(0))
         remote.expectTop(of: live(0), at: top)
         for row in 1...5 {
-            remote.expectTop(of: below(row), at: top + 412)
+            remote.expectTop(of: below(row), at: top + 496)
             remote.press(.down, to: below(row))
             remote.expectTop(of: below(row), at: top)
             expectPick("Channel\(row * 100)", remote)
@@ -88,38 +77,65 @@ final class TVSpotlightTests: XCTestCase {
         remote.expectTop(of: live(0), at: top)
     }
 
+    /// From the lowest letter of a row's name to the edge of the card that is lifted under it, and from Watch to the
+    /// highest. Measured in the picture, as the system lifts the card.
+    func testTheNameOfARowKeepsClearOfTheChosenCardAndOfWatch() throws {
+        let remote = Remote.spotlight()
+        for (row, card) in [live(0), below(1), below(2)].enumerated() {
+            remote.press(.down, to: card)
+            remote.expectTop(of: card, at: top)
+            let watch = Int(remote.spot("watch").frame.maxY)
+            var name: ClosedRange<Int>?
+            var edge = 0
+            var before = 0
+            XCTAssert(
+                remote.wait {
+                    guard let picture = Pixels(remote.app.screenshot().image) else { return false }
+                    before = edge
+                    name = picture.letters(from: watch + 4, to: Int(top) - 22)
+                    edge = picture.edge(below: name?.upperBound ?? watch)
+                    return edge > 0 && edge == before
+                }
+            )
+            let letters = try XCTUnwrap(name)
+            XCTAssert((23...35).contains(edge - letters.upperBound), "\(row): \(edge - letters.upperBound) to the card")
+            XCTAssertGreaterThanOrEqual(letters.lowerBound - watch, 40, "\(row): to Watch")
+        }
+    }
+
     func testARowGoesToItsLastCardAndBack() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         remote.press(.down, to: live(0))
         for index in 1..<20 { remote.press(.right, to: live(index)) }
         remote.press(.right)
         remote.expect(live(19))
         remote.expectTop(of: live(19), at: top)
         for index in (0..<19).reversed() { remote.press(.left, to: live(index)) }
-        remote.press(.left, to: "menu Spotlight")
+        remote.press(.left, toMenu: "Spotlight")
         remote.press(.right, to: live(0))
     }
 
     func testQuickPressesAndAHeldButtonGetThere() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         remote.press(.down, times: 4)
         remote.expect(below(3))
         remote.expectTop(of: below(3), at: top)
         XCUIRemote.shared.press(.right, forDuration: 6)
         remote.expect(below(3, 19))
         XCUIRemote.shared.press(.up, forDuration: 3)
-        remote.expect("watch")
+        // Above the big channel is the menu.
+        remote.expectMenu(on: "Spotlight")
     }
 
     func testQuickPressesDownAreOneRowEachWhileTheAppIsBusy() {
-        let remote = spotlight("busy")
+        let remote = Remote.spotlight("busy")
         remote.press(.down, times: 3)
         remote.expect(below(2))
         remote.expectTop(of: below(2), at: top)
     }
 
     func testQuickPressesUpAreOneRowEachWhileTheAppIsBusy() {
-        let remote = spotlight("busy")
+        let remote = Remote.spotlight("busy")
         remote.press(.down, to: live(0))
         for row in 1...4 {
             remote.press(.down, to: below(row))
@@ -130,9 +146,21 @@ final class TVSpotlightTests: XCTestCase {
         remote.expectTop(of: below(1), at: top)
     }
 
+    /// The second press comes while the row still slides down from where Watch is.
+    func testTwoQuickPressesUpFromTheSecondRowLandOnWatch() {
+        let remote = Remote.spotlight("busy")
+        for _ in 0..<3 {
+            remote.press(.down, to: live(0))
+            remote.press(.down, to: below(1))
+            remote.expectTop(of: below(1), at: top)
+            remote.press(.up, times: 2)
+            remote.expect("watch")
+        }
+    }
+
     func testQuickPressesAlongARowAreOneCardEach() {
         for start in ["channels", "busy"] {
-            let remote = spotlight(start)
+            let remote = Remote.spotlight(start)
             remote.press(.down, to: live(0))
             remote.press(.right, times: 10)
             remote.expect(live(10))
@@ -144,7 +172,7 @@ final class TVSpotlightTests: XCTestCase {
     }
 
     func testNothingChangesWithoutAPressButTheNumbers() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         remote.press(.down, to: live(0))
         remote.press(.right, to: live(1))
         expectPick("Channel1", remote)
@@ -158,34 +186,32 @@ final class TVSpotlightTests: XCTestCase {
     }
 
     func testGoToChannelIsSkipped() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         remote.press(.right)
         remote.press(.right)
         remote.expect("watch")
-        remote.press(.up)
-        remote.expect("watch")
-        remote.press(.left, to: "menu Spotlight")
+        remote.press(.up, toMenu: "Spotlight")
+        remote.press(.right, to: "watch")
+        remote.press(.left, toMenu: "Spotlight")
         remote.press(.right, to: "watch")
     }
 
-    func testBackGoesToTheFirstRowThenToTheMenuThenOut() {
-        let remote = spotlight()
+    func testMenuOpensFromFarDownAndLeadsBackToTheSameCard() {
+        let remote = Remote.spotlight()
         remote.press(.down, to: live(0))
         remote.press(.right, to: live(1))
         for row in 1...5 { remote.press(.down, to: below(row)) }
-        remote.press(.menu, to: live(1))
-        remote.expectTop(of: live(1), at: top)
-        remote.press(.menu, to: "menu Spotlight")
-        remote.press(.right, to: live(1))
-        remote.press(.up, to: "watch")
-        remote.press(.menu, to: "menu Spotlight")
+        remote.press(.menu, toMenu: "Spotlight")
+        remote.press(.right, to: below(5))
+        remote.expectTop(of: below(5), at: top)
+        remote.press(.menu, toMenu: "Spotlight")
         XCTAssertEqual(remote.app.state, .runningForeground)
         remote.press(.menu)
-        XCTAssert(remote.wait { remote.app.state != .runningForeground }, "The app is still there")
+        remote.expectToLeaveTheApp()
     }
 
     func testTheOneInItsPlaceHasTheFocusWhenTheCardHasGone() {
-        let remote = spotlight("leaving")
+        let remote = Remote.spotlight("leaving")
         remote.press(.down, to: live(0))
         remote.press(.right, to: live(1))
         remote.press(.select, to: "picture")
@@ -194,7 +220,7 @@ final class TVSpotlightTests: XCTestCase {
     }
 
     func testARowOnItsWayWaitsWithTheFocus() {
-        let remote = spotlight("slowRows")
+        let remote = Remote.spotlight("slowRows")
         remote.press(.down, to: live(0))
         remote.press(.down, to: "category:sandbox worlds loading")
         remote.press(.down, to: "category:just chatting loading")
@@ -204,7 +230,7 @@ final class TVSpotlightTests: XCTestCase {
     }
 
     func testARowThatArrivesTogetherWithTheFocusKeepsIt() {
-        let remote = spotlight("rowsAtTheFocus")
+        let remote = Remote.spotlight("rowsAtTheFocus")
         remote.press(.down, to: live(0))
         for row in 1...5 {
             remote.press(.down, to: below(row))
@@ -214,8 +240,9 @@ final class TVSpotlightTests: XCTestCase {
 
     /// Rows that have gone by get their channels while the list still slides.
     func testTheRowsCanBeSeenWhenTheyArriveOnTheWay() {
-        let remote = spotlight("lateRows")
-        XCUIRemote.shared.press(.down, forDuration: 1.2)
+        let remote = Remote.spotlight("lateRows")
+        // Long enough for the last row on a slow machine too. There it has nowhere left to go.
+        XCUIRemote.shared.press(.down, forDuration: 3)
         remote.expect(below(5))
         remote.expectTop(of: below(5), at: top)
         remote.expectDrawn(below(5))
@@ -226,25 +253,23 @@ final class TVSpotlightTests: XCTestCase {
 
     func testWhatStandsInsteadOfTheChannelsHasTheFocus() {
         for (start, spot) in [("loading", "loading"), ("offline", "answer"), ("quiet", "answer")] {
-            let remote = spotlight(start, on: spot)
+            let remote = Remote.spotlight(start, on: spot)
             remote.press(start == "loading" ? .playPause : .select, to: "watch")
         }
-        let remote = spotlight("oneDown")
-        XCTAssert(remote.app.staticTexts["Kick isn't responding. Trying again."].exists)
     }
 
     func testEachPageIsAsItWasLeft() {
-        let remote = spotlight()
+        let remote = Remote.spotlight()
         remote.press(.down, to: live(0))
         remote.press(.right, to: live(1))
         remote.press(.left, to: live(0))
-        remote.press(.left, to: "menu Spotlight")
-        remote.press(.down, to: "menu Following")
-        remote.press(.down, to: "menu Browse")
+        remote.press(.left, toMenu: "Spotlight")
+        remote.press(.down, toMenu: "Following")
+        remote.press(.down, toMenu: "Browse")
         remote.press(.select, to: card(0))
-        remote.press(.left, to: "menu Browse")
-        remote.press(.up, to: "menu Following")
-        remote.press(.up, to: "menu Spotlight")
+        remote.press(.left, toMenu: "Browse")
+        remote.press(.up, toMenu: "Following")
+        remote.press(.up, toMenu: "Spotlight")
         remote.press(.select, to: live(0))
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
+import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.android.tv.NOW
 import io.github.kemurixd.lurk.android.tv.TV
@@ -364,4 +365,36 @@ class TvWatchTest {
         compose.onNodeWithTag(WatchSpot.Picture.tag).performSemanticsAction(SemanticsActions.OnClick)
         assertFalse(asked.isEmpty())
     }
+
+    @Test
+    fun theControlsGoSlowly() {
+        open(watching())
+        compose.runOnUiThread { state = watching(controls = false) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(224)
+        compose.onNodeWithTag(WatchSpot.PlayPause.tag).assertExists()
+        compose.mainClock.advanceTimeBy(96)
+        compose.onNodeWithTag(WatchSpot.PlayPause.tag).assertDoesNotExist()
+    }
+
+    @Test
+    fun theButtonGivesWayWhileTheKeyIsHeldDown() {
+        open(watching())
+        val before = height(WatchSpot.PlayPause)
+
+        compose.runOnUiThread { key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER) }
+        settle()
+        assertEquals(Press.BUTTON, height(WatchSpot.PlayPause) / before, 0.01f)
+        assertEquals(before, height(WatchSpot.Switch), 0f)
+
+        compose.runOnUiThread { key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER) }
+        settle()
+        assertEquals(before, height(WatchSpot.PlayPause), 0.1f)
+    }
+
+    private fun height(spot: WatchSpot): Float =
+        compose
+            .onNodeWithTag(spot.tag)
+            .fetchSemanticsNode()
+            .boundsInRoot.height
 }

@@ -1,5 +1,19 @@
 import CoreGraphics
 
+/// The sizes of Spotlight, whose cards are a little smaller than those of Browse.
+enum SpotlightSpace {
+    static let start = Tokens.Space.TV.contentStart.onTV
+    static let width = Tokens.Space.TV.contentWidth.onTV
+    static let step = Tokens.Space.TV.spotlightStep.onTV
+    static let picture = CGSize(
+        width: Tokens.Space.TV.spotlightWidth.onTV, height: Tokens.Space.TV.spotlightHeight.onTV
+    )
+    static let title = Tokens.Space.TV.spotlightTitle.onTV
+    static let row = Tokens.Space.TV.spotlightRow.onTV
+    /// Between two cards of a row.
+    static let gap = Shelves.column - picture.width
+}
+
 /// Rows of cards, one below the other. The row with the focus always comes to rest in the same place, and every row
 /// down moves them all by the same step. Along a row the cards stand still until the next one isn't wholly in view.
 struct Shelves: Equatable {
@@ -32,10 +46,10 @@ struct Shelves: Equatable {
         }
     }
 
-    static let step = Tokens.Space.TV.spotlightStep.onTV
-    static let column = (Tokens.Space.TV.pictureWidth + 16).onTV
+    static let step = SpotlightSpace.step
+    static let column = Tokens.Space.TV.spotlightCardStep.onTV
     /// How many cards of a row can be seen whole.
-    static let inView = 4
+    static let inView = 3
 
     private(set) var rows: [Shelf] = []
     /// The row in its place.
@@ -45,6 +59,7 @@ struct Shelves: Equatable {
     /// The row that still has the focus after a leap, until the focus has followed.
     private var leftBehind: Int?
 
+    var above: Shelf? { rows.indices.contains(row - 1) ? rows[row - 1] : nil }
     var current: Shelf? { rows.indices.contains(row) ? rows[row] : nil }
 
     /// The rows to draw: the one in its place, and enough around it for quick presses.
@@ -66,8 +81,9 @@ struct Shelves: Equatable {
     }
 
     /// Takes in new rows. The card with the focus keeps it wherever it is now, and so does the row. When either has
-    /// gone, the one in its place takes over.
-    mutating func update(_ new: [Content]) {
+    /// gone, the one in its place takes over. While nobody is in the rows, the first one is in its place, even when it
+    /// arrives after the others.
+    mutating func update(_ new: [Content], isInUse: Bool = true) {
         guard new != rows.map({ Content(id: $0.id, cards: $0.cards) }) else { return }
         let focused = current?.id
         let old = Dictionary(rows.map { ($0.id, $0) }) { first, _ in first }
@@ -80,7 +96,8 @@ struct Shelves: Equatable {
             return shelf
         }
         leftBehind = nil
-        let place = rows.firstIndex { $0.id == focused } ?? min(row, max(rows.count - 1, 0))
+        let same = rows.firstIndex { $0.id == focused } ?? min(row, max(rows.count - 1, 0))
+        let place = isInUse ? same : 0
         if place != row {
             leapt = true
             row = place

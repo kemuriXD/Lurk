@@ -1,7 +1,9 @@
 package io.github.kemurixd.lurk.android.common.ui
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +28,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.images.Preview
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
@@ -34,38 +35,56 @@ import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.common.formatViewers
+import io.github.kemurixd.lurk.feature.common.key
 
 /**
  * One live channel in a list: its picture, then name, title, viewers and category on one line each. The row is as high
- * as the picture and grows only when the text is set larger. A screen reader hears it as one sentence.
+ * as the picture and grows only when the text is set larger. A screen reader hears it as one sentence. Its
+ * picture can be found among [LocalPlaces] by the channel's key. [presses] tells of a finger on it.
  */
 @Composable
 fun StreamRow(
     stream: Stream,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    presses: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
     val said = remember(stream) { stream.spoken }
     val space = SpaceTokens.Phone
     Row(
         modifier
+            .pressed(presses, Press.CARD)
             .heightIn(min = space.rowHeight)
-            .clickable(onClick = onClick)
+            .clickable(presses, LocalIndication.current, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = said },
     ) {
         Box(
             Modifier
+                .placed(LocalPlaces.current, stream.key)
                 .testTag(StreamRowTags.PICTURE)
                 .size(space.pictureWidth, space.pictureHeight)
                 .clip(RoundedCornerShape(space.pictureCorner))
                 .background(Tokens.color.surface),
         ) {
-            stream.thumbnailUrl?.let { Preview(it, stream.channel, Modifier.matchParentSize(), ContentScale.Crop) }
+            stream.thumbnailUrl?.let {
+                Preview(
+                    it,
+                    stream.channel,
+                    Modifier.matchParentSize(),
+                    ContentScale.Crop,
+                    fadesIn = true,
+                )
+            }
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f).padding(top = 3.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             NameLine(stream)
-            OneLine(stream.title, Modifier.testTag(StreamRowTags.TITLE).lineOf(TextTokens.Phone.detail))
+            OneLineText(
+                stream.title,
+                Tokens.color.text,
+                TextTokens.Phone.detail,
+                Modifier.testTag(StreamRowTags.TITLE).lineOf(TextTokens.Phone.detail),
+            )
             DetailLine(stream)
         }
     }
@@ -88,13 +107,11 @@ private fun NameLine(stream: Stream) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
+        OneLineText(
             stream.displayName,
+            Tokens.color.text,
+            TextTokens.Phone.name,
             Modifier.weight(1f, fill = false),
-            color = Tokens.color.text,
-            style = TextTokens.Phone.name,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
         PlatformBadge(stream.channel.platform)
     }
@@ -112,23 +129,7 @@ private fun DetailLine(stream: Stream) {
         Text(formatViewers(stream.viewers), color = quiet, style = TextTokens.Phone.number, maxLines = 1)
         stream.category?.let {
             Text("·", Modifier.padding(horizontal = 7.dp), color = quiet, style = TextTokens.Phone.detail)
-            OneLine(it.name, Modifier.weight(1f, fill = false), quiet = true)
+            OneLineText(it.name, quiet, TextTokens.Phone.detail, Modifier.weight(1f, fill = false))
         }
     }
-}
-
-@Composable
-private fun OneLine(
-    text: String,
-    modifier: Modifier = Modifier,
-    quiet: Boolean = false,
-) {
-    Text(
-        text,
-        modifier,
-        color = if (quiet) Tokens.color.textQuiet else Tokens.color.text,
-        style = TextTokens.Phone.detail,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
 }

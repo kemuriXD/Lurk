@@ -39,6 +39,17 @@
                ReferencedContainer = "container:Lurk.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "10C400000000000000000440"
+               BuildableName = "LurkTouchTests.xctest"
+               BlueprintName = "LurkTouchTests"
+               ReferencedContainer = "container:Lurk.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

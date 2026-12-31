@@ -40,6 +40,8 @@ final class WatchRemote {
     private var isBelow = false
     /// What has the system's focus.
     private var focused: WatchSpot?
+    /// The controls came up with the picture, and the focus isn't on them yet.
+    private var areControlsNew = false
     /// The move that showed the controls still goes on. It does nothing else.
     private var isWaking = false
     @ObservationIgnored private var wakingEnds: Task<Void, Never>?
@@ -96,6 +98,7 @@ final class WatchRemote {
     func reached(_ new: WatchSpot?) {
         let wasInPlace = focused == spot
         focused = new
+        if let new, new != .picture { areControlsNew = false }
         guard wasInPlace, let new, new != spot, canFocus(new) else { return }
         focus(new)
         stay()
@@ -118,6 +121,7 @@ final class WatchRemote {
     func show(_ next: WatchSnapshot) {
         let before = snapshot
         snapshot = next
+        areControlsNew = areControlsNew && next.stage == .playing || before.stage == .starting && next.stage == .playing
         // One that has gone is forgotten, or the focus would jump to it when it is back.
         lastButton = button
         if before.stage.isOver != next.stage.isOver || before.isSwitching != next.isSwitching {
@@ -166,11 +170,12 @@ final class WatchRemote {
         if !snapshot.stage.isOver { watch.playPause() }
     }
 
-    /// Closes the tiles or takes the controls away. When there is nothing left of either, it leaves the stream.
+    /// Closes the tiles or takes the controls away. When there is nothing left of either, it leaves the stream. So does
+    /// a press on a stream that was still starting a moment ago: it isn't about controls that nobody has seen yet.
     func back() {
         if snapshot.isSwitching {
             watch.showSwitch(false)
-        } else if snapshot.stage == .playing, snapshot.hasControlsUp {
+        } else if snapshot.stage == .playing, snapshot.hasControlsUp, !areControlsNew {
             watch.tap()
         } else {
             watch.close()

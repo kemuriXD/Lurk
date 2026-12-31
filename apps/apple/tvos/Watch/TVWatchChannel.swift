@@ -46,20 +46,24 @@ struct TVWatchTime: View {
     let snapshot: WatchSnapshot
     @Environment(\.colors) private var colors
 
-    private static let dot = CGFloat(10).onTV
+    private static let dot = CGFloat(9).onTV
+    private static let text = TextToken(size: 15, weight: .medium, line: nil, tracking: 0)
 
     var body: some View {
-        HStack(spacing: CGFloat(12).onTV) {
+        HStack(spacing: CGFloat(8).onTV) {
             if snapshot.isLive {
                 LiveDot(moving: true, side: Self.dot)
             } else {
                 Circle().fill(colors.textQuiet).frame(width: Self.dot, height: Self.dot).accessibilityHidden(true)
             }
             if let startedAt = snapshot.channel.startedAt {
-                RunningTime(startedAt: startedAt, style: Tokens.Text.TV.time, isLive: snapshot.isLive)
+                RunningTime(startedAt: startedAt, style: Self.text, isLive: snapshot.isLive)
                     .foregroundStyle(colors.onVideo)
             }
         }
-        .frame(height: CGFloat(22).onTV)
+        .padding(.leading, CGFloat(15).onTV)
+        .padding(.trailing, CGFloat(17).onTV)
+        .frame(height: CGFloat(34).onTV)
+        .lurkGlass(in: Capsule(), over: .video)
     }
 }

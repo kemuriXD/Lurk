@@ -107,15 +107,23 @@ enum Tokens {
         }
 
         enum TV {
-            static let margin: CGFloat = 48
-            static let contentStart: CGFloat = 112
-            static let contentWidth: CGFloat = 800
-            static let firstRow: CGFloat = 92
-            static let channelStep: CGFloat = 175
+            static let margin: CGFloat = 40
+            static let contentStart: CGFloat = 40
+            static let contentWidth: CGFloat = 880
+            static let firstRow: CGFloat = 100
+            static let rowTop: CGFloat = 36
+            static let channelStep: CGFloat = 226
+            static let cardStep: CGFloat = 300
+            static let pictureWidth: CGFloat = 280
+            static let pictureHeight: CGFloat = 157
+            static let spotlightWidth: CGFloat = 256
+            static let spotlightHeight: CGFloat = 144
+            static let spotlightCardStep: CGFloat = 276
+            static let spotlightTitle: CGFloat = 293
+            static let spotlightRow: CGFloat = 334
+            static let spotlightStep: CGFloat = 248
+            static let messageRoom: CGFloat = 32
             static let categoryStep: CGFloat = 193
-            static let spotlightStep: CGFloat = 206
-            static let pictureWidth: CGFloat = 188
-            static let pictureHeight: CGFloat = 106
             static let pictureCorner: CGFloat = 12
             static let messageGap: CGFloat = 26
         }

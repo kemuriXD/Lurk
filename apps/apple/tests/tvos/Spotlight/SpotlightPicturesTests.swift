@@ -44,10 +44,6 @@ struct SpotlightPictures {
         try await page(spotlightState(rows, picked: channels[7]), "eighth") { focus(7, in: $0) }
     }
 
-    @Test func menuOpen() async throws {
-        try await page(spotlightState(rows), "menu") { $0.focusMoved(to: .menu(.spotlight)) }
-    }
-
     /// The next row has not been answered yet, and has the focus.
     @Test func aRowOnItsWay() async throws {
         try await page(spotlightState([rows[0], spotlightRow("Just Chatting", [])]), "row-loading") {

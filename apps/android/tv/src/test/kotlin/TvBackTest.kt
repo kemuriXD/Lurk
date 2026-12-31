@@ -78,7 +78,7 @@ class TvBackTest {
         tv.open(live(120))
         tv.press(Key.DirectionDown, times = 20)
         tv.press(Key.DirectionRight, times = 2)
-        tv.assertFocused(card(82))
+        tv.assertFocused(card(62))
 
         assertFalse(back())
         tv.assertFocused(card(2))
@@ -111,15 +111,15 @@ class TvBackTest {
         tv.press(Key.DirectionRight)
         tv.press(Key.DirectionCenter)
         compose.onNodeWithTag("stream").assertIsFocused()
-        compose.onNodeWithTag(card(21).tag).assertDoesNotExist()
+        compose.onNodeWithTag(card(16).tag).assertDoesNotExist()
         // Leaving it is up to the stream.
         assertTrue(back())
 
         compose.runOnIdle { tv.model.streamClosed() }
-        tv.assertFocused(card(21))
-        assertEquals(92f, tv.top(21), 0.5f)
+        tv.assertFocused(card(16))
+        assertEquals(92f, tv.top(16), 0.5f)
         tv.press(Key.DirectionDown)
-        tv.assertFocused(card(25))
+        tv.assertFocused(card(19))
     }
 
     @Test
@@ -128,8 +128,8 @@ class TvBackTest {
         tv.press(Key.DirectionDown, times = 5)
         tv.press(Key.DirectionCenter)
         compose.runOnIdle { tv.model.streamClosed() }
-        tv.show(live(streams = List(40, ::channel) - channel(20)))
-        tv.assertFocused(card(21))
+        tv.show(live(streams = List(40, ::channel) - channel(15)))
+        tv.assertFocused(card(16))
     }
 
     @Test
@@ -140,6 +140,6 @@ class TvBackTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         assertEquals(TvPlace.BROWSE, tv.model.followed)
         tv.press(Key.DirectionDown)
-        tv.assertFocused(card(4))
+        tv.assertFocused(card(3))
     }
 }

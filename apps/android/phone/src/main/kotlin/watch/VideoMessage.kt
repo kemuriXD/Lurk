@@ -1,7 +1,9 @@
 package io.github.kemurixd.lurk.android.phone.watch
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,10 +32,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.kemurixd.lurk.android.common.ui.Press
 import io.github.kemurixd.lurk.android.common.ui.Spinner
 import io.github.kemurixd.lurk.android.common.ui.capTrim
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
+import io.github.kemurixd.lurk.android.common.ui.pressed
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.core.model.Platform
@@ -152,12 +157,14 @@ private fun Pill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val presses = remember { MutableInteractionSource() }
     Box(
         modifier
+            .pressed(presses, Press.BUTTON)
             .heightIn(min = height)
             .clip(CircleShape)
             .background(container)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(presses, LocalIndication.current, role = Role.Button, onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {

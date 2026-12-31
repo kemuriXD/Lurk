@@ -6,7 +6,9 @@ struct TVWatch: View {
     let snapshot: WatchSnapshot
     @State private var remote: WatchRemote
     @FocusState private var focused: WatchSpot?
+    @Environment(\.flight) private var flight
 
+    static let margin = Tokens.Space.TV.contentStart.onTV
     static let size = CGSize(width: CGFloat(960).onTV, height: CGFloat(540).onTV)
 
     /// `remote` is for a page that starts with the focus somewhere else.
@@ -19,15 +21,18 @@ struct TVWatch: View {
     var body: some View {
         let focus = WatchFocus(remote: remote, state: $focused)
         ZStack(alignment: .topLeading) {
-            WatchBackdrop(watch: watch, snapshot: remote.snapshot)
+            WatchBackdrop(watch: watch, snapshot: remote.snapshot).opacity(flight == nil ? 1 : 0)
             WatchButton(spot: .picture, focus: focus) { Color.clear }
                 .accessibilityLabel("Video")
                 .accessibilityValue(remote.snapshot.stage == .starting ? "Loading" : "")
-            if remote.snapshot.stage.hasControls {
-                OverPicture(focus: focus)
-            } else {
-                TVWatchMessage(focus: focus)
+            Group {
+                if remote.snapshot.stage.hasControls {
+                    OverPicture(focus: focus)
+                } else {
+                    TVWatchMessage(focus: focus)
+                }
             }
+            .opacity(flight?.page ?? 1)
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .onMoveCommand { _ in remote.moved() }
@@ -117,24 +122,48 @@ private struct OverPicture: View {
             }
             if isShown { everything.transition(.opacity) }
         }
-        .animation(.easeOut(duration: 0.15), value: isShown)
+        .animation(ControlsFade.animation(showing: isShown), value: isShown)
     }
 
     private var everything: some View {
         ZStack(alignment: .topLeading) {
             EdgeShades()
             TVWatchChannel(channel: snapshot.channel)
-                .padding(.leading, Tokens.Space.TV.margin.onTV)
+                .padding(.leading, TVWatch.margin)
                 .padding(.top, CGFloat(30).onTV)
             TVWatchTime(snapshot: snapshot)
-                .frame(width: CGFloat(960 - Tokens.Space.TV.margin).onTV, alignment: .trailing)
-                .padding(.top, CGFloat(44).onTV)
+                .frame(width: TVWatch.size.width - TVWatch.margin, alignment: .trailing)
+                .padding(.top, CGFloat(30).onTV)
             if snapshot.isSwitching {
                 SwitchTiles(focus: focus)
             } else {
                 TVControls(focus: focus)
             }
         }
+    }
+}
+
+extension View {
+    /// Lays a control on glass, or on white while it has the focus.
+    func overVideo(in shape: some InsettableShape, isFocused: Bool) -> some View {
+        modifier(OverVideo(shape: shape, isFocused: isFocused))
+    }
+}
+
+private struct OverVideo<Outline: InsettableShape>: ViewModifier {
+    let shape: Outline
+    let isFocused: Bool
+    @Environment(\.colors) private var colors
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if isFocused {
+                    shape.fill(colors.text)
+                        .shadow(color: .black.opacity(0.45), radius: CGFloat(16).onTV, y: CGFloat(12).onTV)
+                }
+            }
+            .lurkGlass(in: shape, over: .video)
     }
 }
 
@@ -148,14 +177,15 @@ struct VideoSpinner: View {
 }
 
 /// Makes what stands on the picture readable: darker towards every edge, with the middle left as it is.
+/// Just dark enough for the texts to be read over a white picture.
 private struct EdgeShades: View {
     private static let shade = Color(.sRGB, red: 5 / 255, green: 6 / 255, blue: 7 / 255)
 
     var body: some View {
         ZStack {
-            fade([(0.86, 0), (0.55, 0.4), (0, 1)], from: .top, to: .bottom)
+            fade([(0.86, 0), (0.785, 0.26), (0.65, 0.415), (0.45, 0.56), (0.2, 0.77), (0, 1)], from: .top, to: .bottom)
                 .frame(maxHeight: .infinity, alignment: .top)
-            fade([(0, 0), (0.6, 0.6), (0.9, 1)], from: .top, to: .bottom)
+            fade([(0, 0), (0.12, 0.1), (0.38, 0.27), (0.572, 0.4), (0.71, 0.62), (0.9, 1)], from: .top, to: .bottom)
                 .frame(maxHeight: .infinity, alignment: .bottom)
             HStack(spacing: 0) {
                 side(from: .leading, to: .trailing)

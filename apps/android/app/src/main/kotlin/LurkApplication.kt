@@ -7,6 +7,7 @@ import com.jakewharton.processphoenix.ProcessPhoenix
 import io.github.kemurixd.lurk.android.common.app.appModules
 import io.github.kemurixd.lurk.android.common.app.layout.appLayout
 import io.github.kemurixd.lurk.android.common.app.player.clearLeftoverMediaNotification
+import io.github.kemurixd.lurk.android.common.ui.images.prepareToDecode
 import io.github.kemurixd.lurk.core.common.ScrubbingLogWriter
 import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import kotlinx.coroutines.CoroutineScope
@@ -23,7 +24,9 @@ class LurkApplication : Application() {
         Logger.setLogWriters(ScrubbingLogWriter(platformLogWriter()))
         clearLeftoverMediaNotification(this)
         val koin = startKoin { modules(appModules(this@LurkApplication, appLayout(this@LurkApplication))) }.koin
-        koin.get<CoroutineScope>(named("appScope")).launch {
+        val scope = koin.get<CoroutineScope>(named("appScope"))
+        scope.launch { prepareToDecode() }
+        scope.launch {
             val config = koin.get<RemoteConfigRepository>()
             config.load()
             config.refreshIfDue()

@@ -11,6 +11,7 @@ import io.github.kemurixd.lurk.android.tv.live
 import io.github.kemurixd.lurk.android.tv.noSpotlight
 import io.github.kemurixd.lurk.android.tv.row
 import io.github.kemurixd.lurk.android.tv.spotlight
+import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.SpotlightIntent
@@ -166,6 +167,43 @@ class SpotlightPageTest {
         assertEquals(TvSpot.Answer, model.focused)
     }
 
+    private val oneDown = spotlight(page = LivePage.Channels(notResponding = Platform.KICK))
+
+    @Test
+    fun upFromWatchIsTryAgain() {
+        opened()
+        model.showSpotlight(oneDown)
+        assertEquals(TvSpot.Watch, model.focused)
+        move(TvMove.UP, TvMove.UP)
+        assertEquals(TvSpot.TryAgain, model.focused)
+        asked.clear()
+        model.press()
+        assertEquals(listOf<SpotlightIntent>(SpotlightIntent.Retry(Platform.KICK)), asked)
+
+        move(TvMove.LEFT)
+        assertEquals(menu, model.focused)
+        move(TvMove.RIGHT, TvMove.DOWN)
+        assertEquals(TvSpot.Watch, model.focused)
+    }
+
+    @Test
+    fun whenTheMessageGoesTheFocusIsOnWatch() {
+        opened()
+        model.showSpotlight(oneDown)
+        move(TvMove.UP)
+        model.showSpotlight(spotlight())
+        assertEquals(TvSpot.Watch, model.focused)
+        // The next one doesn't take it back.
+        model.showSpotlight(oneDown)
+        assertEquals(TvSpot.Watch, model.focused)
+
+        move(TvMove.UP, TvMove.LEFT)
+        model.showSpotlight(spotlight())
+        model.showSpotlight(oneDown)
+        move(TvMove.RIGHT)
+        assertEquals(TvSpot.Watch, model.focused)
+    }
+
     @Test
     fun aMessageHasOneAnswerAndLeadsBackToWatch() {
         opened()
@@ -183,6 +221,66 @@ class SpotlightPageTest {
         assertEquals(TvSpot.Loading, model.focused)
         model.showSpotlight(spotlight())
         assertEquals(TvSpot.Watch, model.focused)
+    }
+
+    /** Rows whose channels are still on their way. */
+    private val named = SpotlightRows.drop(1).map { it.copy(streams = emptyList(), loading = true) }
+    private val message = LivePage.NotResponding(platform = null)
+
+    /** After a failed start the core leaves the first row out until it has channels. The others can be there before. */
+    private val comingBack =
+        mapOf(
+            "the categories first" to
+                listOf(spotlight(named, page = message), spotlight(SpotlightRows.drop(1)), spotlight()),
+            "one category first" to
+                listOf(
+                    spotlight(named, page = message),
+                    spotlight(SpotlightRows.slice(1..1) + named.drop(1)),
+                    spotlight(),
+                ),
+            "the first row first" to
+                listOf(spotlight(SpotlightRows.take(1)), spotlight(SpotlightRows.take(1) + named), spotlight()),
+            "all at once" to listOf(spotlight()),
+        )
+
+    private fun startedWithNothing() {
+        model.openingEnded()
+        model.focus(menu)
+        model.press()
+        model.showSpotlight(noSpotlight(message))
+        assertEquals(TvSpot.Answer, model.focused)
+        model.press()
+    }
+
+    @Test
+    fun afterTryAgainThePageStartsAtItsTopInWhateverOrderTheRowsCome() {
+        comingBack.forEach { (order, states) ->
+            startedWithNothing()
+            states.forEach(model::showSpotlight)
+
+            assertEquals(order, TvSpot.Watch, model.focused)
+            assertEquals(order, 0, model.spotlight.shelves.row)
+            assertEquals(order, TvBackStep.TO_RAIL, model.back)
+            move(TvMove.DOWN)
+            assertEquals(order, inRow(0, 0), model.focused)
+        }
+    }
+
+    @Test
+    fun aRowThatComesInAboveMovesNobodyWhoIsInTheRows() {
+        startedWithNothing()
+        model.showSpotlight(spotlight(SpotlightRows.drop(1)))
+        move(TvMove.DOWN, TvMove.RIGHT)
+        assertEquals(inRow(1, 1), model.focused)
+        asked.clear()
+
+        model.showSpotlight(spotlight())
+
+        assertEquals(inRow(1, 1), model.focused)
+        assertEquals(1, model.spotlight.shelves.row)
+        assertEquals(emptyList<SpotlightIntent>(), asked)
+        move(TvMove.UP)
+        assertEquals(inRow(0, 0), model.focused)
     }
 
     @Test

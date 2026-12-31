@@ -29,6 +29,16 @@ struct LiveModelTests {
         #expect(copies == 2)
     }
 
+    @Test func whoeverIsToldOfANewListReadsTheNewOne() async {
+        let model = LiveModel(feed: feed)
+        let following = await followed(model)
+        defer { following.cancel() }
+        let read = ReadWhenTold { model.snapshot.filter }
+        feed.push(liveState(sampleStreams(5), filter: .KICK))
+        await settle(until: { read.value != nil })
+        #expect(read.value == .kick)
+    }
+
     @Test func aTapOpensTheStreamOnceAndTwiceQuicklyStillOnce() async throws {
         var now = ContinuousClock.now
         let model = LiveModel(feed: feed, now: { now })

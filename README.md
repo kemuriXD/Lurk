@@ -18,7 +18,7 @@ The four apps are built together from one shared core, each with its own native 
 | 6. Send chat | Messages, replies and an emote picker, on phones | Planned |
 | 7. Alpha | Settings, themes, updates and the first release | Planned |
 
-All four apps can list the live channels on Twitch and Kick and play them full screen, without signing in. The TV apps also have Spotlight, a page with the biggest live channels and categories. Next is a round of design work so that each app feels at home on its system, and then chat.
+All four apps can list the live channels on Twitch and Kick and play them full screen, without signing in. The TV apps also have Spotlight, a page with the biggest live channels and categories. Each app follows the look and the controls of its own system. Next is chat.
 
 Mini-player, picture-in-picture and background audio are for phones only. Notifications, clips and designed tablet layouts come after the alpha.
 

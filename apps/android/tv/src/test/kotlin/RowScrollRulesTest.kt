@@ -17,28 +17,28 @@ class RowScrollRulesTest {
 
     @Test
     fun theRowWithTheFocusIsAtTheTopUntilTheLastTwoRows() {
-        assertEquals(0, grid(120, on = 3).top)
-        assertEquals(1, grid(120, on = 4).top)
-        assertEquals(20, grid(120, on = 83).top)
-        assertEquals(28, grid(120, on = 115).top)
-        assertEquals(28, grid(120, on = 119).top)
-        assertEquals(28, grid(118, on = 117).top)
+        assertEquals(0, grid(120, on = 2).top)
+        assertEquals(1, grid(120, on = 3).top)
+        assertEquals(27, grid(120, on = 83).top)
+        assertEquals(38, grid(120, on = 116).top)
+        assertEquals(38, grid(120, on = 119).top)
+        assertEquals(38, grid(118, on = 117).top)
         assertEquals(0, grid(3, on = 2).top)
         assertEquals(0, grid(6, on = 5).top)
     }
 
     @Test
     fun onlyWhatIsNearTheScreenIsDrawn() {
-        assertEquals(0..19, grid(120, on = 0).drawn)
-        assertEquals(32..59, grid(120, on = 40).drawn)
-        assertEquals(104..117, grid(118, on = 117).drawn)
+        assertEquals(0..14, grid(120, on = 0).drawn)
+        assertEquals(33..53, grid(120, on = 40).drawn)
+        assertEquals(108..117, grid(118, on = 117).drawn)
         assertTrue(RowScroll().drawn.isEmpty())
     }
 
     @Test
     fun theEndIsNearWithTwoRowsLeftBelow() {
-        assertFalse(grid(40, on = 27).isNearEnd)
-        assertTrue(grid(40, on = 28).isNearEnd)
+        assertFalse(grid(40, on = 32).isNearEnd)
+        assertTrue(grid(40, on = 33).isNearEnd)
     }
 
     @Test
@@ -47,11 +47,11 @@ class RowScrollRulesTest {
 
         val same = before.update(ids(0 until 160))
         assertEquals("c40", same.focusedId)
-        assertEquals(10, same.top)
+        assertEquals(13, same.top)
 
         val moved = before.update(ids(8 until 120))
         assertEquals("c40", moved.focusedId)
-        assertEquals(8, moved.top)
+        assertEquals(10, moved.top)
         assertTrue(moved.leapt)
     }
 
@@ -69,11 +69,11 @@ class RowScrollRulesTest {
     @Test
     fun theFirstRowIsReachedInTheSameColumnAndFromAfarInALeap() {
         val far = grid(120, on = 82).toFirstRow()
-        assertEquals("c2", far.focusedId)
+        assertEquals("c1", far.focusedId)
         assertEquals(0, far.top)
         assertTrue(far.leapt)
 
-        assertFalse(grid(120, on = 9).toFirstRow().leapt)
+        assertFalse(grid(120, on = 8).toFirstRow().leapt)
         assertFalse(far.focus("c6").leapt)
     }
 
@@ -87,15 +87,15 @@ class RowScrollRulesTest {
 
     @Test
     fun theNextCardIsBesideOrBelowAndAtAnEdgeThereIsNone() {
-        val grid = grid(118, on = 5)
-        assertEquals("c9", grid.neighbour(TvMove.DOWN))
+        val grid = grid(118, on = 4)
+        assertEquals("c7", grid.neighbour(TvMove.DOWN))
         assertEquals("c1", grid.neighbour(TvMove.UP))
-        assertEquals("c4", grid.neighbour(TvMove.LEFT))
-        assertEquals("c6", grid.neighbour(TvMove.RIGHT))
+        assertEquals("c3", grid.neighbour(TvMove.LEFT))
+        assertEquals("c5", grid.neighbour(TvMove.RIGHT))
 
         assertNull(grid(118, on = 2).neighbour(TvMove.UP))
-        assertNull(grid(118, on = 4).neighbour(TvMove.LEFT))
-        assertNull(grid(118, on = 7).neighbour(TvMove.RIGHT))
+        assertNull(grid(118, on = 3).neighbour(TvMove.LEFT))
+        assertNull(grid(118, on = 5).neighbour(TvMove.RIGHT))
         assertNull(grid(118, on = 117).neighbour(TvMove.RIGHT))
         assertNull(grid(118, on = 117).neighbour(TvMove.DOWN))
     }
@@ -103,20 +103,22 @@ class RowScrollRulesTest {
     @Test
     fun aShortLastRowIsReachedFromEveryColumn() {
         assertEquals("c117", grid(118, on = 115).neighbour(TvMove.DOWN))
-        assertEquals("c116", grid(118, on = 112).neighbour(TvMove.DOWN))
+        assertEquals("c117", grid(118, on = 116).neighbour(TvMove.DOWN))
+        assertEquals("c118", grid(119, on = 116).neighbour(TvMove.DOWN))
+        assertEquals("c117", grid(119, on = 114).neighbour(TvMove.DOWN))
     }
 
     private fun RowScroll.move(way: TvMove) = focus(checkNotNull(neighbour(way)))
 
     @Test
     fun pastAShortLastRowTheColumnIsStillTheSame() {
-        val end = grid(118, on = 115).move(TvMove.DOWN)
-        assertEquals("c117", end.focusedId)
-        assertEquals("c115", end.move(TvMove.UP).focusedId)
-        assertEquals("c123", end.update(ids(0 until 160)).move(TvMove.DOWN).focusedId)
-        assertEquals("c3", end.toFirstRow().focusedId)
+        val end = grid(119, on = 116).move(TvMove.DOWN)
+        assertEquals("c118", end.focusedId)
+        assertEquals("c116", end.move(TvMove.UP).focusedId)
+        assertEquals("c122", end.update(ids(0 until 160)).move(TvMove.DOWN).focusedId)
+        assertEquals("c2", end.toFirstRow().focusedId)
 
         // Moving along the row chooses a new one.
-        assertEquals("c112", end.move(TvMove.LEFT).move(TvMove.UP).focusedId)
+        assertEquals("c114", end.move(TvMove.LEFT).move(TvMove.UP).focusedId)
     }
 }

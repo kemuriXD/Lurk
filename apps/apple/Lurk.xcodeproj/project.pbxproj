@@ -33,6 +33,13 @@
 			remoteGlobalIDString = 10C400000000000000000200;
 			remoteInfo = LurkTV;
 		};
+		10C400000000000000000409 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 10C400000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10C400000000000000000100;
+			remoteInfo = Lurk;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -41,6 +48,7 @@
 		10C400000000000000000201 /* Lurk.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lurk.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		10C400000000000000000202 /* LurkTVTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTVTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		10C400000000000000000302 /* LurkTVRemoteTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTVRemoteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		10C400000000000000000402 /* LurkTouchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LurkTouchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -84,6 +92,11 @@
 			path = remote;
 			sourceTree = "<group>";
 		};
+		10C40000000000000000000D /* touch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = touch;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -124,6 +137,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10C400000000000000000445 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -146,6 +166,7 @@
 				10C400000000000000000009 /* ios */,
 				10C40000000000000000000A /* tvos */,
 				10C40000000000000000000C /* remote */,
+				10C40000000000000000000D /* touch */,
 			);
 			path = tests;
 			sourceTree = "<group>";
@@ -158,6 +179,7 @@
 				10C400000000000000000201 /* Lurk.app */,
 				10C400000000000000000202 /* LurkTVTests.xctest */,
 				10C400000000000000000302 /* LurkTVRemoteTests.xctest */,
+				10C400000000000000000402 /* LurkTouchTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -286,6 +308,29 @@
 			productReference = 10C400000000000000000302 /* LurkTVRemoteTests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		10C400000000000000000440 /* LurkTouchTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10C400000000000000000452 /* Build configuration list for PBXNativeTarget "LurkTouchTests" */;
+			buildPhases = (
+				10C400000000000000000444 /* Sources */,
+				10C400000000000000000445 /* Frameworks */,
+				10C400000000000000000446 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				10C40000000000000000040A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				10C40000000000000000000D /* touch */,
+			);
+			name = LurkTouchTests;
+			packageProductDependencies = (
+			);
+			productName = LurkTouchTests;
+			productReference = 10C400000000000000000402 /* LurkTouchTests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -314,6 +359,10 @@
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = 10C400000000000000000200;
 					};
+					10C400000000000000000440 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = 10C400000000000000000100;
+					};
 				};
 			};
 			buildConfigurationList = 10C400000000000000000032 /* Build configuration list for PBXProject "Lurk" */;
@@ -338,6 +387,7 @@
 				10C400000000000000000200 /* LurkTV */,
 				10C400000000000000000240 /* LurkTVTests */,
 				10C400000000000000000340 /* LurkTVRemoteTests */,
+				10C400000000000000000440 /* LurkTouchTests */,
 			);
 		};
 /* End PBXProject section */
@@ -372,6 +422,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		10C400000000000000000346 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		10C400000000000000000446 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -449,6 +506,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		10C400000000000000000444 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -466,6 +530,11 @@
 			isa = PBXTargetDependency;
 			target = 10C400000000000000000200 /* LurkTV */;
 			targetProxy = 10C400000000000000000309 /* PBXContainerItemProxy */;
+		};
+		10C40000000000000000040A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 10C400000000000000000100 /* Lurk */;
+			targetProxy = 10C400000000000000000409 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -562,6 +631,16 @@
 			};
 			name = Debug;
 		};
+		10C400000000000000000450 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = TouchTests.xcconfig;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
 		10C400000000000000000351 /* Release */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
@@ -569,6 +648,16 @@
 			buildSettings = {
 				SDKROOT = appletvos;
 				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		10C400000000000000000451 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReferenceAnchor = 10C400000000000000000004 /* Config */;
+			baseConfigurationReferenceRelativePath = TouchTests.xcconfig;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
@@ -632,6 +721,15 @@
 			buildConfigurations = (
 				10C400000000000000000350 /* Debug */,
 				10C400000000000000000351 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		10C400000000000000000452 /* Build configuration list for PBXNativeTarget "LurkTouchTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				10C400000000000000000450 /* Debug */,
+				10C400000000000000000451 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

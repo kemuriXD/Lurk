@@ -202,18 +202,20 @@ jobs:
         run: >
           xcodebuild test -project apps/apple/Lurk.xcodeproj -scheme "$SCHEME"
           -destination "$DEVICE" -derivedDataPath "apps/apple/build/$SCHEME"
-          -resultBundlePath "apps/apple/build/$SCHEME.xcresult"
+          -resultBundlePath "apps/apple/build/$SCHEME.xcresult" $CHOICE
       - name: Upload the Test Results
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: lurk-apple-app-results-${{ env.SCHEME }}
+          name: lurk-apple-app-results-${{ env.SCHEME }}${{ env.PART }}
           path: apps/apple/build/${{ env.SCHEME }}.xcresult
           retention-days: 7
           if-no-files-found: ignore
 
-  app-apple-tv:
-    name: Apple TV App
+  # The Apple TV tests take the longest, so two machines share them. Both jobs name the same tests: the first runs only
+  # those, the second all others, so a new test always runs in one of them.
+  app-apple-tv-spotlight:
+    name: Apple TV App (Units and Spotlight)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: xcode-27
@@ -223,6 +225,29 @@ jobs:
       DEVICE: platform=tvOS Simulator,name=Apple TV 4K (4th generation),OS=27.2
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TEST_RUNNER_LURK_PICTURES: required
+      PART: -spotlight
+      CHOICE: >-
+        -only-testing:LurkTVTests
+        -only-testing:LurkTVRemoteTests/TVSpotlightTests
+        -only-testing:LurkTVRemoteTests/TVSpotlightMessageTests
+    steps: *app-steps
+
+  app-apple-tv-rest:
+    name: Apple TV App (All Other Remote Tests)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      SCHEME: LurkTV
+      DEVICE: platform=tvOS Simulator,name=Apple TV 4K (4th generation),OS=27.2
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      TEST_RUNNER_LURK_PICTURES: required
+      PART: -rest
+      CHOICE: >-
+        -skip-testing:LurkTVTests
+        -skip-testing:LurkTVRemoteTests/TVSpotlightTests
+        -skip-testing:LurkTVRemoteTests/TVSpotlightMessageTests
     steps: *app-steps
 
   swiftlint:

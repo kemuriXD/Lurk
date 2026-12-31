@@ -18,11 +18,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.kemurixd.lurk.android.common.ui.Avatar
 import io.github.kemurixd.lurk.android.common.ui.LiveDot
+import io.github.kemurixd.lurk.android.common.ui.OneLineText
 import io.github.kemurixd.lurk.android.common.ui.PlatformBadge
 import io.github.kemurixd.lurk.android.common.ui.RunningTime
 import io.github.kemurixd.lurk.android.common.ui.label
@@ -53,13 +53,11 @@ internal fun TvWatchChannel(
         Avatar(stream.avatarUrl, stream.channel, 48.dp, Modifier.padding(top = 1.dp))
         Column(Modifier.widthIn(max = TEXT_WIDTH), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             NameAndViewers(stream)
-            Text(
+            OneLineText(
                 stream.title,
-                Modifier.height(20.dp).wrapContentHeight(unbounded = true),
                 Tokens.color.onVideoQuiet,
-                style = TextTokens.Tv.watchingTitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                TextTokens.Tv.watchingTitle,
+                Modifier.height(20.dp).wrapContentHeight(unbounded = true),
             )
         }
     }
@@ -68,13 +66,11 @@ internal fun TvWatchChannel(
 @Composable
 private fun NameAndViewers(stream: Stream) {
     Row(Modifier.height(27.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
+        OneLineText(
             stream.displayName,
-            Modifier.weight(1f, fill = false).wrapContentHeight(unbounded = true),
             Tokens.color.onVideo,
-            style = TextTokens.Tv.watching,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            TextTokens.Tv.watching,
+            Modifier.weight(1f, fill = false).wrapContentHeight(unbounded = true),
         )
         Spacer(Modifier.width(9.dp))
         PlatformBadge(stream.channel.platform, size = 15.dp)

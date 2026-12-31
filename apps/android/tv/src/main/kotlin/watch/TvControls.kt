@@ -3,10 +3,12 @@ package io.github.kemurixd.lurk.android.tv.watch
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -21,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.kemurixd.lurk.android.common.ui.PlayPauseIcon
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
@@ -42,8 +45,8 @@ internal fun TvControls(
     val paused = remote.state.view == WatchView.PAUSED
     Row(modifier.offset(48.dp, 462.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TvButton(
-            if (paused) R.drawable.tv_play else R.drawable.tv_pause,
-            stringResource(if (paused) CommonR.string.play else CommonR.string.pause),
+            icon = { PlayPause(playing = !paused, it) },
+            title = stringResource(if (paused) CommonR.string.play else CommonR.string.pause),
             focused = remote.button == WatchSpot.PlayPause,
             Modifier.watchSpot(WatchSpot.PlayPause, remote),
         )
@@ -77,12 +80,40 @@ private fun NotReady(
     feature: Feature,
 ) = TvButton(icon, title, focused = false, Modifier.later(feature))
 
+/** Drawn a little larger than the other icons, in the same room. */
+@Composable
+private fun PlayPause(
+    playing: Boolean,
+    color: Color,
+) = Box(Modifier.size(ICON), contentAlignment = Alignment.Center) {
+    PlayPauseIcon(playing, PLAY_PAUSE, color, Modifier.requiredSize(PLAY_PAUSE))
+}
+
+private val PLAY_PAUSE = 36.dp
 private val HEIGHT = 48.dp
 private val ICON = 24.dp
 
 @Composable
 private fun TvButton(
     @DrawableRes icon: Int,
+    title: String,
+    focused: Boolean,
+    modifier: Modifier = Modifier,
+    named: Boolean = focused,
+    iconSize: Dp = ICON,
+) = TvButton(
+    icon = { Icon(painterResource(icon), contentDescription = null, Modifier.size(iconSize), tint = it) },
+    title,
+    focused,
+    modifier,
+    named,
+    iconSize,
+)
+
+/** The [icon] is given its colour. */
+@Composable
+private fun TvButton(
+    icon: @Composable (Color) -> Unit,
     title: String,
     focused: Boolean,
     modifier: Modifier = Modifier,
@@ -100,7 +131,7 @@ private fun TvButton(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (iconSize < ICON) 6.dp else 8.dp),
     ) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(iconSize), tint = color)
+        icon(color)
         if (named) Text(title, color = color, style = TextTokens.Tv.button, maxLines = 1)
     }
 }

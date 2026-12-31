@@ -21,21 +21,21 @@ class ShelvesTest {
     fun aRowStandsStillUntilTheNextCardIsNotWhollyInView() {
         val firsts =
             (0..6).runningFold(shelves) { all, card -> all.focus("r0", "c$card") }.map { it.rows[0].first }
-        assertEquals(listOf(0, 0, 0, 0, 0, 1, 2, 3), firsts)
+        assertEquals(listOf(0, 0, 0, 0, 1, 2, 3, 4), firsts)
 
         val back = shelves.focus("r0", "c6").focus("r0", "c3")
         assertEquals(3, back.rows[0].first)
         assertEquals(2, back.focus("r0", "c2").rows[0].first)
-        assertEquals(16, shelves.focus("r0", "c19").rows[0].first)
+        assertEquals(17, shelves.focus("r0", "c19").rows[0].first)
     }
 
     @Test
     fun onlyWhatIsNearTheScreenIsDrawn() {
         assertEquals(listOf(0, 1, 2), shelves.drawn)
         assertEquals(listOf(1, 2, 3, 4, 5), shelves.focus("r3", "c0").drawn)
-        assertEquals(0..6, shelves.rows[0].drawn)
-        assertEquals(5..13, shelves.focus("r0", "c10").rows[0].drawn)
-        assertEquals(14..19, shelves.focus("r0", "c19").rows[0].drawn)
+        assertEquals(0..5, shelves.rows[0].drawn)
+        assertEquals(6..13, shelves.focus("r0", "c10").rows[0].drawn)
+        assertEquals(15..19, shelves.focus("r0", "c19").rows[0].drawn)
         assertTrue(Shelves().drawn.isEmpty())
         assertTrue(Shelf(ShelfContent("r", emptyList())).drawn.isEmpty())
     }

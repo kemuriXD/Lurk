@@ -14,10 +14,8 @@ enum IconName: String {
     case heart = "icon-heart"
     case kick = "icon-kick"
     case moon = "icon-moon"
-    case pause = "icon-pause"
     case person = "icon-person"
     case pip = "icon-pip"
-    case play = "icon-play"
     case search = "icon-search"
     case sliders = "icon-sliders"
     case star = "icon-star"
@@ -27,8 +25,6 @@ enum IconName: String {
     // Over a stream on the TV, which are drawn stronger. Only the TV app has them.
     case tvChat = "icon-tv-chat"
     case tvHeart = "icon-tv-heart"
-    case tvPause = "icon-tv-pause"
-    case tvPlay = "icon-tv-play"
     case tvSliders = "icon-tv-sliders"
     case tvSwitch = "icon-tv-switch"
 }

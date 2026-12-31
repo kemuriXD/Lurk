@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.roundToIntRect
 
 /**
@@ -22,8 +25,14 @@ fun VideoUnderPages(
         layout(constraints.maxWidth, constraints.maxHeight) {
             pagePlaceables.forEach { it.place(0, 0, zIndex = 1f) }
             val here = coordinates ?: return@layout
-            place.hole?.takeIf { it.isAttached }?.let {
+            place.hole?.takeIf { it.isAttached && !place.isHeld }?.let {
                 place.last = here.localBoundingBoxOf(it, clipBounds = false).roundToIntRect()
+            }
+            if (place.last == null &&
+                place.fillsPages
+            ) {
+                place.last =
+                    IntRect(IntOffset.Zero, IntSize(constraints.maxWidth, constraints.maxHeight))
             }
             val at = place.last ?: return@layout
             videos.forEach { it.measure(Constraints.fixed(at.width, at.height)).place(at.topLeft) }

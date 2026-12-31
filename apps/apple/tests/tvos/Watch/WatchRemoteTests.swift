@@ -22,7 +22,7 @@ struct WatchRemoteTests {
     /// The core says something else, and the focus follows.
     private func show(
         _ view: Watch.WatchView = .PLAYING, controls: Bool = true, switching: Bool = false,
-        others: [Lurk.core.model.Stream]? = nil
+        others: [Lurk.core.model.Stream]? = nil, focusFollows: Bool = true
     ) {
         let isOver = view == .WONT_PLAY || view == .ENDED
         let state = watchState(
@@ -31,7 +31,7 @@ struct WatchRemoteTests {
         )
         feed.push(state)
         remote.show(WatchSnapshot(state, of: stream))
-        settle()
+        if focusFollows { settle() }
     }
 
     /// The system puts the focus where it is wanted.
@@ -182,6 +182,23 @@ struct WatchRemoteTests {
         remote.back()
         #expect(asked() == ["close"])
         #expect(!watch.isOpen)
+    }
+
+    /// Whoever pressed Back on a stream that was still starting hasn't seen the controls yet.
+    @Test func backJustAsThePictureComesLeaves() {
+        show(.STARTING)
+        show(focusFollows: false)
+        remote.back()
+        #expect(asked() == ["close"])
+    }
+
+    @Test func backRightAfterTheViewerAskedForTheControlsHidesThem() {
+        show(.STARTING)
+        show()
+        show(controls: false)
+        show(focusFollows: false)
+        remote.back()
+        #expect(asked() == ["tap"])
     }
 
     @Test func backClosesTheTilesOfAPausedStreamFirst() {

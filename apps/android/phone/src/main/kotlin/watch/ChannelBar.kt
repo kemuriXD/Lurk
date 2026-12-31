@@ -28,11 +28,11 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.kemurixd.lurk.android.common.ui.LiveDot
+import io.github.kemurixd.lurk.android.common.ui.OneLineText
 import io.github.kemurixd.lurk.android.common.ui.PlatformBadge
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
@@ -91,14 +91,7 @@ internal fun ChannelText(
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stream.displayName,
-                Modifier.weight(1f, fill = false),
-                color = colors.text,
-                style = TextTokens.Phone.name,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            OneLineText(stream.displayName, colors.text, TextTokens.Phone.name, Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(6.dp))
             PlatformBadge(stream.channel.platform, size = 15.dp)
             if (live) {
@@ -114,13 +107,7 @@ internal fun ChannelText(
                 )
             }
         }
-        Text(
-            stream.title,
-            color = if (onVideo) colors.onVideoQuiet else colors.textQuiet,
-            style = TextTokens.Phone.detail,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        OneLineText(stream.title, if (onVideo) colors.onVideoQuiet else colors.textQuiet, TextTokens.Phone.detail)
     }
 }
 

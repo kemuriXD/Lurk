@@ -42,6 +42,21 @@ extension Screen {
         return found
     }
 
+    /// Waits until the page stands still. It counts looks and not time, so a machine that is stuck gets its turn.
+    func rest() async {
+        var last: [String]?
+        var same = 0
+        await settle(
+            until: {
+                let now = controls().map { "\($0.label) \($0.frame)" }
+                same = now == last ? same + 1 : 0
+                last = now
+                return same >= 20
+            }, for: 20)
+    }
+
+    func has(_ label: String) -> Bool { controls().contains { $0.label == label } }
+
     func press(_ label: String, _ location: SourceLocation = #_sourceLocation) throws {
         let control = try #require(
             controls().first { $0.label == label }, "No \(label) in \(controls().map(\.label))",

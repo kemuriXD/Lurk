@@ -1,5 +1,7 @@
 package io.github.kemurixd.lurk.android.tv
 
+import io.github.kemurixd.lurk.android.tv.spotlight.ShelfContent
+import io.github.kemurixd.lurk.android.tv.spotlight.Shelves
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,5 +49,24 @@ class TvAheadTest {
             assertTrue("from $from", steps.zipWithNext().all { (a, b) -> b.count() - a.count() in -1..1 })
         }
         assertEquals(IntRange.EMPTY, (3..5).stepsTo(IntRange.EMPTY).last())
+    }
+
+    /** A card asks for its picture when it is built, so what the next press shows has to be built before it. */
+    @Test
+    fun picturesAreAskedForBeforeTheirCardsComeIntoView() {
+        val ids = List(30) { "c$it" }
+        val row = Shelves().update(listOf(ShelfContent("r", ids)))
+        ids.indices.zipWithNext().forEach { (now, next) ->
+            val drawn = row.focus("r", ids[now]).rows[0].drawn
+            val seen = row.focus("r", ids[next]).rows[0].seen
+            assertTrue("$seen is not in $drawn", seen.all { it in drawn })
+        }
+
+        val grid = RowScroll().update(ids)
+        (0 until 30 - RowScroll.COLUMNS).forEach {
+            val drawn = grid.focus(ids[it]).drawn
+            val seen = grid.focus(ids[it + RowScroll.COLUMNS]).seen
+            assertTrue("$seen is not in $drawn", seen.all { card -> card in drawn })
+        }
     }
 }

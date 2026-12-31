@@ -17,6 +17,11 @@ extension TVModel {
         onLeaveStream = { watch.close() }
         isPlaying = { watch.isPlaying }
         onAway = { $0 ? watch.wentAway() : watch.cameBack() }
-        watch.onClose = { [weak self] in self?.streamClosed() }
+        flight.player = watch.player
+        watch.onClose = { [weak self] in
+            self?.flight.hasVideo = watch.leftVideo
+            if let left = watch.left?.channel { self?.flight.shows(left.preview, of: left.id) }
+            self?.streamClosed(on: watch.left?.channel.id)
+        }
     }
 }

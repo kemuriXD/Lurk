@@ -5,11 +5,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,15 +29,21 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.setSingletonImageLoaderFactory
 import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
+import io.github.kemurixd.lurk.android.common.app.player.OpenNext
 import io.github.kemurixd.lurk.android.common.app.player.Presence
+import io.github.kemurixd.lurk.android.common.app.player.ShownStream
 import io.github.kemurixd.lurk.android.common.app.player.isOnItsWay
+import io.github.kemurixd.lurk.android.common.app.player.rememberIsPlaying
 import io.github.kemurixd.lurk.android.common.app.player.rememberScreenAwake
+import io.github.kemurixd.lurk.android.common.ui.FlightLayer
+import io.github.kemurixd.lurk.android.common.ui.OneDotClock
 import io.github.kemurixd.lurk.android.common.ui.WithOpening
 import io.github.kemurixd.lurk.android.common.ui.images.lurkImageLoader
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
+import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
+import io.github.kemurixd.lurk.android.common.ui.video.VideoPlace
 import io.github.kemurixd.lurk.android.common.ui.video.VideoSurface
-import io.github.kemurixd.lurk.android.common.ui.video.VideoUnderPages
 import io.github.kemurixd.lurk.android.common.ui.video.rememberVideoPlace
 import io.github.kemurixd.lurk.android.common.ui.video.videoHole
 import io.github.kemurixd.lurk.android.tv.spotlight.SpotlightPage
@@ -42,10 +52,12 @@ import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
 import io.github.kemurixd.lurk.feature.common.key
-import io.github.kemurixd.lurk.feature.player.NowPlaying
 import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
-import org.koin.compose.currentKoinScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
@@ -71,31 +83,31 @@ private fun Screens(
             TvModel(lists.state.value, lists::onIntent, page, SystemClock::elapsedRealtime)
         },
 ) {
-    val koin = currentKoinScope()
     // The player is built for the first stream, not while the app opens. From then on this window keeps it.
     var watched by remember { mutableStateOf(model.isWatching) }
     var next by remember { mutableStateOf<Stream?>(null) }
     val watch = if (watched) koinViewModel<WatchViewModel>() else null
-    LaunchedEffect(watch, next) {
-        val stream = next ?: return@LaunchedEffect
-        watch?.onIntent(WatchIntent.Open(stream))
-        if (watch != null) next = null
-    }
+    if (watch != null) OpenNext(watch, next, onOpen = { next = null })
+    val shown = remember { ShownStream() }
+    val stop = rememberStopSoon { watch?.onIntent(WatchIntent.Close) }
+    val isPlaying = rememberIsPlaying()
     SideEffect {
         model.onWatch = {
+            stop.now()
+            shown.opens()
             next = it
             watched = true
         }
-        model.onLeaveStream = { watch?.onIntent(WatchIntent.Close) }
-        // Asked for only after time away, so that opening the app doesn't build the player.
-        model.isPlaying = {
-            koin
-                .get<NowPlaying>()
-                .state.value
-                .let { it.stream != null && !it.paused }
+        model.onLeaveStream = {
+            // One that was only just pressed isn't opened any more.
+            next = null
+            watch?.onIntent(WatchIntent.Close)
         }
+        model.isPlaying = isPlaying
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val videoPlace = rememberVideoPlace(fillsPages = true)
+    val isWithStream = model.flight.isOpen || model.flight.isFlying
     TvRoot(
         model,
         // Only while the screen is visible, which is also when a list refreshes by itself.
@@ -110,50 +122,121 @@ private fun Screens(
         },
         now = System::currentTimeMillis,
         modifier,
-    ) { if (watch != null) Watching(watch, onLeave = model::streamClosed) }
-    // After the frame, which may close the stream that would otherwise play on here after a long time away.
-    if (watch != null) Presence(watch::onIntent)
-}
-
-@Composable
-private fun Watching(
-    model: WatchViewModel,
-    onLeave: () -> Unit,
-) {
-    val state by model.state.collectAsStateWithLifecycle()
-    val stream = state.stream?.key
-    // It can also be stopped from outside the app. Before it is open there is none either.
-    var isOpen by remember { mutableStateOf(false) }
-    val leave by rememberUpdatedState(onLeave)
-    LaunchedEffect(stream) {
-        if (stream != null) {
-            isOpen = true
-        } else if (isOpen) {
-            leave()
+        videoPlace,
+        shown,
+        video = { if (shown.state != null && isWithStream) Picture(shown) },
+    ) {
+        if (watch != null) {
+            Watching(
+                shown,
+                model,
+                onIntent = { if (it == WatchIntent.Close) stop.soon() else watch.onIntent(it) },
+                videoPlace,
+            )
         }
     }
-    val place = rememberVideoPlace()
-    val clock = koinInject<Clock>()
-    var hasPicture by remember(stream) { mutableStateOf(false) }
-    rememberScreenAwake(playing = state.view.isOnItsWay)
-    VideoUnderPages(place, video = { Picture(stream, onPicture = { hasPicture = it }) }) {
-        TvWatch(state, model::onIntent, onLeave, hasPicture, clock::now, videoModifier = Modifier.videoHole(place))
+    if (watch != null) {
+        Following(watch, shown, model)
+        // After the frame, which may close the stream that would otherwise play on here after a long time away.
+        Presence(watch::onIntent)
+    }
+}
+
+/** Keeps [shown] and [model] at what [watch] says. The stream can also be stopped from outside the app. */
+@Composable
+private fun Following(
+    watch: WatchViewModel,
+    shown: ShownStream,
+    model: TvModel,
+) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(watch, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            watch.state.collect { state ->
+                state.stream?.let { model.flight.shows(it.thumbnailUrl, it.key) }
+                if (!shown.show(state)) model.streamClosed()
+            }
+        }
+    }
+}
+
+private const val STOP_AFTER = 50L
+
+/**
+ * Stops the stream when the first frame of the way back is out. What the player has to do for it takes a slow TV as
+ * long as that frame, and the picture should move as soon as the key is pressed.
+ */
+private class StopSoon(
+    private val scope: CoroutineScope,
+    private val stop: State<() -> Unit>,
+) {
+    private var waiting: Job? = null
+
+    fun soon() {
+        waiting =
+            scope.launch {
+                delay(STOP_AFTER)
+                waiting = null
+                stop.value()
+            }
+    }
+
+    /** Before anything else is asked of the player, and before this window goes. */
+    fun now() {
+        waiting?.let {
+            it.cancel()
+            waiting = null
+            stop.value()
+        }
     }
 }
 
 @Composable
-private fun Picture(
-    stream: String?,
-    onPicture: (Boolean) -> Unit,
+private fun rememberStopSoon(stop: () -> Unit): StopSoon {
+    val scope = rememberCoroutineScope()
+    val latest = rememberUpdatedState(stop)
+    val soon = remember(scope) { StopSoon(scope, latest) }
+    DisposableEffect(soon) { onDispose { soon.now() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { soon.now() }
+    return soon
+}
+
+/** The page of the stream that is [shown], also on the way back from it. */
+@Composable
+private fun Watching(
+    shown: ShownStream,
+    model: TvModel,
+    onIntent: (WatchIntent) -> Unit,
+    place: VideoPlace,
 ) {
+    val state = shown.state ?: return
+    val clock = koinInject<Clock>()
+    val flight = model.flight
+    rememberScreenAwake(playing = flight.isOpen && state.view.isOnItsWay)
+    key(shown.id) {
+        TvWatch(
+            state,
+            onIntent,
+            onLeave = model::streamClosed,
+            shown.hasPicture,
+            clock::now,
+            videoModifier = Modifier.videoHole(place),
+            isActive = flight.isOpen,
+            isOnItsWay = { flight.isBetween },
+        )
+    }
+}
+
+@Composable
+private fun Picture(shown: ShownStream) {
     val player by koinInject<Media3PlayerEngine>().player.collectAsStateWithLifecycle()
-    VideoSurface(player, stream, onPicture)
+    VideoSurface(player, shown.id, onPicture = { shown.hasPicture = it })
 }
 
 /**
  * The menu and its pages, [stream] in their place while one is open, and the opening over everything. [stream] takes
- * the focus and Back for itself and ends with [TvModel.streamClosed]. [follow] hands on what a place shows while it
- * runs.
+ * the focus and Back for itself and ends with [TvModel.streamClosed]. It has its [video] at [videoPlace], and [shown]
+ * knows whether that has a picture. [follow] hands on what a place shows while it runs.
  */
 @Composable
 internal fun TvRoot(
@@ -161,6 +244,9 @@ internal fun TvRoot(
     follow: suspend (TvPlace) -> Unit,
     now: () -> Long,
     modifier: Modifier = Modifier,
+    videoPlace: VideoPlace = rememberVideoPlace(fillsPages = true),
+    shown: ShownStream? = null,
+    video: @Composable () -> Unit = {},
     stream: @Composable () -> Unit,
 ) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.wentAway() }
@@ -170,8 +256,17 @@ internal fun TvRoot(
     LaunchedEffect(place) { if (place != null) following(place) }
     AtDesignSize {
         WithOpening(modifier.fillMaxSize().background(Tokens.color.background), onEnd = model::openingEnded) {
-            // The lists are gone while a stream is open, so that nothing is loaded or drawn behind it.
-            if (model.isWatching) stream() else TvFrame(model, now)
+            OneDotClock {
+                FlightLayer(
+                    model.flight,
+                    videoPlace,
+                    model.places,
+                    corner = SpaceTokens.Tv.pictureCorner,
+                    hasVideo = shown?.hasVideo == true,
+                    video,
+                    list = { TvFrame(model, now) },
+                ) { stream() }
+            }
         }
     }
 }

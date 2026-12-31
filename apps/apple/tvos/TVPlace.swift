@@ -1,16 +1,14 @@
 import LurkShared
 
-/// The places in the menu on the left.
+/// The places in the menu. Those whose page comes later are not in it yet: the system's menu can't show them as such.
 enum TVPlace: CaseIterable, Hashable {
-    case spotlight, following, browse, search, settings
+    case spotlight, following, browse
 
     var name: String {
         switch self {
         case .spotlight: "Spotlight"
         case .following: "Following"
         case .browse: "Browse"
-        case .search: "Search"
-        case .settings: "Settings"
         }
     }
 
@@ -19,26 +17,18 @@ enum TVPlace: CaseIterable, Hashable {
         case .spotlight: .star
         case .following: .heart
         case .browse: .grid
-        case .search: .search
-        case .settings: .sliders
-        }
-    }
-
-    /// Whether its page exists. The focus skips the others.
-    var isReady: Bool {
-        switch self {
-        case .spotlight, .following, .browse: true
-        case .search: ComingLater.search.isReady
-        case .settings: ComingLater.settings.isReady
         }
     }
 }
 
-/// Everything that can have the focus, outside of a stream.
+/// Everything on the pages that can have the focus. The system's menu has it to itself.
 enum TVSpot: Hashable {
-    case menu(TVPlace)
+    /// The button that stands for the menu until it is opened for the first time.
+    case menuButton
     case liveChannels
-    case filter(ChannelFilter)
+    case filter
+    /// The button of the message about a service.
+    case tryAgain
     case card(String)
     /// The big channel's button in Spotlight.
     case watch
@@ -51,18 +41,17 @@ enum TVSpot: Hashable {
     /// "Browse live channels" on Following.
     case browse
 
-    var isMenu: Bool { if case .menu = self { true } else { false } }
     var isCard: Bool { if case .card = self { true } else { false } }
 }
 
-/// What one press of Back does. Copied from the core once for each case: reading its enum again and again leaks.
+/// What one press of Back does. From every row it leads to the menu, as in the system's own apps. Copied from the core
+/// once for each case: reading its enum again and again leaks.
 enum TVBack: Hashable {
     case closeLayer, leaveStream, firstRow, toMenu, exit
 
     struct Situation: Hashable {
         var layerOpen = false
         var watching = false
-        var onFirstRow = false
         var onMenu = false
     }
 
@@ -72,7 +61,7 @@ enum TVBack: Hashable {
         if let step = known[now] { return step }
         let step = TVBack(
             Lurk.feature.common.tvBack(
-                layerOpen: now.layerOpen, watching: now.watching, onFirstRow: now.onFirstRow, onRail: now.onMenu
+                layerOpen: now.layerOpen, watching: now.watching, onFirstRow: true, onRail: now.onMenu
             )
         )
         known[now] = step

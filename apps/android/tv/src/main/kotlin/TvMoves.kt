@@ -14,6 +14,7 @@ internal fun TvModel.next(way: TvMove): TvSpot? =
         TvSpot.LiveChannels, is TvSpot.Filter -> inHeader(from, way)
         is TvSpot.Card -> grid.neighbour(way)?.let(TvSpot::Card) ?: beyondGrid(way)
         TvSpot.Watch, is TvSpot.InRow -> spotlight.next(way) ?: toMenu(way)
+        TvSpot.TryAgain -> if (place == TvPlace.SPOTLIGHT) spotlight.next(way) ?: toMenu(way) else inMessage(way)
         TvSpot.Loading, TvSpot.Answer -> if (hasHeader && way == TvMove.UP) TvSpot.LiveChannels else toMenu(way)
         TvSpot.BrowseLive -> toMenu(way)
     }
@@ -42,29 +43,26 @@ private fun TvModel.inHeader(
 ): TvSpot? =
     when (way) {
         TvMove.UP -> null
-        TvMove.DOWN -> below(from)
+        TvMove.DOWN -> if (message == null) below(from) else TvSpot.TryAgain
         TvMove.LEFT -> Header.getOrNull(Header.indexOf(from) - 1) ?: toMenu(way)
         TvMove.RIGHT -> Header.getOrNull(Header.indexOf(from) + 1)
     }
 
-private const val HALF = RowScroll.COLUMNS / 2
+/** The first column that has the filters above it. */
+private const val UNDER_FILTERS = RowScroll.COLUMNS - 1
 
 /**
- * The page tab stands over the left half of the grid and the filters over the right one. The card the focus came from
- * gets it back if it is in the same half; otherwise it goes to the nearest one there.
+ * The page tab belongs to the left and the middle column and the filters to the right one. The card the focus came from
+ * gets it back if it is on that side; otherwise it goes to the nearest one there.
  */
 private fun TvModel.below(from: TvSpot): TvSpot {
     if (home !is TvSpot.Card) return home
     val column = grid.index % RowScroll.COLUMNS
     val nearest =
-        if (from ==
-            TvSpot.LiveChannels
-        ) {
-            column.coerceAtMost(HALF - 1)
-        } else if (column < HALF) {
-            RowScroll.COLUMNS - 1
+        if (from == TvSpot.LiveChannels) {
+            column.coerceAtMost(UNDER_FILTERS - 1)
         } else {
-            column
+            column.coerceAtLeast(UNDER_FILTERS)
         }
     val place = (grid.top * RowScroll.COLUMNS + nearest).coerceAtMost(grid.ids.lastIndex)
     return TvSpot.Card(grid.ids[place])
@@ -73,8 +71,17 @@ private fun TvModel.below(from: TvSpot): TvSpot {
 private fun TvModel.beyondGrid(way: TvMove): TvSpot? =
     when {
         way != TvMove.UP -> toMenu(way)
-        grid.index % RowScroll.COLUMNS < HALF -> TvSpot.LiveChannels
+        message != null -> TvSpot.TryAgain
+        grid.index % RowScroll.COLUMNS < UNDER_FILTERS -> TvSpot.LiveChannels
         else -> TvSpot.Filter(live.filter)
+    }
+
+/** The message stands between the header and the first row, and is passed on the way up and down. */
+private fun TvModel.inMessage(way: TvMove): TvSpot? =
+    when (way) {
+        TvMove.UP -> TvSpot.LiveChannels
+        TvMove.DOWN -> home
+        else -> toMenu(way)
     }
 
 private fun TvModel.toMenu(way: TvMove): TvSpot? = if (way == TvMove.LEFT) TvSpot.Menu(place) else null

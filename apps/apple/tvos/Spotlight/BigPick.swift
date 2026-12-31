@@ -10,16 +10,17 @@ struct BigPick: View {
     static let width = CGFloat(460).onTV
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(8).onTV) {
+        VStack(alignment: .leading, spacing: CGFloat(6).onTV) {
             about
             actions.padding(.top, CGFloat(10).onTV)
         }
-        .padding(.top, CGFloat(58).onTV)
-        .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+        // Clear of the menu's button above it, and of the name of the row below.
+        .padding(.top, CGFloat(73).onTV)
+        .padding(.leading, SpotlightSpace.start)
     }
 
     private var about: some View {
-        VStack(alignment: .leading, spacing: CGFloat(8).onTV) {
+        VStack(alignment: .leading, spacing: CGFloat(6).onTV) {
             Text("Popular now")
                 .textStyle(Tokens.Text.TV.button)
                 .foregroundStyle(colors.accent)
@@ -71,7 +72,7 @@ struct BigPick: View {
                 .accessibilityAddTraits(.isButton)
                 .later(.channelPage)
         }
-        .frame(width: Tokens.Space.TV.contentWidth.onTV, alignment: .leading)
+        .frame(width: SpotlightSpace.width, alignment: .leading)
         .focusGroup()
     }
 }
@@ -93,6 +94,7 @@ struct BigPicture: View {
         .overlay { fade([(1, 0), (0.86, 0.3), (0.25, 0.62), (0, 1)], from: .leading, to: .trailing) }
         .overlay { fade([(0, 0), (0.1, 0.45), (0.8, 0.72), (1, 1)], from: .top, to: .bottom) }
         .frame(width: CGFloat(832).onTV, height: CGFloat(468).onTV)
+        .placed(TVSpot.watch.place(of: pick.id))
         .padding(.leading, CGFloat(128).onTV)
         .allowsHitTesting(false)
         .accessibilityHidden(true)

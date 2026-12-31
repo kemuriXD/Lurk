@@ -62,7 +62,7 @@ internal data class Shelf(
 
     companion object {
         /** How many cards of a row can be seen whole. */
-        const val IN_VIEW = 4
+        const val IN_VIEW = 3
     }
 }
 

@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.android.tv
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -29,18 +30,26 @@ internal class TvScreen(
     val model =
         TvModel(noList(LivePage.Loading), asked::add, noSpotlight(askedOfSpotlight::add), now = { 0 })
 
-    fun open(state: TopLiveUiState = live()) {
+    fun open(
+        state: TopLiveUiState = live(),
+        look: @Composable (@Composable () -> Unit) -> Unit = { LurkTheme(content = it) },
+    ) {
         model.openingEnded()
         model.show(state)
-        compose.setContent { LurkTheme { TvFrame(model, now = NOW::toEpochMilliseconds) } }
+        compose.setContent {
+            look { TvFrame(model, now = NOW::toEpochMilliseconds, keyTime = compose.mainClock::currentTime) }
+        }
     }
 
     /** Spotlight with the focus where it opens. */
-    fun openSpotlight(state: SpotlightUiState = spotlight()) {
+    fun openSpotlight(
+        state: SpotlightUiState = spotlight(),
+        look: @Composable (@Composable () -> Unit) -> Unit = { LurkTheme(content = it) },
+    ) {
         model.showSpotlight(state)
         model.focus(TvSpot.Menu(TvPlace.SPOTLIGHT))
         model.press()
-        open()
+        open(look = look)
         askedOfSpotlight.clear()
     }
 
@@ -74,6 +83,12 @@ internal class TvScreen(
     fun top(spot: TvSpot): Float = with(compose.density) { place(spot).y.toDp() / 1.dp }
 
     fun left(spot: TvSpot): Float = with(compose.density) { place(spot).x.toDp() / 1.dp }
+
+    fun width(spot: TvSpot): Float =
+        compose
+            .onNodeWithTag(spot.tag, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .boundsInRoot.width
 
     private fun place(spot: TvSpot): Offset =
         compose.onNodeWithTag(spot.tag, useUnmergedTree = true).fetchSemanticsNode().positionInRoot

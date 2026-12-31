@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.kemurixd.lurk.android.tv.TvMove
 import io.github.kemurixd.lurk.android.tv.TvSpot
+import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.LivePage
 import io.github.kemurixd.lurk.feature.browse.SpotlightIntent
@@ -27,6 +28,11 @@ internal class SpotlightPage(
     /** Whether the focus was in the rows last, and not on Watch. */
     private var isInRows by mutableStateOf(false)
 
+    private var isOnMessage by mutableStateOf(false)
+
+    /** The service that has nothing to show here because it doesn't respond. */
+    val notResponding: Platform? get() = (state.page as? LivePage.Channels)?.notResponding
+
     val isAtFirstRow: Boolean get() = shelves.row == 0
 
     /** Where the focus stands on the page, or comes back to. */
@@ -34,13 +40,24 @@ internal class SpotlightPage(
         get() =
             when (state.page) {
                 LivePage.Loading -> TvSpot.Loading
-                is LivePage.Channels -> if (isInRows) shelves.current?.spot ?: TvSpot.Watch else TvSpot.Watch
+                is LivePage.Channels -> spotAmongChannels
                 else -> TvSpot.Answer
+            }
+
+    private val spotAmongChannels: TvSpot
+        get() =
+            when {
+                isOnMessage -> TvSpot.TryAgain
+                isInRows -> shelves.current?.spot ?: TvSpot.Watch
+                else -> TvSpot.Watch
             }
 
     fun show(new: SpotlightUiState) {
         state = new
-        shelves = shelves.update(new.shelves())
+        if (notResponding == null) isOnMessage = false
+        val updated = shelves.update(new.shelves())
+        // While nobody is in the rows the first one is in place, also when it comes in above the others.
+        shelves = if (isInRows) updated else updated.toFirstRow()
     }
 
     /** Whether this is there to be focused now. */
@@ -54,13 +71,14 @@ internal class SpotlightPage(
     /** The focus is on [spot] now. */
     fun focus(spot: TvSpot) {
         isInRows = spot is TvSpot.InRow
+        isOnMessage = spot == TvSpot.TryAgain
         when (spot) {
             is TvSpot.InRow -> {
                 shelves = shelves.focus(spot.row, spot.card)
                 onIntent(SpotlightIntent.Focus(spot.row, spot.card))
             }
 
-            TvSpot.Watch -> {
+            TvSpot.Watch, TvSpot.TryAgain -> {
                 shelves = shelves.toFirstRow()
                 // On no channel, so that none becomes the big one instead of the one that Watch belongs to.
                 shelves.current?.let { onIntent(SpotlightIntent.Focus(it.id, stream = null)) }
@@ -74,11 +92,12 @@ internal class SpotlightPage(
 
     /** Where one press leads from the focus, or null at an edge. A row is entered at the card where it was left. */
     fun next(way: TvMove): TvSpot? {
+        if (isOnMessage) return TvSpot.Watch.takeIf { way == TvMove.DOWN }
         val shelf = shelves.current.takeIf { spot is TvSpot.InRow }
         return when (way) {
             TvMove.LEFT -> shelf?.at(shelf.index - 1)
             TvMove.RIGHT -> shelf?.at(shelf.index + 1)
-            TvMove.UP -> if (shelf == null) null else shelves.rows.getOrNull(shelves.row - 1)?.spot ?: TvSpot.Watch
+            TvMove.UP -> above(shelf)
             TvMove.DOWN -> if (spot == TvSpot.Watch) shelves.current?.spot else below(shelf)
         }
     }
@@ -109,12 +128,23 @@ internal class SpotlightPage(
     /** As if the page had not been opened yet, with the first channel as the big one again. */
     fun startOver() {
         isInRows = false
+        isOnMessage = false
         shelves = shelves.startOver()
         shelves.current?.let { onIntent(SpotlightIntent.Focus(it.id, it.focusedId)) }
     }
 
     /** The button of a message. Only everything can be asked for again here. */
     fun answer() = onIntent(SpotlightIntent.Refresh)
+
+    /** Asks [platform] again. The core drops a second request while the first one runs. */
+    fun tryAgain(platform: Platform) = onIntent(SpotlightIntent.Retry(platform))
+
+    private fun above(shelf: Shelf?): TvSpot? =
+        when {
+            shelf != null -> shelves.rows.getOrNull(shelves.row - 1)?.spot ?: TvSpot.Watch
+            notResponding != null -> TvSpot.TryAgain
+            else -> null
+        }
 
     private fun below(shelf: Shelf?): TvSpot? =
         if (shelf ==

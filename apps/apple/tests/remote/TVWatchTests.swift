@@ -44,6 +44,35 @@ final class TVWatchTests: XCTestCase {
         XCTAssertEqual(remote.app.state, .runningForeground)
     }
 
+    /// The preview is somewhere else on its way each time, and once it has arrived.
+    func testBackAtAnyPointOfTheWayLandsOnTheCard() {
+        for wait in [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.5] {
+            // From the start each time: only the first stream goes on loading, which leaves nothing else to close.
+            let remote = Remote("channels", on: card(0), stream: "waits")
+            remote.press(.right, to: card(1))
+            remote.press(.select)
+            pause(wait)
+            remote.press(.menu, to: card(1))
+            pause(0.6)
+            remote.expect(card(1))
+            XCTAssertFalse(remote.spot("picture").exists)
+            XCTAssertEqual(remote.app.state, .runningForeground)
+            remote.press(.right, to: card(2))
+        }
+    }
+
+    /// And the way back never keeps the next press waiting.
+    func testAPressDuringTheWayBackCounts() {
+        let remote = Remote("channels", on: card(0), stream: "waits")
+        remote.press(.right, to: card(1))
+        remote.press(.select, to: "picture")
+        XCUIRemote.shared.press(.menu)
+        XCUIRemote.shared.press(.right)
+        remote.expect(card(2))
+        remote.press(.select, to: "play or pause")
+        XCTAssert(remote.spot("channel").label.hasPrefix("Channel2"))
+    }
+
     func testASecondStreamOpensLikeTheFirst() {
         let remote = watching()
         remote.press(.menu, to: "picture")
@@ -141,6 +170,18 @@ final class TVWatchTests: XCTestCase {
         remote.press(.menu, to: card(1))
     }
 
+    /// White shows further out than the tile is large.
+    func testTheChosenTileIsLifted() {
+        let remote = watching()
+        remote.press(.right, to: "switch")
+        remote.press(.select, to: tile(1))
+        for index in 1...2 {
+            if index > 1 { remote.press(.right, to: tile(index)) }
+            let left = 80 + (index - 1) * 438
+            XCTAssert(remote.wait { Pixels(remote.app.screenshot().image).map { $0[left - 4, 964] > 200 } ?? false })
+        }
+    }
+
     func testTilesThatAreStillComingTakeTheFocusWhenTheyAreThere() {
         let remote = watching("slowOthers")
         remote.press(.right, to: "switch")
@@ -183,9 +224,9 @@ final class TVWatchTests: XCTestCase {
 
     func testFromSpotlightBackLandsOnWhatOpenedIt() {
         let remote = Remote("channels", on: card(0), stream: "plays")
-        remote.press(.left, to: "menu Browse")
-        remote.press(.up, to: "menu Following")
-        remote.press(.up, to: "menu Spotlight")
+        remote.press(.left, toMenu: "Browse")
+        remote.press(.up, toMenu: "Following")
+        remote.press(.up, toMenu: "Spotlight")
         remote.press(.select, to: "watch")
         remote.press(.select, to: "play or pause")
         remote.press(.menu, to: "picture")

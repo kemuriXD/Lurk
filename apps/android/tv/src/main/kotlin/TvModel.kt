@@ -3,7 +3,10 @@ package io.github.kemurixd.lurk.android.tv
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
 import androidx.lifecycle.ViewModel
+import io.github.kemurixd.lurk.android.common.ui.PlacesOnScreen
+import io.github.kemurixd.lurk.android.common.ui.PreviewFlight
 import io.github.kemurixd.lurk.android.tv.spotlight.SpotlightPage
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
@@ -35,6 +38,13 @@ internal class TvModel(
     val spotlight: SpotlightPage,
     private val now: () -> Long,
 ) : ViewModel() {
+    /** The way between a card and its stream, and where the cards are. */
+    val flight = PreviewFlight(PIECES)
+    val places = PlacesOnScreen()
+
+    /** Where the picture was that the open stream came out of. */
+    private var cameFrom: Rect? = null
+
     /** What Browse shows. */
     var live by mutableStateOf(live)
         private set
@@ -48,17 +58,20 @@ internal class TvModel(
         private set
     var focused by mutableStateOf<TvSpot>(TvSpot.Loading)
         private set
+
+    /** What had the focus when the key went down. A press that ends somewhere else, or began in a stream, is none. */
+    var pressed by mutableStateOf<TvSpot?>(null)
     var grid by mutableStateOf(RowScroll())
         private set
     private var leftAt by mutableStateOf<Long?>(null)
 
-    /** The control of Browse's header that had the focus last on that page, or null when it was in the page itself. */
-    private var inHeader by mutableStateOf<TvSpot?>(null)
+    /** What had the focus last above the list of Browse, or null when it was in the list itself. */
+    private var aboveList by mutableStateOf<TvSpot?>(null)
 
     /** Opens a stream; the lists stay as they are until [streamClosed]. While null a press on a card does nothing. */
     var onWatch: ((Stream) -> Unit)? = null
 
-    /** Closes the open stream because the viewer has been away for long. It is followed by [streamClosed]. */
+    /** Closes the open stream, or the one that is only on its way. */
     var onLeaveStream: () -> Unit = {}
 
     /** Whether a stream plays or is on its way. */
@@ -72,6 +85,15 @@ internal class TvModel(
     /** The service whose part of the list is missing, or whose next page is. */
     val notResponding: Platform?
         get() = (live.page as? LivePage.Channels)?.let { it.notResponding ?: live.loadMoreErrors.keys.firstOrNull() }
+
+    /** The service that the small message of this page is about, or null without one. */
+    val message: Platform?
+        get() =
+            when (place) {
+                TvPlace.SPOTLIGHT -> spotlight.notResponding
+                TvPlace.BROWSE -> notResponding
+                else -> null
+            }
 
     /** Where the focus goes on Browse below the header. */
     val home: TvSpot
@@ -87,7 +109,7 @@ internal class TvModel(
         get() =
             when (place) {
                 TvPlace.SPOTLIGHT -> spotlight.spot
-                TvPlace.BROWSE -> inHeader ?: home
+                TvPlace.BROWSE -> aboveList ?: home
                 else -> TvSpot.BrowseLive
             }
 
@@ -113,7 +135,14 @@ internal class TvModel(
     fun show(state: TopLiveUiState) {
         live = state
         grid = grid.update(state.wholeRows())
+        if (aboveList == TvSpot.TryAgain && notResponding == null) leaveMessage()
         if (!isMenuOpen) focused = onPage
+    }
+
+    /** The message has gone from under the focus. It was reached from the first row, whose first card gets it now. */
+    private fun leaveMessage() {
+        aboveList = null
+        if (grid.isAtFirstRow) grid.ids.firstOrNull()?.let { grid = grid.focus(it) }
     }
 
     /** Takes in what Spotlight has become. The core is told when that puts the focus on something else. */
@@ -135,7 +164,7 @@ internal class TvModel(
     }
 
     private fun focusInBrowse(spot: TvSpot) {
-        inHeader = spot.takeIf { it == TvSpot.LiveChannels || it is TvSpot.Filter }
+        aboveList = spot.takeIf { it == TvSpot.LiveChannels || it is TvSpot.Filter || it == TvSpot.TryAgain }
         if (spot is TvSpot.Card) {
             grid = grid.focus(spot.id)
             loadAhead()
@@ -153,9 +182,10 @@ internal class TvModel(
         when (spot) {
             is TvSpot.Menu -> open(spot.place)
             is TvSpot.Filter -> choose(spot)
-            is TvSpot.Card -> watch(live.streams.firstOrNull { it.key == spot.id })
-            TvSpot.Watch, is TvSpot.InRow -> watch(spotlight.stream(spot))
+            is TvSpot.Card -> watch(live.streams.firstOrNull { it.key == spot.id }, spot)
+            TvSpot.Watch, is TvSpot.InRow -> watch(spotlight.stream(spot), spot)
             TvSpot.Answer -> if (place == TvPlace.SPOTLIGHT) spotlight.answer() else answer()
+            TvSpot.TryAgain -> tryAgain()
             TvSpot.BrowseLive -> open(TvPlace.BROWSE)
             TvSpot.LiveChannels, TvSpot.Loading -> Unit
         }
@@ -172,7 +202,13 @@ internal class TvModel(
                 focus(TvSpot.Menu(place))
             }
 
-            TvBackStep.CLOSE_LAYER, TvBackStep.LEAVE_STREAM, TvBackStep.EXIT -> {
+            // Its page does this itself once it is there.
+            TvBackStep.LEAVE_STREAM -> {
+                onLeaveStream()
+                streamClosed()
+            }
+
+            TvBackStep.CLOSE_LAYER, TvBackStep.EXIT -> {
                 Unit
             }
         }
@@ -184,8 +220,14 @@ internal class TvModel(
 
     /** The stream is off the screen. The focus goes back to its card, or to the one in its place. */
     fun streamClosed() {
+        if (!isWatching) return
         isWatching = false
+        pressed = null
         focused = onPage
+        val channel = flight.channel
+        // After another channel was switched to, the card isn't its own.
+        val isThere = onPage.channel == channel
+        flight.close(expected = cameFrom.takeIf { isThere }) { onPage.takeIf { isThere }?.let { places.of(it.tag) } }
     }
 
     fun wentAway() {
@@ -200,9 +242,11 @@ internal class TvModel(
         if (isWatching) {
             onLeaveStream()
             isWatching = false
+            pressed = null
         }
+        flight.land(open = false)
         grid = grid.startOver()
-        inHeader = null
+        aboveList = null
         spotlight.startOver()
         open(TvPlace.BROWSE)
     }
@@ -217,16 +261,30 @@ internal class TvModel(
         onIntent(TopLiveIntent.SelectFilter(spot.filter))
     }
 
+    /** Asks the service of the message again, and only that one. While it is being asked a press does nothing. */
+    private fun tryAgain() {
+        val platform = message ?: return
+        when {
+            place == TvPlace.SPOTLIGHT -> spotlight.tryAgain(platform)
+            platform !in live.retrying -> onIntent(TopLiveIntent.Retry(platform))
+        }
+    }
+
     private fun answer() {
         grid = grid.startOver()
         val other = (live.page as? LivePage.Quiet)?.instead
         onIntent(if (other == null) TopLiveIntent.Refresh else TopLiveIntent.SelectFilter(other.filter))
     }
 
-    private fun watch(stream: Stream?) {
+    private fun watch(
+        stream: Stream?,
+        from: TvSpot,
+    ) {
         val open = onWatch
         if (isOpening || stream == null || open == null) return
         isWatching = true
+        cameFrom = places.of(from.tag)
+        flight.open(cameFrom, stream.thumbnailUrl, stream.key)
         open(stream)
     }
 
@@ -245,6 +303,7 @@ internal class TvModel(
         when (spot) {
             is TvSpot.Menu -> spot.place.isReady
             TvSpot.BrowseLive -> place == TvPlace.FOLLOWING
+            TvSpot.TryAgain -> message != null
             TvSpot.LiveChannels, is TvSpot.Filter -> place == TvPlace.BROWSE
             is TvSpot.Card -> place == TvPlace.BROWSE && home is TvSpot.Card && spot.id in grid.ids
             TvSpot.Watch, is TvSpot.InRow -> place == TvPlace.SPOTLIGHT && spotlight.stands(spot)
@@ -261,6 +320,15 @@ private fun TopLiveUiState.wholeRows(): List<String> {
     val whole = ids.size - ids.size % RowScroll.COLUMNS
     return if (canLoadMore && whole > 0) ids.take(whole) else ids
 }
+
+/** The channel whose picture opens from here. */
+private val TvSpot.channel: String?
+    get() =
+        when (this) {
+            is TvSpot.Card -> id
+            is TvSpot.InRow -> card
+            else -> null
+        }
 
 private val Platform.filter: PlatformFilter
     get() =

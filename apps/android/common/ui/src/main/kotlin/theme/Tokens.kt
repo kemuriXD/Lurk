@@ -122,11 +122,19 @@ object SpaceTokens {
         val contentStart = 112.dp
         val contentWidth = 800.dp
         val firstRow = 92.dp
-        val channelStep = 175.dp
+        val rowTop = 92.dp
+        val channelStep = 213.dp
+        val cardStep = 272.dp
+        val pictureWidth = 256.dp
+        val pictureHeight = 144.dp
+        val spotlightWidth = 256.dp
+        val spotlightHeight = 144.dp
+        val spotlightCardStep = 272.dp
+        val spotlightTitle = 290.dp
+        val spotlightRow = 331.dp
+        val spotlightStep = 248.dp
+        val messageRoom = 32.dp
         val categoryStep = 193.dp
-        val spotlightStep = 206.dp
-        val pictureWidth = 188.dp
-        val pictureHeight = 106.dp
         val pictureCorner = 12.dp
         val messageGap = 26.dp
     }
