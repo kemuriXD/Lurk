@@ -45,7 +45,7 @@ struct Screen {
     func image() -> UIImage { window.picture(scale: 2) }
 
     func compare(_ name: String, testName: String, file: StaticString = #filePath) {
-        comparePicture(image(), name, testName: testName, file: file)
+        comparePicture(window.pictureAtRest(scale: 2), name, testName: testName, file: file)
     }
 
     func close() {

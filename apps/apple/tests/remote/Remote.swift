@@ -44,10 +44,19 @@ struct Remote {
     }
 
     /// Its rows have a name and nothing else to be found by.
-    func isInMenu(on place: String) -> Bool { focusedNames.contains { !$0.isSpot && $0.name == place } }
+    func isInMenu(on place: String) -> Bool { row(of: place) != nil }
 
+    private func row(of place: String) -> CGRect? { focusedNames.first { !$0.isSpot && $0.name == place }?.frame }
+
+    /// The choices of the filter take no press while they still grow. The menu closes by itself after some seconds
+    /// without one.
     func expectMenu(on place: String, file: StaticString = #filePath, line: UInt = #line) {
-        let isThere = wait { isInMenu(on: place) }
+        var row: CGRect?
+        let isThere = wait {
+            let before = row
+            row = self.row(of: place)
+            return row != nil && row == before
+        }
         XCTAssert(isThere, "The focus is on “\(focused)”, not on “\(place)” in the menu", file: file, line: line)
     }
 
@@ -67,13 +76,22 @@ struct Remote {
         element.label.isEmpty ? element.children.lazy.map { name(in: $0) }.first { !$0.isEmpty } ?? "" : element.label
     }
 
-    /// The spot it is on, or inside of. What isn't one of the app's has only a name.
-    private var focusedNames: [(name: String, isSpot: Bool)] {
+    /// The spot the focus is on, or inside of. What isn't one of the app's has only a name.
+    private struct Focused {
+        let name: String
+        let isSpot: Bool
+        let frame: CGRect
+    }
+
+    private var focusedNames: [Focused] {
         guard let page = try? app.snapshot() else { return [] }
-        var found: [(String, Bool)] = []
+        var found: [Focused] = []
         func look(in element: any XCUIElementSnapshot, spot: String) {
             let spot = element.identifier.isEmpty ? spot : element.identifier
-            if element.hasFocus { found.append(spot.isEmpty ? (name(in: element), false) : (spot, true)) }
+            if element.hasFocus {
+                let name = spot.isEmpty ? name(in: element) : spot
+                found.append(Focused(name: name, isSpot: !spot.isEmpty, frame: element.frame))
+            }
             element.children.forEach { look(in: $0, spot: spot) }
         }
         look(in: page, spot: "")

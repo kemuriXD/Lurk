@@ -8,7 +8,7 @@ struct Finger {
     init(file: StaticString = #filePath, line: UInt = #line) {
         XCUIDevice.shared.orientation = .portrait
         app.launchEnvironment["LURK_SAMPLE"] = "channels"
-        app.launchEnvironment["LURK_STREAM"] = "plays"
+        app.launchEnvironment["LURK_STREAM"] = "keepsControls"
         app.launch()
         let isThere = wait { row(0).isHittable }
         XCTAssert(isThere, "There is no list", file: file, line: line)

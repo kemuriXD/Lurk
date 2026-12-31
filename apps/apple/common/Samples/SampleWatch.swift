@@ -16,6 +16,8 @@
             case plays, breaks, wontPlay, ends
             /// It plays, and the channels to switch to take their time.
             case slowOthers
+            /// It plays, and its controls stay until they are sent away.
+            case keepsControls
         }
 
         private let start: Start
@@ -83,7 +85,7 @@
             let then: View =
                 switch isFirst ? start : .plays {
                 case .waits: .STARTING
-                case .plays, .slowOthers: .PLAYING
+                case .plays, .slowOthers, .keepsControls: .PLAYING
                 case .breaks: .RECONNECTING
                 case .wontPlay: .WONT_PLAY
                 case .ends: .ENDED
@@ -115,7 +117,7 @@
         private func press() {
             hiding?.cancel()
             controls = true
-            if canHide {
+            if canHide, start != .keepsControls {
                 hiding = after(.seconds(5)) {
                     $0.controls = false
                     $0.show()

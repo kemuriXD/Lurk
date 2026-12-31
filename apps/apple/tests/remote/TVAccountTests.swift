@@ -58,16 +58,22 @@ final class TVAccountTests: XCTestCase {
 
     private func middle(of ink: Range<Int>) -> CGFloat { CGFloat(ink.lowerBound + ink.upperBound) / 2 }
 
-    /// The account and the rows. nil: not all of them are there yet.
+    /// The account and the rows. nil: not all of them are there yet. They are looked for in one go, because the system
+    /// closes its menu after some seconds without a press.
     private func frames(in remote: Remote) -> [CGRect]? {
-        let names = ["Spotlight", "Following", "Browse"]
-        // The button that the menu grew out of is called like the current page, but isn't as high as a row.
-        let rows = names.compactMap { name in
-            remote.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name))
-                .allElementsBoundByIndex.map(\.frame).first { $0.height > 50 }
+        guard let page = try? remote.app.snapshot() else { return nil }
+        var found: [String: CGRect] = [:]
+        func look(in element: any XCUIElementSnapshot) {
+            let isAccount = element.label == "Sign in"
+            // The button that the menu grew out of is called like the current page, but isn't as high as a row.
+            if found[element.label] == nil, isAccount ? element.elementType == .staticText : element.frame.height > 50 {
+                found[element.label] = element.frame
+            }
+            element.children.forEach(look)
         }
-        let account = remote.app.staticTexts["Sign in"]
-        return rows.count == names.count && account.exists ? [account.frame] + rows : nil
+        look(in: page)
+        let lines = ["Sign in", "Spotlight", "Following", "Browse"].compactMap { found[$0] }
+        return lines.count == 4 ? lines : nil
     }
 
     /// What stands in each line of the menu from left to right, in pixels.

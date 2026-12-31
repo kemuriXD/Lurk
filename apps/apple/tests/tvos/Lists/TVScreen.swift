@@ -21,7 +21,7 @@ struct TVScreen {
     }
 
     func compare(_ name: String, testName: String, file: StaticString = #filePath) {
-        comparePicture(window.picture(scale: 1), name, testName: testName, file: file)
+        comparePicture(window.pictureAtRest(scale: 1), name, testName: testName, file: file)
     }
 
     func close() {

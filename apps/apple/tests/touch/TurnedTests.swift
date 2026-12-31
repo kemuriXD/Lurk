@@ -67,13 +67,9 @@ final class TurnedTests: XCTestCase {
         return size.width > size.height
     }
 
-    /// They go away by themselves while a stream plays. A tap brings them back.
     private func control(_ name: String, _ finger: Finger) {
         let button = finger.app.buttons[name].firstMatch
-        if !button.isHittable {
-            finger.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-            XCTAssert(finger.wait { button.isHittable }, "There is no \(name)")
-        }
+        XCTAssert(finger.wait { button.isHittable }, "There is no \(name)")
         // While the screen turns, a tap would go to where the button was a moment ago.
         XCTAssert(finger.standsStill(button), "\(name) keeps moving")
         button.tap()

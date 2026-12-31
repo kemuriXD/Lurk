@@ -69,7 +69,7 @@ final class TVWatchTests: XCTestCase {
         XCUIRemote.shared.press(.menu)
         XCUIRemote.shared.press(.right)
         remote.expect(card(2))
-        remote.press(.select, to: "picture")
+        remote.press(.select, to: "play or pause")
         XCTAssert(remote.spot("channel").label.hasPrefix("Channel2"))
     }
 

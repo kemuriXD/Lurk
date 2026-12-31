@@ -39,7 +39,9 @@ final class TVBackTests: XCTestCase {
         remote.expectTop(of: card(10), at: 72)
         remote.press(.menu, toMenu: "Browse")
         remote.press(.right, to: card(10))
-        remote.press(.select, to: "picture")
+        // Unlike the first, this one plays, and Back first takes its controls away.
+        remote.press(.select, to: "play or pause")
+        remote.press(.menu, to: "picture")
         remote.press(.menu, to: card(10))
         remote.press(.menu, toMenu: "Browse")
     }

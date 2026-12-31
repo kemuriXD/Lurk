@@ -229,7 +229,8 @@ final class TVSpotlightTests: XCTestCase {
     /// Rows that have gone by get their channels while the list still slides.
     func testTheRowsCanBeSeenWhenTheyArriveOnTheWay() {
         let remote = Remote.spotlight("lateRows")
-        XCUIRemote.shared.press(.down, forDuration: 1.2)
+        // Long enough for the last row on a slow machine too. There it has nowhere left to go.
+        XCUIRemote.shared.press(.down, forDuration: 3)
         remote.expect(below(5))
         remote.expectTop(of: below(5), at: top)
         remote.expectDrawn(below(5))
