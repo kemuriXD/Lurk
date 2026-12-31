@@ -55,12 +55,13 @@ object FlightTags {
  * in, and with less motion, the player fades where it is. [FlightLayer] draws it and keeps it going.
  *
  * A slow device builds its list in pieces while the picture is on its way back, and takes it away in so many [pieces]
- * once a stream has opened.
+ * once a stream has opened. The whole way takes [millis].
  */
 @Suppress("TooManyFunctions") // One for each thing that can happen on the way.
 @Stable
 class PreviewFlight(
     private val pieces: Int = 0,
+    private val millis: Int = FLIGHT_MILLIS,
 ) {
     /** Whether a stream is open, or on its way to be. */
     var isOpen by mutableStateOf(false)
@@ -162,7 +163,7 @@ class PreviewFlight(
             this.expected = expected
             // Already seen in the frame that takes the page away.
             card = expected
-            way = 1f - eased(HEAD_START, FLIGHT_MILLIS.toFloat())
+            way = 1f - eased(HEAD_START, millis.toFloat())
         }
         setOff()
     }
@@ -273,7 +274,7 @@ class PreviewFlight(
         val fromWay = if (hasSetOff) 1f else way
         val fromPresence = presence
         val fromCover = cover
-        val wayMillis = FLIGHT_MILLIS * pace * abs(toWay - fromWay)
+        val wayMillis = millis * pace * abs(toWay - fromWay)
         // A fade is no movement, so it takes its time with less motion as well.
         val fadeMillis = FADE_MILLIS * abs(toPresence - fromPresence)
         var last = withFrameNanos { it }

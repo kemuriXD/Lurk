@@ -56,6 +56,9 @@ import kotlin.time.Clock
 /** How far above the middle of the screen the opening's logo sits. */
 internal val LOGO_RAISE = 32.dp
 
+/** How long the picture is on its way between its card and the player. */
+private const val FLIGHT_MILLIS = 240
+
 /** The phone's and tablet's screens: the lists, and the stream that is opened from them. */
 @Composable
 fun PhoneApp(modifier: Modifier = Modifier) {
@@ -79,7 +82,10 @@ private fun Screens() {
     val shown = remember { ShownStream() }
     val pictures = remember { PlacesOnScreen() }
     // A stream that was open before the system built this window anew still is.
-    val flight = remember { PreviewFlight().apply { if (watch?.state?.value?.stream != null) land(open = true) } }
+    val flight =
+        remember {
+            PreviewFlight(millis = FLIGHT_MILLIS).apply { if (watch?.state?.value?.stream != null) land(open = true) }
+        }
     val places = rememberPhonePlaces()
     FreshStart(
         places,

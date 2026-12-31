@@ -202,6 +202,19 @@ class PreviewFlightTest {
     }
 
     @Test
+    fun aShorterFlightHasLandedSooner() {
+        flight = PreviewFlight(millis = 240)
+        show()
+        open()
+        val start = compose.mainClock.currentTime
+        repeat(40) { if (flight.isFlying) frames(1) }
+        assertTrue(
+            "${compose.mainClock.currentTime - start}",
+            compose.mainClock.currentTime - start in 240L..240L + 4 * FRAME,
+        )
+    }
+
+    @Test
     fun backHalfwayTurnsRoundFromThere() {
         show()
         open()
