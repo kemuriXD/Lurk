@@ -4,6 +4,7 @@
 
     /// The app with channels that no one has, for the tests that press the remote's buttons. `LURK_SAMPLE` names how
     /// it starts, and the remote's play/pause button moves the lists on. `LURK_STREAM` names what becomes of a stream.
+    /// `LURK_MENUS` is a file that gets one more letter each time the system's menu takes the focus from the page.
     struct SampleApp: View {
         private let feed: SampleFeed
         private let spotlight: SampleSpotlight
@@ -42,6 +43,20 @@
             }
             // The next press comes before the step is drawn then.
             .onChange(of: model.focused) { if isBusy, model.focused != nil { Thread.sleep(forTimeInterval: 0.25) } }
+            .onReceive(NotificationCenter.default.publisher(for: UIFocusSystem.didUpdateNotification)) { news in
+                let context = news.userInfo?[UIFocusSystem.focusUpdateContextUserInfoKey] as? UIFocusUpdateContext
+                if context?.nextFocusedItem is UICollectionViewCell,
+                    !(context?.previouslyFocusedItem is UICollectionViewCell)
+                {
+                    countMenu()
+                }
+            }
+        }
+
+        private func countMenu() {
+            guard let path = ProcessInfo.processInfo.environment["LURK_MENUS"] else { return }
+            let before = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+            try? (before + "|").write(toFile: path, atomically: true, encoding: .utf8)
         }
     }
 #endif

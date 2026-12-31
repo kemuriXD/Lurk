@@ -4,6 +4,8 @@ import XCTest
 @MainActor
 struct Remote {
     let app = XCUIApplication()
+    /// Where the app counts how often the system's menu took the focus.
+    private let menus = FileManager.default.temporaryDirectory.appending(path: "menus-\(UUID().uuidString)").path
 
     /// Starts the app in one of the ways that `SampleFeed.Start` has, and waits until `spot` has the focus. `stream` is
     /// what becomes of a stream that is opened, from `SampleWatch.Start`.
@@ -12,6 +14,7 @@ struct Remote {
     ) {
         app.launchEnvironment["LURK_SAMPLE"] = start
         app.launchEnvironment["LURK_STREAM"] = stream
+        app.launchEnvironment["LURK_MENUS"] = menus
         app.launch()
         expect(spot, file: file, line: line)
     }
@@ -39,25 +42,55 @@ struct Remote {
 
     /// Presses once and waits until the system's menu is open, with the focus on the row of `place`.
     func press(_ button: XCUIRemote.Button, toMenu place: String, file: StaticString = #filePath, line: UInt = #line) {
+        let before = menusOpened
         press(button)
-        expectMenu(on: place, file: file, line: line)
+        // Select opens the choices of the filter, which don't close by themselves.
+        expectMenu(on: place, after: button == .select ? nil : (button, before), file: file, line: line)
     }
 
+    private var menusOpened: Int { (try? String(contentsOfFile: menus, encoding: .utf8))?.count ?? 0 }
+
     /// Its rows have a name and nothing else to be found by.
-    func isInMenu(on place: String) -> Bool { row(of: place) != nil }
+    func isInMenu(on place: String) -> Bool { focusedNames.contains { !$0.isSpot && $0.name == place } }
 
-    private func row(of place: String) -> CGRect? { focusedNames.first { !$0.isSpot && $0.name == place }?.frame }
-
-    /// The choices of the filter take no press while they still grow. The menu closes by itself after some seconds
-    /// without one.
-    func expectMenu(on place: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// The choices of the filter take no press while they still grow.
+    ///
+    /// tvOS closes its menu after 8 seconds without a press, and on a busy machine one look at the app can take longer
+    /// than that. The press is made once more then, but only if the app has counted that the menu had the focus since:
+    /// one that was lost is a fault of the app, however long the look took.
+    func expectMenu(
+        on place: String, after pressed: (button: XCUIRemote.Button, menusBefore: Int)? = nil,
+        file: StaticString = #filePath, line: UInt = #line
+    ) {
         var row: CGRect?
-        let isThere = wait {
-            let before = row
-            row = self.row(of: place)
-            return row != nil && row == before
+        var looks: [TimeInterval] = []
+        var hasClosed = false
+        func isThere(menusBefore: Int?) -> Bool {
+            wait {
+                // Before the look, which may show the page as it was before the menu came.
+                let hasOpened = menusBefore.map { menusOpened > $0 } ?? false
+                let start = Date()
+                let before = row
+                let found = focusedNames
+                looks.append(-start.timeIntervalSinceNow)
+                row = found.first { !$0.isSpot && $0.name == place }?.frame
+                hasClosed = hasOpened && found.contains(where: \.isSpot)
+                return hasClosed || (row != nil && row == before)
+            } && !hasClosed
         }
-        XCTAssert(isThere, "The focus is on “\(focused)”, not on “\(place)” in the menu", file: file, line: line)
+        var isOpen = isThere(menusBefore: pressed?.menusBefore)
+        if hasClosed, let pressed {
+            let before = menusOpened
+            press(pressed.button)
+            isOpen = isThere(menusBefore: before)
+        }
+        XCTAssert(
+            isOpen,
+            """
+            The focus is on “\(focused)”, not on “\(place)” in the menu. It has opened \(menusOpened) times, \
+            \(pressed?.menusBefore ?? 0) of them before the press. The first look took \(looks.first ?? 0) s, the \
+            longest \(looks.max() ?? 0) s.
+            """, file: file, line: line)
     }
 
     func expectToLeaveTheApp(file: StaticString = #filePath, line: UInt = #line) {
