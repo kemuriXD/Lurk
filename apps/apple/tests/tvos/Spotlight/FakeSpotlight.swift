@@ -36,6 +36,10 @@ final class FakeSpotlight: SpotlightFeed {
         asked.append("refresh")
     }
 
+    func retry(_ service: Service) {
+        asked.append("retry \(service.name)")
+    }
+
     func forget() {
         asked = []
     }

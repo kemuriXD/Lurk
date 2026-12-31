@@ -11,12 +11,13 @@ struct StreamRow: View {
                 Picture(address: row.picture, channel: row.id)
                     .frame(width: Tokens.Space.Phone.pictureWidth, height: Tokens.Space.Phone.pictureHeight)
                     .clipShape(RoundedRectangle(cornerRadius: Tokens.Space.Phone.pictureCorner))
+                    .placed(row.id)
                 StreamLines(row: row)
             }
             .frame(minHeight: Tokens.Space.Phone.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .row))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.spoken)
         .accessibilityAddTraits(.isButton)
@@ -66,12 +67,5 @@ private struct StreamLines: View {
 enum LineHeight {
     static func of(_ style: TextToken) -> CGFloat {
         style.size * (style.line ?? 1.3) * Geist.pointsPerUnit
-    }
-}
-
-/// A plain button that only fades while it is held.
-struct PressedStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
     }
 }

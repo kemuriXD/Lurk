@@ -31,6 +31,19 @@ extension UIWindow {
             drawHierarchy(in: bounds, afterScreenUpdates: true)
         }
     }
+
+    /// What it shows once nothing changes any more. Glass takes on what lies behind it step by step, and the system's
+    /// menus still grow a little: on a slow machine for longer than any fixed time.
+    func pictureAtRest(scale: CGFloat) -> UIImage {
+        var last = picture(scale: scale)
+        for _ in 0..<40 {
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.15))
+            let next = picture(scale: scale)
+            if next.pngData() == last.pngData() { break }
+            last = next
+        }
+        return last
+    }
 }
 
 /// The moments of the opening that have a picture, in milliseconds. Every app has the same.

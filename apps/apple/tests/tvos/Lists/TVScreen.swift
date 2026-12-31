@@ -21,7 +21,7 @@ struct TVScreen {
     }
 
     func compare(_ name: String, testName: String, file: StaticString = #filePath) {
-        comparePicture(window.picture(scale: 1), name, testName: testName, file: file)
+        comparePicture(window.pictureAtRest(scale: 1), name, testName: testName, file: file)
     }
 
     func close() {
@@ -32,9 +32,22 @@ struct TVScreen {
 
 extension TVModel {
     convenience init(
-        _ feed: FakeFeed, spotlight: FakeSpotlight? = nil,
+        _ feed: FakeFeed, spotlight: FakeSpotlight? = nil, flight: PreviewFlight? = nil,
+        hasMenu: Bool = TVModel.startsWithMenu,
         now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
-        self.init(live: LiveModel(feed: feed), spotlight: spotlight ?? FakeSpotlight(spotlightState([])), now: now)
+        self.init(
+            live: LiveModel(feed: feed), spotlight: spotlight ?? FakeSpotlight(spotlightState([])), flight: flight,
+            hasMenu: hasMenu, now: now
+        )
+    }
+
+    /// Follows the list, with the focus where it was asked for.
+    func opened() async -> Task<Void, Never> {
+        openingEnded()
+        let following = Task { await browse.live.follow() }
+        await settle(until: { wish.number > 0 })
+        focusMoved(to: wish.spot)
+        return following
     }
 }

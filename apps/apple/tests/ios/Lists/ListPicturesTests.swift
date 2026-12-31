@@ -54,6 +54,8 @@ struct ListPictures {
     @Test func filterOpen() async throws {
         try await page(liveState(channels), "I6-filter") { _, phone in
             phone.live.isChoosingFilter = true
+            // The system's menu still moves a little for almost two seconds.
+            await settle(for: 2.5)
         }
     }
 
@@ -87,9 +89,8 @@ struct ListPictures {
     }
 
     @Test func followingSignedOut() async throws {
-        try await page(liveState(channels), "I11-following") { _, phone in
-            phone.tab = .following
-        }
+        // There from the start: after a change of page the mark in the bar still slides for more than half a second.
+        try await page(liveState(channels), "I11-following", tab: .following)
     }
 
     // MARK: - The channels
@@ -139,7 +140,8 @@ struct ListPictures {
     }
 
     private func page(
-        _ state: Browse.TopLiveUiState, _ name: String, on phone: Phone = .usual, light: Bool = false,
+        _ state: Browse.TopLiveUiState, _ name: String, tab: PhoneModel.Tab = .browse, on phone: Phone = .usual,
+        light: Bool = false,
         textSize: DynamicTypeSize = .large, failedMore: [Service] = [],
         opening: OpeningPose? = nil, then: (Screen, PhoneModel) async throws -> Void = { _, _ in },
         testName: String = #function
@@ -153,6 +155,7 @@ struct ListPictures {
         }
         let model = PhoneModel(live: live)
         model.openingEnded()
+        model.tab = tab
         let root = PhoneRoot(model: model)
             .overlay { opening.map(OpeningFrame.init) }
             .environment(\.holdsStill, true)
@@ -160,7 +163,9 @@ struct ListPictures {
             .environment(\.dynamicTypeSize, textSize)
         let screen = try Screen(root, size: phone.size, top: phone.top, bottom: phone.bottom, light: light)
         defer { screen.close() }
-        await settle(until: { feed.isFollowed && model.live.snapshot.rows.count == state.streams.count })
+        await settle(until: {
+            !model.followsList || (feed.isFollowed && model.live.snapshot.rows.count == state.streams.count)
+        })
         await settle(for: 0.3)
         try await then(screen, model)
         await settle(for: 0.6)

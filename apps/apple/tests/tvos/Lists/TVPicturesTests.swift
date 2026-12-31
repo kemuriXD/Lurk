@@ -20,18 +20,7 @@ struct TVPictures {
     }
 
     @Test func scrolledOneRow() async throws {
-        try await page(liveState(channels), "T4-scrolled") { $0.focusMoved(to: .card($0.browse.grid.ids[4])) }
-    }
-
-    @Test func menuOpen() async throws {
-        try await page(liveState(channels), "T5-menu") { $0.focusMoved(to: .menu(.browse)) }
-    }
-
-    @Test func menuOnAnotherPlace() async throws {
-        try await page(liveState(channels), "menu-on-following") {
-            $0.focusMoved(to: .menu(.browse))
-            $0.focusMoved(to: .menu(.following))
-        }
+        try await page(liveState(channels), "T4-scrolled") { $0.focusMoved(to: .card($0.browse.grid.ids[3])) }
     }
 
     @Test func loading() async throws {
@@ -41,6 +30,17 @@ struct TVPictures {
     @Test func oneServiceDown() async throws {
         let twitch = channels.filter { $0.channel.platform == .TWITCH }
         try await page(liveState(twitch, page: Browse.LivePage.Channels(notResponding: .KICK)), "T7-kick-down")
+    }
+
+    @Test func tryAgainWithTheFocus() async throws {
+        let twitch = channels.filter { $0.channel.platform == .TWITCH }
+        try await page(liveState(twitch, page: Browse.LivePage.Channels(notResponding: .KICK)), "try-again") {
+            $0.focusMoved(to: .tryAgain)
+        }
+    }
+
+    @Test func liveChannelsWithTheFocus() async throws {
+        try await page(liveState(channels), "live-channels-focused") { $0.focusMoved(to: .liveChannels) }
     }
 
     @Test func offline() async throws {
@@ -64,7 +64,7 @@ struct TVPictures {
     }
 
     @Test func aFilterWithTheFocus() async throws {
-        try await page(liveState(channels), "filter-focused") { $0.focusMoved(to: .filter(.twitch)) }
+        try await page(liveState(channels), "filter-focused") { $0.focusMoved(to: .filter) }
     }
 
     /// Names in other scripts, long ones and emoji leave everything where it is.

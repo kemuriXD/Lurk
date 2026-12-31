@@ -16,8 +16,8 @@ struct ShelvesTests {
     }
 
     @Test func oneStepIsOneRowOfTheDrawing() {
-        #expect(Shelves.step == 412)
-        #expect(Shelves.column == 408)
+        #expect(Shelves.step == 496)
+        #expect(Shelves.column == 552)
     }
 
     @Test func aRowMovesOnlyWhenItsNextCardIsNotWhollyInView() {
@@ -26,7 +26,7 @@ struct ShelvesTests {
             shelves.focus(row: "a", card: String(card))
             return shelves.rows[0].first
         }
-        #expect(firsts == [0, 0, 0, 1, 2, 2, 2, 2, 1, 0])
+        #expect(firsts == [0, 0, 1, 2, 3, 3, 3, 2, 1, 0])
     }
 
     @Test func eachRowKeepsItsPlace() {
@@ -35,7 +35,7 @@ struct ShelvesTests {
         shelves.focus(row: "b", card: "0")
         #expect(shelves.row == 1)
         #expect(shelves.rows[0].focusedID == "6")
-        #expect(shelves.rows[0].first == 3)
+        #expect(shelves.rows[0].first == 4)
     }
 
     @Test func aNewOrderKeepsTheFocusOnItsCardAndItsRow() {
@@ -47,7 +47,7 @@ struct ShelvesTests {
         shelves.update(new)
         #expect(shelves.row == 2)
         #expect(shelves.current?.focusedID == "6")
-        #expect(shelves.current?.first == 10)
+        #expect(shelves.current?.first == 11)
         #expect(shelves.leapt)
     }
 
@@ -82,9 +82,9 @@ struct ShelvesTests {
     @Test func drawsWhatIsInViewAndWhatIsNextToIt() {
         var shelves = shelves(20, 20, 20, 20, 20, 20)
         #expect(shelves.drawn == [0, 1, 2])
-        #expect(shelves.rows[0].drawn == 0..<7)
+        #expect(shelves.rows[0].drawn == 0..<6)
         shelves.focus(row: "a", card: "9")
-        #expect(shelves.rows[0].drawn == 4..<13)
+        #expect(shelves.rows[0].drawn == 5..<13)
         shelves.focus(row: "f", card: "0")
         #expect(shelves.drawn == [3, 4, 5])
     }

@@ -16,25 +16,16 @@ struct TVModelTests {
         ids = streams.map { StreamRowModel($0).id }
     }
 
-    /// A model that follows its list, with the focus where it asked for it.
-    private func opened(_ model: TVModel) async -> Task<Void, Never> {
-        model.openingEnded()
-        let following = Task { await model.browse.live.follow() }
-        await settle(until: { model.wish.number > 0 })
-        model.focusMoved(to: model.wish.spot)
-        return following
-    }
-
     @Test func theFirstChannelGetsTheFocus() async {
         let model = TVModel(feed)
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
         #expect(model.focused == .card(ids[0]))
     }
 
     @Test func aRefreshAsksForNoOtherFocus() async {
         let model = TVModel(feed)
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
         model.focusMoved(to: .card(ids[9]))
         let asked = model.wish
@@ -53,44 +44,38 @@ struct TVModelTests {
             return copy
         }
         let model = TVModel(live: live, spotlight: FakeSpotlight(spotlightState([])))
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
-        model.focusMoved(to: .card(ids[27]))
+        model.focusMoved(to: .card(ids[32]))
         #expect(feed.asked.isEmpty)
-        model.focusMoved(to: .card(ids[28]))
+        model.focusMoved(to: .card(ids[33]))
         #expect(feed.asked == ["more"])
         failed = [.kick]
         feed.push(feed.current)
         await settle(until: { !model.browse.live.snapshot.failedMore.isEmpty })
-        model.focusMoved(to: .card(ids[29]))
+        model.focusMoved(to: .card(ids[34]))
         #expect(feed.asked == ["more", "retry KICK"])
     }
 
-    @Test func theHeaderIsReachedFromTheFirstRowOnly() async {
+    @Test func whatIsOverTheColumnIsReachedFromTheFirstRowOnly() async {
         let model = TVModel(feed)
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
-        #expect(model.canFocus(.filter(.kick)))
-        model.focusMoved(to: .card(ids[4]))
-        #expect(!model.canFocus(.filter(.kick)))
-        #expect(model.canFocus(.card(ids[8])))
-    }
-
-    @Test func theMenuIsEnteredAtTheCurrentPlaceAndLeftToTheSameCard() async {
-        let model = TVModel(feed)
-        let following = await opened(model)
-        defer { following.cancel() }
-        model.focusMoved(to: .card(ids[4]))
-        #expect(TVPlace.allCases.filter { model.canFocus(.menu($0)) } == [.browse])
-        model.focusMoved(to: .menu(.browse))
-        #expect(model.isMenuOpen)
-        #expect(TVPlace.allCases.filter { model.canFocus(.menu($0)) } == [.spotlight, .following, .browse])
-        #expect(ids.filter { model.canFocus(.card($0)) } == [ids[4]])
+        let above: [TVSpot] = [.menuButton, .liveChannels, .filter]
+        for column in 0..<3 {
+            model.focusMoved(to: .card(ids[column]))
+            #expect(above.filter(model.canFocus) == [above[column]])
+        }
+        model.focusMoved(to: .card(ids[3]))
+        #expect(!above.contains(where: model.canFocus))
+        #expect(model.canFocus(.card(ids[6])))
+        model.focusMoved(to: .liveChannels)
+        #expect(above.allSatisfy(model.canFocus))
     }
 
     @Test func whileAStreamIsOpenNothingUnderItCanHaveTheFocusAndTheListRests() async throws {
         let model = TVModel(feed)
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
         let row = try #require(model.browse.live.snapshot.rows.dropFirst(5).first)
         model.focusMoved(to: .card(row.id))
@@ -104,7 +89,6 @@ struct TVModelTests {
         #expect(opened == [row.name])
         #expect(model.followed == nil)
         #expect(!model.canFocus(.card(row.id)))
-        #expect(!model.canFocus(.menu(.browse)))
 
         model.focusMoved(to: nil)
         model.streamClosed()
@@ -125,11 +109,14 @@ struct TVModelTests {
     /// The system looks for something else to focus when a card goes away, and may be quicker.
     @Test func aDetourOfTheFocusIsNotWhatTheViewerWanted() async {
         let model = TVModel(feed)
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
         model.focusMoved(to: .card(ids[22]))
-        model.focusMoved(to: .menu(.browse))
-        model.leaveMenu()
+        model.onWatch = { _ in }
+        model.open(StreamRowModel(sampleStream()))
+        // The stream has it now.
+        model.focusMoved(to: nil)
+        model.streamClosed()
         #expect(model.isWishOpen)
         model.focusMoved(to: nil)
         model.focusMoved(to: .card(ids[8]))
@@ -140,30 +127,11 @@ struct TVModelTests {
         #expect(model.browse.grid.focusedID == ids[23])
     }
 
-    @Test func backIsLeftToTheSystemOnlyInTheMenu() async {
-        let model = TVModel(feed)
-        let following = await opened(model)
-        defer { following.cancel() }
-        model.focusMoved(to: .card(ids[22]))
-        model.back?()
-        #expect(model.wish.spot == .card(ids[2]))
-        #expect(model.browse.grid.top == 0)
-        model.focusMoved(to: model.wish.spot)
-        model.back?()
-        #expect(model.wish.spot == .menu(.browse))
-        model.focusMoved(to: model.wish.spot)
-        #expect(model.back == nil)
-        // The row the page is on makes no difference in the menu.
-        model.focusMoved(to: .card(ids[22]))
-        model.focusMoved(to: .menu(.browse))
-        #expect(model.back == nil)
-    }
-
     @Test(arguments: [(29, TVPlace.following), (30, .browse)])
     func afterHalfAnHourItStartsAfresh(minutes: Int, place: TVPlace) async {
         var now = ContinuousClock.now
         let model = TVModel(feed, now: { now })
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
         model.focusMoved(to: .card(ids[22]))
         model.open(.following)
@@ -172,14 +140,14 @@ struct TVModelTests {
         now += .seconds(minutes * 60)
         model.cameBack()
         #expect(model.place == place)
-        #expect(model.browse.grid.top == (place == .browse ? 0 : 5))
+        #expect(model.browse.grid.top == (place == .browse ? 0 : 7))
     }
 
     @Test func aStreamThatStoppedIsClosedAfterHalfAnHourAndOneThatPlaysIsNot() async {
         for isPlaying in [false, true] {
             var now = ContinuousClock.now
             let model = TVModel(feed, now: { now })
-            let following = await opened(model)
+            let following = await model.opened()
             defer { following.cancel() }
             model.onWatch = { _ in }
             model.onLeaveStream = { [weak model] in model?.streamClosed() }
@@ -197,22 +165,22 @@ struct TVModelTests {
         let kick = (0..<8).map { sampleStream("Kick\($0)", kick: true, viewers: Int64(500 - $0)) }
         let kickOnly = FakeFeed(liveState(kick, filter: .KICK))
         let model = TVModel(kickOnly)
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
-        model.focusMoved(to: .filter(.all))
+        model.focusMoved(to: .filter)
         model.browse.choose(.all)
         kickOnly.push(liveState(sampleStreams(12) + kick))
         await settle(until: { model.browse.live.snapshot.rows.count == 20 })
         #expect(model.browse.grid.index == 0)
         #expect(model.browse.grid.top == 0)
-        #expect(model.onPage == .filter(.all))
+        #expect(model.onPage == .filter)
         #expect(model.canFocus(.card(ids[0])))
     }
 
     @Test func startedAfreshItIsOnWhicheverChannelIsFirstThen() async {
         var now = ContinuousClock.now
         let model = TVModel(feed, now: { now })
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
         model.focusMoved(to: .card(ids[22]))
         model.wentAway()
@@ -235,7 +203,7 @@ struct TVModelTests {
     /// A press is as good as a move: after the stream the focus is on what was watched, wherever that is now.
     @Test func afterAStreamFromTheFirstCardTheFocusFollowsIt() async throws {
         let model = TVModel(feed)
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
         model.onWatch = { _ in }
         model.open(try #require(model.browse.live.snapshot.rows.first))
@@ -249,10 +217,10 @@ struct TVModelTests {
 
     @Test func anotherFilterStartsAtTheTopAndKeepsTheFocus() async {
         let model = TVModel(feed)
-        let following = await opened(model)
+        let following = await model.opened()
         defer { following.cancel() }
-        model.focusMoved(to: .card(ids[3]))
-        model.focusMoved(to: .filter(.kick))
+        model.focusMoved(to: .card(ids[2]))
+        model.focusMoved(to: .filter)
         let asked = model.wish
         model.browse.choose(.kick)
         #expect(feed.asked == ["filter KICK"])

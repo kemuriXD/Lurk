@@ -3,6 +3,7 @@ import SwiftUI
 /// Browse, Live channels.
 struct TVBrowse: View {
     let focus: TVFocus
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var page: BrowsePage { focus.model.browse }
     private var live: LiveModel { page.live }
@@ -11,8 +12,12 @@ struct TVBrowse: View {
         ZStack(alignment: .topLeading) {
             list
             header
-            notice
+            ServiceMessage(failed: page.failed, top: 68, focus: focus) { page.tryAgain() }
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: page.failed)
+        .frame(width: TVWatch.size.width, height: TVWatch.size.height, alignment: .topLeading)
+        .slid(down: -page.down)
+        .animation(page.grid.leapt || reduceMotion ? nil : RowScroll.slide, value: page.down)
     }
 
     @ViewBuilder private var list: some View {
@@ -39,79 +44,118 @@ struct TVBrowse: View {
         }
     }
 
+    /// The page tabs in the middle and the filter at the right, on the line of the menu's button.
     private var header: some View {
-        TVHeader(title: "Browse") {
-            HStack(spacing: CGFloat(8).onTV) {
-                TVChip(title: "Categories", isChosen: false, isFocused: false)
-                    .accessibilityAddTraits(.isButton)
-                    .later(.categories)
-                TVButton(spot: .liveChannels, focus: focus) {
-                } label: {
-                    TVChip(title: "Live channels", isChosen: true, isFocused: $0)
-                }
-                .accessibilityAddTraits(.isSelected)
-                Spacer(minLength: 0)
-                ForEach(ChannelFilter.allCases, id: \.self) { filter in
-                    let isChosen = filter == live.snapshot.filter
-                    TVButton(spot: .filter(filter), focus: focus) {
-                        page.choose(filter)
-                    } label: {
-                        TVChip(title: filter.shortName, isChosen: isChosen, isFocused: $0)
-                    }
-                    .accessibilityLabel(filter.longName)
-                    .accessibilityAddTraits(isChosen ? [.isSelected] : [])
-                }
+        ZStack {
+            BrowseSwitch(focus: focus)
+            if live.snapshot.page.canBeFiltered {
+                FilterButton(focus: focus).frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-    }
-
-    @ViewBuilder private var notice: some View {
-        if let service = failed {
-            TVNotice(text: "\(service.name) isn't responding. Trying again.")
-                .frame(
-                    width: (Tokens.Space.TV.contentStart + Tokens.Space.TV.contentWidth).onTV,
-                    height: CGFloat(510).onTV, alignment: .bottomTrailing
-                )
-        }
-    }
-
-    /// The service whose part of the list is missing, or whose next page is.
-    private var failed: Service? {
-        guard case let .channels(notResponding) = live.snapshot.page else { return nil }
-        return notResponding ?? live.snapshot.failedMore.first
+        .frame(width: Tokens.Space.TV.contentWidth.onTV, height: CGFloat(32).onTV)
+        .focusGroup()
+        .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+        .padding(.top, CGFloat(24).onTV)
     }
 }
 
-/// The channels, four to a row. Only those around the focus are drawn.
-struct TVGrid: View {
+/// The page tabs of Browse.
+private struct BrowseSwitch: View {
     let focus: TVFocus
     @Environment(\.colors) private var colors
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let column = (Tokens.Space.TV.pictureWidth + 16).onTV
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("Categories")
+                .foregroundStyle(colors.text)
+                .frame(width: CGFloat(124).onTV, height: CGFloat(28).onTV)
+                .accessibilityAddTraits(.isButton)
+                .later(.categories)
+            TVButton(spot: .liveChannels, focus: focus) {
+            } label: { isFocused in
+                Text("Live channels")
+                    .foregroundStyle(isFocused ? colors.onText : colors.text)
+                    .frame(width: CGFloat(132).onTV, height: CGFloat(28).onTV)
+                    .background(isFocused ? colors.text : .white.opacity(0.2), in: Capsule())
+            }
+            .accessibilityAddTraits(.isSelected)
+        }
+        .textStyle(Tokens.Text.TV.chip)
+        .padding(CGFloat(2).onTV)
+        .lurkGlass(in: Capsule(), over: .page)
+    }
+}
 
-    private var grid: RowScroll { focus.model.browse.grid }
+/// Whose channels are shown, and the system's menu to choose it with.
+private struct FilterButton: View {
+    let focus: TVFocus
+    @Environment(\.colors) private var colors
+
+    private var page: BrowsePage { focus.model.browse }
+    private var filter: ChannelFilter { page.live.snapshot.filter }
+
+    var body: some View {
+        let isFocused = focus.model.focused == .filter
+        Menu {
+            Picker("Filter", selection: Binding(get: { filter }, set: { page.choose($0) })) {
+                ForEach(ChannelFilter.allCases, id: \.self) { Text($0.shortName).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: CGFloat(8).onTV) {
+                Icon(name: .filter, side: CGFloat(16).onTV)
+                Text(filter.shortName).textStyle(Tokens.Text.TV.chip).fixedSize()
+            }
+            .foregroundStyle(isFocused ? colors.onText : colors.text)
+            .padding(.horizontal, CGFloat(14).onTV)
+            .frame(height: CGFloat(32).onTV)
+            .background(isFocused ? colors.text : .clear, in: Capsule())
+            .lurkGlass(in: Capsule(), over: .page)
+        }
+        .menuStyle(.button)
+        .buttonStyle(TVPressStyle())
+        .focusEffectDisabled()
+        .focused(focus.state, equals: .filter)
+        .disabled(!focus.model.canFocus(.filter))
+        // tvOS 18 keeps some room free above the label.
+        .frame(height: CGFloat(32).onTV, alignment: .bottom)
+        .accessibilityLabel(filter.longName)
+        .accessibilityIdentifier(TVSpot.filter.identifier)
+    }
+}
+
+/// The channels, three to a row. Only those around the focus are drawn.
+struct TVGrid: View {
+    let focus: TVFocus
+
+    private static let column = Tokens.Space.TV.cardStep.onTV
+
+    private var page: BrowsePage { focus.model.browse }
+    private var grid: RowScroll { page.grid }
 
     var body: some View {
         EveryMinute { cards(at: $0) }
-            .slid(down: -CGFloat(grid.top) * RowScroll.step)
-            .animation(grid.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: grid.top)
             .padding(.leading, Tokens.Space.TV.contentStart.onTV)
-            .padding(.top, Tokens.Space.TV.firstRow.onTV)
-            .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
+            // As high as the whole list, or rows further down can't be reached. It doesn't cover the header, which
+            // couldn't be reached either then.
+            .frame(width: TVWatch.size.width, height: grid.height, alignment: .topLeading)
             .focusGroup()
-            .overlay(alignment: .top) { edge }
+            .padding(.top, Tokens.Space.TV.firstRow.onTV + room)
     }
+
+    /// For the message. Further down it can't be seen, and nothing moves for it.
+    private var room: CGFloat { page.failed != nil && grid.top == 0 ? Tokens.Space.TV.messageRoom.onTV : 0 }
 
     private func cards(at now: Date) -> some View {
         let rows = focus.model.browse.live.snapshot.rows
         let drawn = grid.drawn.filter(rows.indices.contains).map { Drawn(index: $0, row: rows[$0]) }
         return ZStack(alignment: .topLeading) {
             ForEach(drawn) { card in
-                TVButton(spot: .card(card.id), focus: focus) {
+                TVButton(spot: .card(card.id), focus: focus, isLifted: true) {
                     focus.model.open(card.row)
                 } label: {
-                    TVCard(row: card.row, isFocused: $0, now: now)
+                    TVCard(row: card.row, isFocused: $0, now: now, place: TVSpot.card(card.id).place(of: card.id))
                 }
                 .accessibilityLabel(card.row.spoken)
                 .offset(
@@ -121,19 +165,6 @@ struct TVGrid: View {
                 .transition(.identity)
             }
         }
-    }
-
-    /// Rows that have gone by disappear under the header.
-    private var edge: some View {
-        VStack(spacing: 0) {
-            colors.background.frame(height: CGFloat(76).onTV)
-            LinearGradient(
-                colors: [colors.background, colors.background.opacity(0)], startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: CGFloat(12).onTV)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private struct Drawn: Identifiable {
@@ -150,7 +181,7 @@ private struct TVLoading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(0..<3, id: \.self) { _ in
-                HStack(spacing: CGFloat(16).onTV) {
+                HStack(spacing: (Tokens.Space.TV.cardStep - Tokens.Space.TV.pictureWidth).onTV) {
                     ForEach(0..<RowScroll.columns, id: \.self) { _ in card }
                 }
                 .frame(height: RowScroll.step, alignment: .top)

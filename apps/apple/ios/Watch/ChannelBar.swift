@@ -50,11 +50,12 @@ struct ChannelBar: View {
             Icon(name: .heart, side: 20)
                 .foregroundStyle(colors.text)
                 .frame(width: 52, height: 48)
-                .background(colors.surface, in: RoundedRectangle(cornerRadius: 24))
+                .contentShape(Capsule())
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .accessibilityLabel("Follow")
         .later(.follow)
+        .lurkGlass(in: Capsule(), over: .page)
         .reads(.follow)
     }
 }

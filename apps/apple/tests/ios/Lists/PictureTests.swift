@@ -50,12 +50,35 @@ struct PictureTests {
         defer { screen.close() }
         row.channel = "b"
         row.address = URL(fileURLWithPath: "/pictures/other.png")
-        await settle(for: 0.3)
+        await settle(until: { (try? isRed(screen)) == false }, for: 20)
         #expect(try !isRed(screen))
     }
 
-    /// The colour in the middle of the screen.
+    @Test func fadesInWhenItArrives() async throws {
+        let pictures = Pictures { _ in
+            try? await Task.sleep(for: .milliseconds(300))
+            return await plainPicture(width: 40, height: 40, colour: .red)
+        }
+        let fade = HandMovement(at: 0.5)
+        let page = Host(row: row).environment(\.pictures, pictures).environment(\.movement, fade.animation)
+        let screen = try Screen(page)
+        defer { screen.close() }
+        // Neither the ground any more nor the whole picture yet.
+        func isHalfThere() -> Bool { (try? (100...180).contains(middle(screen)[0])) ?? false }
+        await settle(until: isHalfThere, for: 20)
+        #expect(isHalfThere())
+        fade.progress = 1
+        await settle(until: { (try? isRed(screen)) == true }, for: 20)
+        #expect(try isRed(screen))
+    }
+
     private func isRed(_ screen: Screen) throws -> Bool {
+        let bytes = try middle(screen)
+        return bytes[0] > 180 && bytes[1] < 80 && bytes[2] < 80
+    }
+
+    /// The colour in the middle of the screen.
+    private func middle(_ screen: Screen) throws -> [UInt8] {
         let image = try #require(screen.image().cgImage)
         let dot = CGRect(x: image.width / 2, y: image.height / 2, width: 1, height: 1)
         let middle = try #require(image.cropping(to: dot))
@@ -67,6 +90,6 @@ struct PictureTests {
             )
         )
         context.draw(middle, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return bytes[0] > 180 && bytes[1] < 80 && bytes[2] < 80
+        return bytes
     }
 }

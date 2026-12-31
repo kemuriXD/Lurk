@@ -34,14 +34,23 @@ struct PageMessage<Buttons: View>: View {
     }
 }
 
+private struct OnGlass: ViewModifier {
+    let isOn: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isOn { content.lurkGlass(in: Capsule(), over: .video) } else { content }
+    }
+}
+
 /// A button of a message.
 struct MessageButton: View {
     enum Look {
         /// The one thing to do.
         case main
         case quiet
-        /// A quiet one over a picture.
-        case raised
+        /// Over a video.
+        case glass
         case twitch
         case kick
     }
@@ -68,10 +77,11 @@ struct MessageButton: View {
             .padding(.horizontal, 20)
             .frame(maxWidth: isWide ? 300 : nil, minHeight: height)
             .background(fill, in: Capsule())
+            .modifier(OnGlass(isOn: look == .glass))
             .contentShape(Capsule())
             .fingerSized(drawn: CGSize(width: .infinity, height: height))
         }
-        .buttonStyle(PressedStyle())
+        .buttonStyle(PressStyle(kind: .button))
         .drawn(CGSize(width: .infinity, height: height))
     }
 
@@ -79,7 +89,7 @@ struct MessageButton: View {
         switch look {
         case .main: colors.text
         case .quiet: colors.surface
-        case .raised: colors.surfaceHigh
+        case .glass: .clear
         case .twitch: colors.twitch
         case .kick: colors.kick
         }
@@ -88,7 +98,8 @@ struct MessageButton: View {
     private var words: Color {
         switch look {
         case .main: colors.onText
-        case .quiet, .raised: colors.text
+        case .quiet: colors.text
+        case .glass: colors.onVideo
         case .twitch: colors.onTwitch
         case .kick: colors.onKick
         }

@@ -7,6 +7,8 @@ import LurkShared
 final class FakeEngine: PlaybackEngine, @unchecked Sendable {
     typealias State = apple.ApplePlayerState
 
+    /// What the core does about a stall.
+    var answersStall: () -> Void = {}
     /// By load.
     var channels: [Int32: Broadcast] = [:]
     private(set) var states: [(id: Int32, state: State)] = []
@@ -23,7 +25,11 @@ final class FakeEngine: PlaybackEngine, @unchecked Sendable {
         states.append((id, state))
     }
 
-    func onStall(id: Int32) { stalls.append(id) }
+    func onStall(id: Int32) {
+        stalls.append(id)
+        answersStall()
+    }
+
     func onPlayhead(id: Int32, epochMillis: Int64) { playheads.append((id, epochMillis)) }
     func onDelay(id: Int32, seconds: Double) { delays.append((id, seconds)) }
 

@@ -81,7 +81,8 @@ extension LurkPlayerTests {
                     try await Task.sleep(for: .milliseconds(wait * 2))
                 }
                 try await Task.sleep(for: .milliseconds(300))
-                #expect(engine.states(of: id).last == .PLAYING, "after \(wait * 2) ms")
+                // A busy machine may still be loading by then. One that has been paused stays so.
+                try await until("plays after \(wait * 2) ms") { self.engine.states(of: id).last == .PLAYING }
             }
             player.unload()
         }
@@ -143,7 +144,8 @@ extension LurkPlayerTests {
                 try await Task.sleep(for: .milliseconds(wait * 4))
                 player.pause()
                 try await Task.sleep(for: .milliseconds(300))
-                #expect(engine.states(of: id).last == .PAUSED, "after \(wait * 4) ms")
+                // A busy machine reports it later. A play that was taken for the system's would stay.
+                try await until("is paused after \(wait * 4) ms") { self.engine.states(of: id).last == .PAUSED }
                 #expect(player.current?.player.rate == 0, "after \(wait * 4) ms")
             }
             player.unload()

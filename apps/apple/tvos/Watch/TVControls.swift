@@ -9,35 +9,40 @@ struct TVControls: View {
     var body: some View {
         let isPaused = snapshot.stage == .paused
         HStack(spacing: CGFloat(12).onTV) {
-            button(.playPause, isPaused ? .tvPlay : .tvPause, isPaused ? "Play" : "Pause")
+            button(.playPause, isPaused ? "Play" : "Pause", room: 28) {
+                PlayPauseIcon(playing: !isPaused, size: CGFloat(41).onTV)
+            }
             if snapshot.offersLive {
                 // Its icon alone says too little, so its name is always there.
-                button(.backToLive, .goLive, "Back to live", isAlwaysNamed: true, icon: 18)
+                button(.backToLive, "Back to live", isAlwaysNamed: true, room: 20) {
+                    Icon(name: .goLive, side: CGFloat(20).onTV)
+                }
             }
             notReady(.tvHeart, "Follow", .follow)
             notReady(.tvChat, "Chat", .chat)
             notReady(.tvSliders, "Player settings", .playerMenu)
-            button(.switchStream, .tvSwitch, "Switch stream")
+            button(.switchStream, "Switch stream") { Icon(name: .tvSwitch, side: CGFloat(24).onTV) }
         }
         .focusGroup()
-        .padding(.leading, Tokens.Space.TV.margin.onTV)
-        .padding(.top, CGFloat(462).onTV)
+        .padding(.leading, TVWatch.margin)
+        .padding(.top, CGFloat(460).onTV)
     }
 
     private func button(
-        _ spot: WatchSpot, _ name: IconName, _ title: String, isAlwaysNamed: Bool = false, icon: CGFloat = 24
+        _ spot: WatchSpot, _ title: String, isAlwaysNamed: Bool = false, room: CGFloat = 24,
+        @ViewBuilder icon: @escaping () -> some View
     ) -> some View {
         let isFocused = focus.remote.button == spot
         return WatchButton(spot: spot, focus: focus) {
             ControlLabel(
-                name: name, title: title, isFocused: isFocused, isNamed: isFocused || isAlwaysNamed, icon: icon
+                title: title, isFocused: isFocused, isNamed: isFocused || isAlwaysNamed, room: room, icon: icon
             )
         }
         .accessibilityLabel(title)
     }
 
     private func notReady(_ name: IconName, _ title: String, _ feature: ComingLater) -> some View {
-        ControlLabel(name: name, title: title, isFocused: false, isNamed: false, icon: 24)
+        ControlLabel(title: title, isFocused: false, isNamed: false) { Icon(name: name, side: CGFloat(24).onTV) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isButton)
@@ -46,25 +51,27 @@ struct TVControls: View {
 }
 
 /// A round icon, or a pill once it has its name.
-private struct ControlLabel: View {
-    let name: IconName
+private struct ControlLabel<Mark: View>: View {
     let title: String
     let isFocused: Bool
     let isNamed: Bool
-    /// The side of the icon, in the drawing's measure.
-    let icon: CGFloat
+    /// The side of the square kept for the icon, in the drawing's measure. Play and pause are drawn past it.
+    var room: CGFloat = 24
+    @ViewBuilder let icon: Mark
     @Environment(\.colors) private var colors
 
-    private static let height = CGFloat(48)
+    private let height = CGFloat(52)
+    private let text = TextToken(size: 17, weight: .semibold, line: nil, tracking: 0)
 
     var body: some View {
-        HStack(spacing: CGFloat(icon < 24 ? 6 : 8).onTV) {
-            Icon(name: name, side: icon.onTV)
-            if isNamed { Text(title).textStyle(Tokens.Text.TV.button).fixedSize() }
+        HStack(spacing: CGFloat(8).onTV) {
+            icon.frame(width: room.onTV, height: room.onTV)
+            if isNamed { Text(title).textStyle(text).fixedSize() }
         }
         .foregroundStyle(isFocused ? colors.onText : colors.onVideo)
-        .padding(.horizontal, (isNamed ? 18 : (Self.height - icon) / 2).onTV)
-        .frame(height: Self.height.onTV)
-        .background(isFocused ? colors.text : .white.opacity(0.16), in: Capsule())
+        .padding(.leading, (isNamed ? 17 : (height - room) / 2).onTV)
+        .padding(.trailing, (isNamed ? 21 : (height - room) / 2).onTV)
+        .frame(height: height.onTV)
+        .overVideo(in: Capsule(), isFocused: isFocused)
     }
 }

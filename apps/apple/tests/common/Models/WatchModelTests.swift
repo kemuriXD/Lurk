@@ -32,6 +32,21 @@ struct WatchModelTests {
         #expect(watch.snapshot?.stage == .starting)
     }
 
+    @Test func whoeverIsToldOfAStreamReadsTheNewState() async throws {
+        let opened = ReadWhenTold { watch.isOpen }
+        watch.open(stream)
+        #expect(opened.value == true)
+        try await followed {
+            let stage = ReadWhenTold { watch.snapshot?.stage }
+            feed.push(watchState(stream, .PAUSED))
+            await settle(until: { stage.value != nil })
+            #expect(stage.value == .paused)
+        }
+        let closed = ReadWhenTold { watch.isOpen }
+        watch.close()
+        #expect(closed.value == false)
+    }
+
     @Test func itIsFollowedOnlyWhileAStreamIsOpenAndTheAppIsThere() {
         #expect(!watch.isFollowed)
         watch.open(stream)
@@ -86,6 +101,39 @@ struct WatchModelTests {
         #expect(watch.snapshot == nil)
         watch.close()
         #expect(feed.asked == ["open PixelHarbor", "close"])
+    }
+
+    /// On the way back to the list, only what was on the page last may lie over the preview.
+    @Test func itKnowsWhetherTheVideoWasSeenLast() async throws {
+        let other = sampleStream("Other")
+        try await followed {
+            for (view, isSeen) in [
+                (Watch.WatchView.PLAYING, true), (.PAUSED, false), (.STARTING, false), (.RECONNECTING, false),
+                (.ENDED, false), (.WONT_PLAY, false),
+            ] {
+                watch.open(stream)
+                feed.push(watchState(stream, view))
+                await settle(until: { watch.hasPlayed == isSeen })
+                watch.close()
+                #expect(watch.leftVideo == isSeen, "\(view)")
+            }
+            for (view, isSeen) in [(Watch.WatchView.PAUSED, true), (.RECONNECTING, true), (.ENDED, false)] {
+                watch.open(stream)
+                feed.push(watchState(stream))
+                await settle(until: { watch.hasPlayed })
+                feed.push(watchState(stream, view))
+                await settle(until: { watch.snapshot?.stage == WatchStage(view) })
+                watch.close()
+                #expect(watch.leftVideo == isSeen, "\(view) after it had played")
+            }
+            // Just after a switch.
+            watch.open(stream)
+            feed.push(watchState(stream, switchTo: [other]))
+            await settle(until: { watch.hasPlayed })
+            watch.switchTo(Lurk.feature.common.getKey(other))
+            watch.close()
+            #expect(!watch.leftVideo)
+        }
     }
 
     @Test func whoeverClosesItTellsThePage() async throws {

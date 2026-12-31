@@ -46,7 +46,7 @@ struct WatchScreenTests {
         await settle(until: { !page.phone.watch.isOpen })
         #expect(!page.phone.watch.isOpen)
         #expect(page.feed.asked.last == "close")
-        await settle(for: 0.2)
+        await settle(until: { !page.labels().contains("Close stream") }, for: 20)
         #expect(!page.labels().contains("Close stream"))
     }
 
@@ -117,7 +117,7 @@ struct WatchScreenTests {
         #expect(
             page.labels() == [
                 "Video", "Close stream", said, "Picture in picture", "Player settings", "Play", "3:46:12",
-                "Back to live", "Chat", "Exit full screen",
+                "Back to live", "Exit full screen",
             ])
     }
 
@@ -143,7 +143,7 @@ struct WatchScreenTests {
         defer { page.close() }
         let names: Set = [
             "Close stream", "Picture in picture", "Player settings", "Play", "Pause", "Back to live", "Full screen",
-            "Exit full screen", "Chat", "Follow", "Reload", "Try again", "Go to channel",
+            "Exit full screen", "Follow", "Reload", "Try again", "Go to channel",
         ]
         var seen: Set<String> = []
         for view in [Watch.WatchView.PLAYING, .PAUSED, .RECONNECTING, .WONT_PLAY, .ENDED] {
@@ -154,7 +154,8 @@ struct WatchScreenTests {
                 #expect(control.frame.height >= 48, "\(control.label)")
             }
         }
-        #expect(seen.count == names.count - 2)
+        let missing: Set = size.width > size.height ? ["Full screen", "Follow"] : ["Exit full screen"]
+        #expect(seen == names.subtracting(missing))
     }
 
     @Test func whatComesLaterCannotBePressed() async throws {

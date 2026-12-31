@@ -6,11 +6,12 @@ struct TVFocus {
     let state: FocusState<TVSpot?>.Binding
 }
 
-/// Something that can have the focus and be pressed. It looks the way its label draws it: the system's own lift, shine
-/// and movement are off.
+/// Something that can have the focus and be pressed. It looks the way its label draws it.
 struct TVButton<Label: View>: View {
     let spot: TVSpot
     let focus: TVFocus
+    /// Whether a part of the label is lifted by the system.
+    var isLifted = false
     let action: () -> Void
     /// Told whether it has the focus.
     @ViewBuilder let label: (Bool) -> Label
@@ -18,7 +19,7 @@ struct TVButton<Label: View>: View {
     var body: some View {
         Button(action: action) { label(focus.model.focused == spot) }
             .buttonStyle(TVPressStyle())
-            .focusEffectDisabled()
+            .focusEffectDisabled(!isLifted)
             .focused(focus.state, equals: spot)
             .disabled(!focus.model.canFocus(spot))
             // Without the line around what has the focus, which is drawn outside of it.
@@ -36,12 +37,37 @@ extension View {
         accessibilityElement(children: .contain).focusSection()
     }
 
-    /// Moves a list, or a row of it, as one.
+    /// Moves a list, or a row of it. For the focus it is at its end at once, and only its picture slides there.
     ///
-    /// Without the group every button moves on its own, and those off the screen are at their end at once. Until the
-    /// others have followed, the next row lies on the one with the focus, and a quick press goes one too far.
+    /// The system goes by where things are when a press comes. Halfway, Watch would be under the card that comes down
+    /// to it, and a quick press up would find nothing and open the menu, or go back to that card.
     func slid(across: CGFloat = 0, down: CGFloat = 0) -> some View {
-        geometryGroup().offset(x: across, y: down)
+        let end = CGSize(width: across, height: down)
+        return modifier(AtItsEnd(end: end)).modifier(
+            SlidingPicture(now: end.animatableData, end: end).ignoredByLayout())
+    }
+}
+
+/// Has nothing to animate.
+private struct AtItsEnd: GeometryEffect {
+    let end: CGSize
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: end.width, y: end.height))
+    }
+}
+
+private struct SlidingPicture: GeometryEffect {
+    var now: CGSize.AnimatableData
+    let end: CGSize
+
+    var animatableData: CGSize.AnimatableData {
+        get { now }
+        set { now = newValue }
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: now.first - end.width, y: now.second - end.height))
     }
 }
 
@@ -52,11 +78,15 @@ struct TVPressStyle: ButtonStyle {
 }
 
 extension TVSpot {
+    /// The name of its picture among the places on the screen. Another channel's is another place.
+    func place(of channel: String) -> String { "\(identifier) \(channel)" }
+
     var identifier: String {
         switch self {
-        case let .menu(place): "menu \(place.name)"
+        case .menuButton: "menu button"
         case .liveChannels: "live channels"
-        case let .filter(filter): "filter \(filter.shortName)"
+        case .filter: "filter"
+        case .tryAgain: "try again"
         case let .card(id): "card \(id)"
         case .watch: "watch"
         case let .inRow(row, id): "\(row) \(id ?? "loading")"

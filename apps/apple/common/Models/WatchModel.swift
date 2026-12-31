@@ -6,11 +6,25 @@ import Observation
 @MainActor
 @Observable
 final class WatchModel {
-    /// nil while no stream is open.
-    private(set) var snapshot: WatchSnapshot?
+    /// nil while no stream is open. Views are told once it is in place, as in `LiveModel`.
+    private(set) var snapshot: WatchSnapshot? {
+        get {
+            access(keyPath: \.snapshot)
+            return current
+        }
+        set {
+            current = newValue
+            withMutation(keyPath: \.snapshot) {}
+        }
+    }
+    @ObservationIgnored private var current: WatchSnapshot?
     /// A picture has been on screen since it was opened or loaded again.
     private(set) var hasPlayed = false
     private(set) var isAway = false
+    /// The stream that was closed last, as it stood then.
+    @ObservationIgnored private(set) var left: WatchSnapshot?
+    /// Whether that one was on screen with a picture of the video.
+    @ObservationIgnored private(set) var leftVideo = false
     /// Shows the picture. A page only places its `PlayerSurface`.
     @ObservationIgnored let player: LurkPlayer
     /// Told when the stream is closed, whoever closed it.
@@ -56,6 +70,8 @@ final class WatchModel {
     /// Leaves the stream. It stops, also when it was still starting.
     func close() {
         guard isOpen else { return }
+        left = snapshot
+        leftVideo = hasPlayed && left?.stage.isOver == false
         snapshot = nil
         feed.send(Lurk.feature.player.WatchIntent.Close.shared)
         onClose()
@@ -88,6 +104,7 @@ final class WatchModel {
     private func show(_ stream: Lurk.core.model.Stream) {
         isTaken = false
         hasPlayed = false
+        player.willChange()
         snapshot = WatchSnapshot(opening: stream)
     }
 

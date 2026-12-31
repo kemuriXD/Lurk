@@ -1,5 +1,15 @@
 import SwiftUI
 
+extension AnyTransition {
+    /// How a notice comes: down from above, and out where it is. With less motion it only fades.
+    static func notice(lessMotion: Bool) -> AnyTransition {
+        .asymmetric(
+            insertion: .offset(y: lessMotion ? 0 : -12).combined(with: .opacity).animation(.easeOut(duration: 0.2)),
+            removal: .opacity.animation(.easeOut(duration: 0.15))
+        )
+    }
+}
+
 /// A line above a list about something that went wrong, with a way to try again.
 struct Notice: View {
     let text: String
@@ -25,7 +35,7 @@ struct Notice: View {
                     .frame(minHeight: Tokens.Space.Phone.touch)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(PressedStyle())
+            .buttonStyle(PressStyle(kind: .button))
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)

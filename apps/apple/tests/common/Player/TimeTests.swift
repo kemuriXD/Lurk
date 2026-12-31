@@ -45,6 +45,78 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// The core asks for more distance at each stall. AVPlayer took that for a jump back into what it had shown
+        /// already, and on tvOS and iOS 18 it then said that it plays with nothing left to show, for good.
+        @Test func aStallKeepsItsPlaceAndGetsMoreDistanceOnceItPlaysOn() async throws {
+            engine.answersStall = { [weak self] in self?.player.setBehindLive(seconds: 7) }
+            try await loadAndPlay(1)
+            let item = try #require(player.current?.item)
+            engine.channels[1]?.mood = .stuck
+            try await until("a stall") { !self.engine.stalls.isEmpty }
+            let place = item.currentTime().seconds
+            for _ in 0..<20 {
+                try await Task.sleep(for: .milliseconds(100))
+                #expect(item.currentTime().seconds > place - 0.2)
+            }
+            #expect(engine.states(of: 1).last == .BUFFERING)
+
+            engine.channels[1]?.mood = .onAir
+            try await until("it plays on") { self.engine.states(of: 1).last == .PLAYING }
+            try await until("the distance") { item.configuredTimeOffsetFromLive.seconds == 7 }
+            try await aMoment()
+            #expect(item.currentTime().seconds > place)
+            #expect(engine.states(of: 1).last == .PLAYING)
+            player.unload()
+        }
+
+        @Test func onlyTheLastDistanceOfSeveralStallsCounts() async throws {
+            let item = try await stalledItem()
+            let own = item.configuredTimeOffsetFromLive
+            for seconds in [7.0, 9, 11] { player.setBehindLive(seconds: seconds) }
+            try await aMoment()
+            #expect(item.configuredTimeOffsetFromLive == own)
+
+            var seen: [Double] = []
+            engine.channels[1]?.mood = .onAir
+            try await until("the distance") {
+                let now = item.configuredTimeOffsetFromLive.seconds
+                if item.configuredTimeOffsetFromLive != own, seen.last != now { seen.append(now) }
+                return !seen.isEmpty
+            }
+            try await aMoment()
+            #expect(seen == [11] && item.configuredTimeOffsetFromLive.seconds == 11)
+            player.unload()
+        }
+
+        /// The core hands the distance over again with every load.
+        @Test func aDistanceThatStillWaitsIsThereAfterANewLoad() async throws {
+            _ = try await stalledItem()
+            player.setBehindLive(seconds: 9)
+            engine.channels[2] = await Broadcast()
+            player.load(id: 2, address: Broadcast.address, play: true, behindLive: 9)
+            #expect(player.current?.item.configuredTimeOffsetFromLive.seconds == 9)
+            try await until("it plays") { self.engine.states(of: 2).last == .PLAYING }
+            #expect(player.current?.item.configuredTimeOffsetFromLive.seconds == 9)
+            player.unload()
+        }
+
+        @Test func aJumpToLiveDoesNotWaitWithTheDistance() async throws {
+            let item = try await stalledItem()
+            player.setBehindLive(seconds: 9)
+            #expect(item.configuredTimeOffsetFromLive.seconds != 9)
+            player.seekToLive()
+            #expect(item.configuredTimeOffsetFromLive.seconds == 9)
+            player.unload()
+        }
+
+        private func stalledItem() async throws -> AVPlayerItem {
+            try await loadAndPlay(1)
+            let item = try #require(player.current?.item)
+            engine.channels[1]?.mood = .stuck
+            try await until("a stall") { self.engine.states(of: 1).last == .BUFFERING }
+            return item
+        }
+
         @Test func aDistanceFromLiveIsForThisStreamAndCanBeTakenBack() async throws {
             await load(1)
             let item = try #require(player.current?.item)

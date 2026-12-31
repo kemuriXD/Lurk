@@ -99,34 +99,11 @@ struct TVWatchPictures {
         _ state: Watch.WatchUiState, _ name: String, of stream: Lurk.core.model.Stream? = nil,
         on spot: WatchSpot? = nil, testName: String = #function
     ) async throws {
-        let stream = stream ?? self.stream
-        let feed = FakeWatchFeed()
-        let player = LurkPlayer(engine: FakeEngine())
-        player.screen.put(video(), behind: nil)
-        let watch = WatchModel(feed: feed, player: player)
-        watch.open(stream)
-        feed.push(watchState(stream))
-        let following = Task { await watch.follow() }
-        defer { following.cancel() }
-        // A stream has played before it pauses, breaks or ends.
-        await settle(until: { watch.hasPlayed })
-        feed.push(state)
-        await settle(until: { watch.snapshot?.stage == WatchStage(state.view) })
-        await settle(for: 0.1)
-
-        let snapshot = try #require(watch.snapshot)
-        let remote = WatchRemote(watch: watch, snapshot: snapshot)
-        if let spot {
-            remote.reached(remote.spot)
-            remote.reached(spot)
-        }
-        let screen = try TVScreen(
-            TVWatch(watch: watch, snapshot: snapshot, remote: remote).disabled(true)
-                .environment(\.holdsStill, true)
-                .environment(\.pictures, await pictures(of: channels + [self.stream]))
+        let screen = try await TVScreen(
+            watching: stream ?? self.stream, state, on: spot, over: video(),
+            pictures: await pictures(of: channels + [self.stream])
         )
         defer { screen.close() }
-        await settle(for: 0.8)
         screen.compare(name, testName: testName)
     }
 

@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// Spotlight: one big channel, and under it a row of live channels with the name of the next row.
+/// Spotlight: one big channel, and under it a row of live channels.
 struct TVSpotlight: View {
     let focus: TVFocus
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var page: SpotlightPage { focus.model.spotlight }
 
@@ -16,26 +18,26 @@ struct TVSpotlight: View {
                         TVPill(title: message.button, isFocused: $0)
                     }
                 }
-            } else if case let .channels(failed) = page.snapshot.page {
+            } else if case .channels = page.snapshot.page {
                 if let pick = page.snapshot.picked {
                     BigPicture(pick: pick)
                     BigPick(pick: pick, focus: focus)
                 }
                 // Above the big channel: a row that has gone by is behind its text, and has to be found from below.
                 SpotlightRows(focus: focus)
-                if let failed { notice(failed) }
+                message
             } else {
                 loading
             }
         }
     }
 
-    private func notice(_ service: Service) -> some View {
-        TVNotice(text: "\(service.name) isn't responding. Trying again.")
-            .frame(
-                width: (Tokens.Space.TV.contentStart + Tokens.Space.TV.contentWidth).onTV, alignment: .topTrailing
-            )
-            .padding(.top, CGFloat(30).onTV)
+    /// Only the message fades. Around the whole page, the rows would lose a press right after it has opened.
+    private var message: some View {
+        ZStack {
+            ServiceMessage(failed: page.failed, top: 20, focus: focus) { page.tryAgain() }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: page.failed)
     }
 
     private var loading: some View {
@@ -46,12 +48,12 @@ struct TVSpotlight: View {
         .accessibilityLabel("Loading")
         .accessibilityRemoveTraits(.isButton)
         .focusGroup()
-        .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+        .padding(.leading, SpotlightSpace.start)
     }
 }
 
-/// The rows of live channels. Only the one in its place can be seen, with the name of the next below it. The others
-/// are there all the same: the system looks for the next focus among what is drawn.
+/// The rows of live channels. Only the one in its place can be seen. The others are there all the same: the system
+/// looks for the next focus among what is drawn.
 private struct SpotlightRows: View {
     let focus: TVFocus
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -73,7 +75,7 @@ private struct SpotlightRows: View {
         }
         .slid(down: -CGFloat(shelves.row) * Shelves.step)
         .animation(shelves.leapt || reduceMotion ? nil : .easeOut(duration: 0.25), value: shelves.row)
-        .padding(.top, CGFloat(298).onTV)
+        .padding(.top, SpotlightSpace.title)
         .frame(width: CGFloat(960).onTV, height: CGFloat(540).onTV, alignment: .topLeading)
         .mask { sides }
         .mask { window }
@@ -82,20 +84,19 @@ private struct SpotlightRows: View {
     // Two masks and not one inside the other: such a mask lost all it was made of when a row arrived during a slide,
     // and then hid every row for good.
 
-    /// From where the cards start.
+    /// Cards that have gone by fade out before the edge of the one that is lifted.
     private var sides: some View {
         LinearGradient(
-            stops: [.init(color: .clear, location: 96 / 960), .init(color: .black, location: 107 / 960)],
+            stops: [.init(color: .clear, location: 21 / 960), .init(color: .black, location: 27 / 960)],
             startPoint: .leading, endPoint: .trailing
         )
     }
 
-    /// From just above the row in its place to the name of the next.
+    /// From just above the row in its place.
     private var window: some View {
         LinearGradient(
             stops: [
-                .init(color: .clear, location: 278 / 540), .init(color: .black, location: 294 / 540),
-                .init(color: .black, location: 529 / 540), .init(color: .clear, location: 534 / 540),
+                .init(color: .clear, location: 280 / 540), .init(color: .black, location: 294 / 540),
             ],
             startPoint: .top, endPoint: .bottom
         )
@@ -127,11 +128,11 @@ private struct SpotlightRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CGFloat(10).onTV) {
-            SpotlightRowTitle(title: row.title).opacity(isInPlace ? 1 : 0.45)
+        VStack(alignment: .leading, spacing: SpotlightRowTitle.gap) {
+            SpotlightRowTitle(title: row.title).opacity(isInPlace ? 1 : 0)
             cards
-                .frame(width: CGFloat(960 - Tokens.Space.TV.contentStart).onTV, alignment: .leading)
-                .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+                .frame(width: CGFloat(960).onTV - SpotlightSpace.start, alignment: .leading)
+                .padding(.leading, SpotlightSpace.start)
                 // From the edge of the screen on, where cards come in. A press to the left doesn't find them
                 // outside of it.
                 .focusGroup()
@@ -141,11 +142,15 @@ private struct SpotlightRow: View {
     private var cards: some View {
         ZStack(alignment: .topLeading) {
             ForEach(drawn) { card in
-                TVButton(spot: .inRow(row.id, card.channel?.id), focus: focus) {
+                TVButton(spot: .inRow(row.id, card.channel?.id), focus: focus, isLifted: card.channel != nil) {
                     if let channel = card.channel { focus.model.open(channel) }
                 } label: { isFocused in
                     if let channel = card.channel {
-                        TVCard(row: channel, isFocused: isFocused, now: now)
+                        TVCard(
+                            row: channel, isFocused: isFocused, now: now,
+                            place: TVSpot.inRow(row.id, channel.id).place(of: channel.id),
+                            size: SpotlightSpace.picture
+                        )
                     } else {
                         LoadingCards()
                     }
@@ -183,13 +188,17 @@ private struct SpotlightRowTitle: View {
     let title: String
     @Environment(\.colors) private var colors
 
+    private static let height = CGFloat(23).onTV
+    /// To the cards below.
+    static let gap = SpotlightSpace.row - SpotlightSpace.title - height
+
     var body: some View {
         Text(title)
             .textStyle(Tokens.Text.TV.section)
             .foregroundStyle(colors.text)
             .lineLimit(1)
-            .frame(width: Tokens.Space.TV.contentWidth.onTV, height: CGFloat(23).onTV, alignment: .leading)
-            .padding(.leading, Tokens.Space.TV.contentStart.onTV)
+            .frame(width: SpotlightSpace.width, height: Self.height, alignment: .leading)
+            .padding(.leading, SpotlightSpace.start)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -199,11 +208,11 @@ private struct LoadingCards: View {
     @Environment(\.colors) private var colors
 
     var body: some View {
-        HStack(spacing: CGFloat(16).onTV) {
-            ForEach(0..<5, id: \.self) { _ in card }
+        HStack(spacing: SpotlightSpace.gap) {
+            ForEach(0..<4, id: \.self) { _ in card }
         }
         // What doesn't fit is cut by the screen.
-        .frame(width: CGFloat(960 - Tokens.Space.TV.contentStart).onTV, alignment: .leading)
+        .frame(width: CGFloat(960).onTV - SpotlightSpace.start, alignment: .leading)
         .clipped()
     }
 
@@ -211,12 +220,12 @@ private struct LoadingCards: View {
         VStack(alignment: .leading, spacing: CGFloat(9).onTV) {
             RoundedRectangle(cornerRadius: Tokens.Space.TV.pictureCorner.onTV)
                 .fill(colors.surface)
-                .frame(width: Tokens.Space.TV.pictureWidth.onTV, height: Tokens.Space.TV.pictureHeight.onTV)
+                .frame(width: SpotlightSpace.picture.width, height: SpotlightSpace.picture.height)
             HStack(spacing: CGFloat(9).onTV) {
                 Circle().fill(colors.surface).frame(width: CGFloat(34).onTV, height: CGFloat(34).onTV)
                 VStack(alignment: .leading, spacing: CGFloat(7).onTV) {
-                    LoadingLine(width: 96, height: 11, corner: 5)
-                    LoadingLine(width: 64, height: 9, corner: 4)
+                    LoadingLine(width: 110, height: 11, corner: 5)
+                    LoadingLine(width: 150, height: 9, corner: 4)
                 }
                 .padding(.bottom, CGFloat(1).onTV)
             }
@@ -242,18 +251,15 @@ private struct LoadingLine: View {
 private struct SpotlightLoading: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
-            VStack(alignment: .leading, spacing: CGFloat(16).onTV) {
-                LoadingLine(width: 96, height: 14, corner: 7)
-                LoadingLine(width: 280, height: 40, corner: 10)
-                LoadingLine(width: 360, height: 16, corner: 8)
-                LoadingLine(width: 220, height: 14, corner: 7)
-            }
-            .padding(.top, CGFloat(58).onTV)
-            VStack(alignment: .leading, spacing: CGFloat(10).onTV) {
-                SpotlightRowTitle(title: "Live now").padding(.leading, -Tokens.Space.TV.contentStart.onTV)
+            LoadingLine(width: 96, height: 12, corner: 6).padding(.top, CGFloat(79).onTV)
+            LoadingLine(width: 280, height: 40, corner: 12).padding(.top, CGFloat(107).onTV)
+            LoadingLine(width: 340, height: 14, corner: 7).padding(.top, CGFloat(167).onTV)
+            LoadingLine(width: 220, height: 12, corner: 6).padding(.top, CGFloat(197).onTV)
+            VStack(alignment: .leading, spacing: SpotlightRowTitle.gap) {
+                SpotlightRowTitle(title: "Live now").padding(.leading, -SpotlightSpace.start)
                 LoadingCards()
             }
-            .padding(.top, CGFloat(298).onTV)
+            .padding(.top, SpotlightSpace.title)
         }
     }
 }
