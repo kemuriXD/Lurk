@@ -6,9 +6,12 @@ import UIKit
 
 /// What the player tells the core and asks of it.
 protocol PlaybackEngine: AnyObject {
+    /// Gives the order to play, to live first if need be.
+    func play()
     func playlist(id: Int32, address: String) async throws -> String?
     func onState(id: Int32, state: apple.ApplePlayerState)
     func onStall(id: Int32)
+    func onJumpRefused(id: Int32)
     func onPlayhead(id: Int32, epochMillis: Int64)
     func onDelay(id: Int32, seconds: Double)
 }
@@ -94,7 +97,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     func load(id: Int32, address: String, play: Bool, behindLive: Double?) {
         log("load \(id)")
         isChanging = false
-        keepPicture()
+        keepPicture(standsStill: play && !shouldPlay)
         shouldPlay = play
         recentPlays = 0
         wasPausedBySystem = false
@@ -148,7 +151,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     func seekToLive() {
         guard let current, !current.isOver else { return }
-        current.seekToLive()
+        current.seekToLive { [engine, id = current.id] in engine.onJumpRefused(id: id) }
     }
 
     func setBehindLive(seconds: Double?) {
@@ -201,11 +204,11 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     // MARK: Reports
 
     /// Makes room for a new load. Only a picture that is really there is worth keeping.
-    private func keepPicture() {
+    private func keepPicture(standsStill: Bool) {
         guard let last = current else { return }
         current = nil
         if previous == nil, !last.isOver, last.hasPicture {
-            previous = last
+            previous = last.kept(still: standsStill)
         } else {
             last.close()
         }
@@ -270,7 +273,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     }
 
     private func contradictsOrder(_ stream: LoadedStream) -> Bool {
-        stream.isStarted && shouldPlay == (stream.player.timeControlStatus == .paused)
+        stream.isStarted && shouldPlay == (stream.status == .paused)
     }
 
     /// What AVPlayer does against the last order is the echo of the one before it, or the system's doing. An echo of a
@@ -305,7 +308,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     /// nil before the first order: AVPlayer's own pause until then isn't one.
     private func state(of stream: LoadedStream) -> apple.ApplePlayerState? {
-        switch stream.player.timeControlStatus {
+        switch stream.status {
         case .paused: stream.isStarted ? .PAUSED : nil
         case .playing: previous == nil ? .PLAYING : .BUFFERING
         default: .BUFFERING
@@ -362,7 +365,8 @@ extension LurkPlayer {
         resumesAfterInterruption = false
         // Without a resume it's an ordinary pause from here on, which the next interruption leaves alone.
         wasPausedBySystem = false
-        if resumes { play() }
+        // By way of the core, which knows whether the picture is too far behind live by now.
+        if resumes { engine.play() }
     }
 
     /// Also during an interruption: after it the sound would go on aloud.

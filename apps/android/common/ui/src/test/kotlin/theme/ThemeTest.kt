@@ -60,6 +60,8 @@ class ThemeTest {
             assertEquals(Color(0xFFFF5252), live)
             assertEquals(Color(0xFF9146FF), twitch)
             assertEquals(Color(0xFF53FC18), kick)
+            assertEquals(Color(0xFFA970FF), twitchLogo)
+            assertEquals(Color(0xFF53FC18), kickLogo)
         }
     }
 
@@ -75,6 +77,8 @@ class ThemeTest {
             assertEquals(Color(0xFFFF5252), live)
             assertEquals(Color(0xFF9146FF), twitch)
             assertEquals(Color(0xFF53FC18), kick)
+            assertEquals(Color(0xFF9146FF), twitchLogo)
+            assertEquals(Color(0xFF1F9A00), kickLogo)
         }
     }
 

@@ -11,12 +11,13 @@ struct TVPill: View {
 
     var body: some View {
         HStack(spacing: CGFloat(10).onTV) {
-            if marks.count == 1 {
-                Icon(name: marks[0] == .twitch ? .twitch : .kick, side: CGFloat(20).onTV)
-                    .foregroundStyle(marks[0] == .twitch ? colors.twitch : colors.kick)
-            } else if !marks.isEmpty {
-                HStack(spacing: CGFloat(-6).onTV) {
-                    ForEach(marks, id: \.name) { PlatformBadge(service: $0, side: CGFloat(20).onTV) }
+            if !marks.isEmpty {
+                HStack(spacing: CGFloat(3).onTV) {
+                    ForEach(marks, id: \.name) { mark in
+                        PlatformLogo(
+                            service: mark, side: CGFloat(marks.count == 1 ? 20 : 22).onTV,
+                            ground: isFocused ? colors.text : colors.surface)
+                    }
                 }
             }
             Text(title)

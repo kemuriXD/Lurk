@@ -17,23 +17,24 @@ struct Pixels {
 
     subscript(column: Int, row: Int) -> Int { Int(grey[row * width + column]) }
 
-    /// The columns around `line` that differ from its ground, which is what is seen at the right end. Letters and the
-    /// parts of an icon are closer to each other than an icon and its name.
-    func inks(at line: Int, from start: Int, to end: Int) -> [Range<Int>] {
-        var found: [Range<Int>] = []
-        for column in start..<end {
-            let isInk = (line - 14...line + 14).contains { row in
-                abs(Int(grey[row * width + column]) - Int(grey[row * width + end])) > 12
-            }
-            guard isInk else { continue }
-            let room = found.count == 1 ? 5 : 12
-            if let last = found.last, column - last.upperBound < room {
-                found[found.count - 1] = last.lowerBound..<column + 1
-            } else {
-                found.append(column..<column + 1)
-            }
+    /// How far what is at a point goes on to the left and to the right, until it gets brighter or darker.
+    func across(from column: Int, at row: Int) -> ClosedRange<Int> {
+        reach(from: column, in: 0..<width) { self[$0, row] }
+    }
+
+    /// The same up and down.
+    func down(from row: Int, at column: Int) -> ClosedRange<Int> {
+        reach(from: row, in: 0..<grey.count / width) { self[column, $0] }
+    }
+
+    private func reach(from start: Int, in places: Range<Int>, _ brightness: (Int) -> Int) -> ClosedRange<Int> {
+        func goesOn(at place: Int) -> Bool {
+            places.contains(place) && abs(brightness(place) - brightness(start)) <= 6
         }
-        return found
+        var (first, last) = (start, start)
+        while goesOn(at: first - 1) { first -= 1 }
+        while goesOn(at: last + 1) { last += 1 }
+        return first...last
     }
 
     /// The first line around `middle` where `columns` differ from the ground in the column `ground`.
@@ -41,6 +42,12 @@ struct Pixels {
         (middle - 20..<middle + 20).first { row in
             columns.contains { abs(self[$0, row] - self[ground, row]) > 60 }
         }
+    }
+
+    /// The first of `columns` where something in `lines` differs from the ground in the column `ground`.
+    func start(in columns: Range<Int>, lines: ClosedRange<Int>, ground: Int) -> Int {
+        let inner = lines.lowerBound + 14...lines.upperBound - 14
+        return columns.first { column in inner.contains { abs(self[column, $0] - self[ground, $0]) > 50 } } ?? 0
     }
 
     /// The lines between a white row and the grey one below it, from the middle of each.
@@ -59,6 +66,15 @@ struct Pixels {
         let found = (top...bottom).filter { row in (84..<340).contains { self[$0, row] > 110 } }
         guard let first = found.first, let last = found.last else { return nil }
         return first...last
+    }
+
+    /// How much dark there is between the logo beside a name and the picture above it.
+    func room(aboveLogoAt column: Int, from line: Int) -> Int? {
+        guard let logo = (line..<line + 180).first(where: { self[column, $0] > 90 }),
+            // The logo begins softly.
+            let picture = (line..<logo - 2).last(where: { self[column, $0] > 20 })
+        else { return nil }
+        return logo - picture - 1
     }
 
     /// Where a card begins under `line`: it is a little brighter than the page.

@@ -25,7 +25,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Where the first row stands, and how far a message moves it. */
 private const val ROW = 92f
-private const val ROOM = 32f
+private const val ROOM = 52f
 
 /** The small message on Browse, about a service that doesn't answer. */
 @RunWith(RobolectricTestRunner::class)
@@ -44,9 +44,9 @@ class MessagePillTest {
     fun itStandsUnderTheHeaderAndTheFirstRowBelowIt() {
         tv.open(oneDown)
         val message = message()
-        assertEquals(112f, message.left.value, 0.5f)
-        assertEquals(76f, message.top.value, 0.5f)
-        assertEquals(38f, message.height.value, 0.5f)
+        assertEquals(480f, (message.left.value + message.right.value) / 2, 0.5f)
+        assertEquals(78f, message.top.value, 0.5f)
+        assertEquals(48f, message.height.value, 0.5f)
         assertEquals(ROW + ROOM, tv.top(0), 0.5f)
     }
 
@@ -112,7 +112,7 @@ class StillMessagePillTest {
         compose.mainClock.advanceTimeBy(50)
         assertEquals(ROW + ROOM, tv.top(0), 0.5f)
         assertEquals(
-            76f,
+            78f,
             compose
                 .onNodeWithTag("message")
                 .getUnclippedBoundsInRoot()

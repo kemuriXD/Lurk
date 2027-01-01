@@ -99,11 +99,12 @@ class OnWhiteTest {
                 "time" to shown.of(text("3:46:12")),
             ),
         )
+        assertRead(ICON, mapOf("logo" to shown.of(firstLine[1])))
     }
 
     @Test
     fun theButtons() {
-        val shown = show(watching(WatchView.PAUSED))
+        val shown = show(watching(behind = true))
         val back = text("Back to live")
 
         assertRead(TEXT, mapOf("Back to live" to shown.of(back)))

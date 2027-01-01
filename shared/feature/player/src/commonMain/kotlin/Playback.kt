@@ -113,29 +113,29 @@ internal class Playback(
         return liveTarget(capped, profile, backoff.extraSegments(), segment)
     }
 
-    /**
-     * Whether [latency] is more than one segment behind where the player settles for the live target, which [nearest]
-     * tells (see [PlayerEngine.nearestToLive]). Without a target (low latency off, or Kick) the policy's target stands
-     * in, and without a known segment length a typical one.
-     */
-    fun isBehindLive(
-        latency: Duration?,
-        nearest: (target: Duration, segment: Duration) -> Duration,
-    ): Boolean {
-        val segment = segment ?: TYPICAL_SEGMENT
-        val target =
-            applied?.targetOffset
-                ?: LowLatencyPolicy.tuning(lowLatencyOn = true, capable = true, segment = segment).targetOffset
-        return resolved != null && latency != null && target != null && latency > nearest(target, segment) + segment
-    }
-
     private companion object {
         /** Twitch cuts 2 s segments while its playlists declare a 6 s target duration. */
         val TWITCH_SEGMENT = 2.seconds
-
-        /** For a stream whose segments are not known (Kick): Twitch's length. */
-        val TYPICAL_SEGMENT = 2.seconds
     }
+}
+
+/** For a stream whose segments are not known (Kick): Twitch's length. */
+private val TYPICAL_SEGMENT = 2.seconds
+
+/**
+ * Whether [latency] is more than one [segment] behind where this engine settles for the live [target] (see
+ * [PlayerEngine.nearestToLive]). It is the measure for offering the way back to live, and for going there on Play.
+ * Without a target (low latency off, or Kick) the policy's target stands in, and without a known segment length a
+ * typical one.
+ */
+fun PlayerEngine.isBehindLive(
+    latency: Duration,
+    target: Duration?,
+    segment: Duration?,
+): Boolean {
+    val piece = segment ?: TYPICAL_SEGMENT
+    val aim = target ?: LowLatencyPolicy.tuning(lowLatencyOn = true, capable = true, segment = piece).targetOffset
+    return aim != null && latency > nearestToLive(aim, piece) + piece
 }
 
 /** The variant with [v]'s height (and frame rate, when one matches), or null when there is none. */

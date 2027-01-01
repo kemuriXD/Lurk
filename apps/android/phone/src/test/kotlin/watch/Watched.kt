@@ -32,15 +32,15 @@ internal fun watching(
     controls: Boolean = true,
     platform: Platform = Platform.TWITCH,
     buffering: Boolean = false,
+    behind: Boolean = false,
 ): WatchUiState {
     val over = view == WatchView.WONT_PLAY || view == WatchView.ENDED
-    val behind = view == WatchView.PAUSED
     return WatchUiState(
         stream = watched(platform),
         view = view,
         buffering = buffering,
         controls = controls,
-        live = !over && !behind,
+        live = !over && !behind && view != WatchView.PAUSED,
         backToLive = behind,
     )
 }

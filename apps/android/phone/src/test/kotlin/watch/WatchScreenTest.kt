@@ -232,18 +232,22 @@ class WatchScreenTest {
     }
 
     @Test
-    fun backToLiveIsOfferedWhilePausedOrBehind() {
+    fun backToLiveIsOfferedOnlyOnceItHasFallenBehind() {
         show()
         compose.onAllNodesWithText("Back to live").assertCountEquals(0)
 
-        state = watching(WatchView.PLAYING).copy(live = false, backToLive = true)
+        state = watching(WatchView.PAUSED)
+        settle()
+        compose.onAllNodesWithText("Back to live").assertCountEquals(0)
+
+        state = watching(WatchView.PLAYING, behind = true)
         settle()
         compose.onNodeWithText("Back to live").performClick()
 
         assertEquals(listOf<WatchIntent>(WatchIntent.BackToLive), sent)
     }
 
-    private fun assertNothingMovesOnPausing(size: DpSize) {
+    private fun assertNothingMoves(size: DpSize) {
         show(size = size)
 
         fun places(button: String) =
@@ -257,20 +261,25 @@ class WatchScreenTest {
         state = watching(WatchView.PAUSED)
         settle()
 
-        compose.onNodeWithText("Back to live").assertIsDisplayed()
         assertEquals(playing, places("Play"))
+
+        state = watching(WatchView.PLAYING, behind = true)
+        settle()
+
+        compose.onNodeWithText("Back to live").assertIsDisplayed()
+        assertEquals(playing, places("Pause"))
     }
 
     @Test
-    fun nothingMovesOnPausing() = assertNothingMovesOnPausing(UPRIGHT)
+    fun nothingMovesOnPausingOrFallingBehind() = assertNothingMoves(UPRIGHT)
 
     @Test
-    fun norSideways() = assertNothingMovesOnPausing(SIDEWAYS)
+    fun norSideways() = assertNothingMoves(SIDEWAYS)
 
     /** It is higher than the row it stands in. */
     @Test
     fun backToLiveCanBePressedAtItsEdges() {
-        show(watching(WatchView.PAUSED))
+        show(watching(WatchView.PLAYING, behind = true))
         val button = compose.onNodeWithText("Back to live")
         assertEquals(28f, button.getUnclippedBoundsInRoot().height.value, 0.5f)
 
@@ -384,7 +393,7 @@ class WatchScreenTest {
 
     @Test
     fun aScreenReaderReachesEveryControlFromTheTopDown() {
-        show(watching(WatchView.PAUSED))
+        show(watching(WatchView.PLAYING, behind = true))
 
         assertEquals(
             listOf(
@@ -392,7 +401,7 @@ class WatchScreenTest {
                 "Close stream",
                 "Picture in picture",
                 "Player settings",
-                "Play",
+                "Pause",
                 "3:46:12",
                 "Back to live",
                 "Full screen",

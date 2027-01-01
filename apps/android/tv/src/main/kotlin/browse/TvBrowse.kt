@@ -3,7 +3,6 @@ package io.github.kemurixd.lurk.android.tv.browse
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -12,7 +11,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
-import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.tv.FramesLater
 import io.github.kemurixd.lurk.android.tv.Later
 import io.github.kemurixd.lurk.android.tv.MessagePill
@@ -44,7 +42,7 @@ internal fun TvBrowse(
             else -> TvPageMessage(page, model)
         }
         Header(model)
-        MessagePill(message, model, Modifier.padding(start = SpaceTokens.Tv.contentStart, top = 76.dp))
+        MessagePill(message, model, top = 78.dp)
     }
 }
 

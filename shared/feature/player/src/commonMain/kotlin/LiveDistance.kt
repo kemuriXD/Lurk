@@ -1,11 +1,15 @@
 package io.github.kemurixd.lurk.feature.player
 
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Keeps the [engine]'s live target right for the playback [NowPlaying] hands it, and tells how far that is from it.
@@ -17,6 +21,9 @@ internal class LiveDistance(
 ) {
     private val mutableBehind = MutableStateFlow(false)
     val behind: StateFlow<Boolean> = mutableBehind.asStateFlow()
+
+    /** Runs from a pause or a jump to live until the picture is there; see [awaitLive]. */
+    private var onItsWay: Job? = null
 
     fun onStall(playback: Playback) {
         playback.backoff.onStall()
@@ -78,18 +85,50 @@ internal class LiveDistance(
 
     fun jumpToLive(playback: Playback) {
         playback.moving = true
+        awaitLive(playback)
         engine.seekToLive()
     }
 
-    fun isBehind(playback: Playback): Boolean =
-        playback.isBehindLive(engine.stats.value?.latency, engine::nearestToLive)
+    fun isBehind(playback: Playback): Boolean {
+        val latency = engine.stats.value?.latency
+        return playback.resolved != null && latency != null &&
+            engine.isBehindLive(latency, playback.applied?.targetOffset, playback.segment)
+    }
+
+    /**
+     * After a pause every engine plays from live, or from close to it, so until then nothing is behind. Meanwhile the
+     * numbers may still be those of the place it leaves. They count again once it is near live, or has played for
+     * [TO_LIVE] without getting there.
+     */
+    fun awaitLive(playback: Playback) {
+        onItsWay?.cancel()
+        onItsWay =
+            playback.scope.launch {
+                do {
+                    engine.state.first { it == EngineState.Playing }
+                    val stopped = withTimeoutOrNull(TO_LIVE) { engine.state.first { it != EngineState.Playing } }
+                } while (stopped != null)
+                onItsWay = null
+                update(playback)
+            }
+        update(playback)
+    }
 
     /** Nothing plays any more. */
     fun reset() {
+        onItsWay?.cancel()
         mutableBehind.value = false
     }
 
     private fun update(playback: Playback) {
-        mutableBehind.value = playback.hasPlayed && isBehind(playback)
+        val isBehind = playback.hasPlayed && isBehind(playback)
+        val plays = playback.play && engine.state.value == EngineState.Playing
+        if (plays && !isBehind && engine.stats.value?.latency != null) onItsWay?.cancel()
+        mutableBehind.value = isBehind && onItsWay?.isActive != true
+    }
+
+    internal companion object {
+        /** How long a picture may take to get to live after a play or a jump, before it counts as behind. */
+        val TO_LIVE = 5.seconds
     }
 }

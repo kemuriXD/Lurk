@@ -22,6 +22,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import org.koin.dsl.onClose
+import kotlin.time.Duration
 
 private const val DATABASE = "lurk.db"
 private const val KEYCHAIN_SERVICE = "io.github.kemurixd.lurk"
@@ -41,7 +42,9 @@ internal fun appleModule(
         single<NetworkStatus> { AppleNetworkStatus(get()) } onClose { (it as? AppleNetworkStatus)?.close() }
         single<ChallengeSolver> { NoWebView }
         single { if (tv) RefreshStyle.SAME_PLACES else RefreshStyle.NEW_ORDER }
-        single { ApplePlayerEngine(get()) } bind PlayerEngine::class
+        single {
+            ApplePlayerEngine(get(), keepsItsPlace = if (tv) TV_KEEPS_ITS_PLACE else Duration.INFINITE)
+        } bind PlayerEngine::class
         single { CodecSupport.H264_ONLY }
         single<List<StreamingPlatform>> { getAll() }
     }

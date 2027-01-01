@@ -10,12 +10,25 @@ struct TVCard: View {
     let place: String
     var size = CGSize(width: Tokens.Space.TV.pictureWidth.onTV, height: Tokens.Space.TV.pictureHeight.onTV)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// As the system has it, which lifts the picture with it.
+    @Environment(\.isFocused) private var hasFocus
     @Environment(\.colors) private var colors
 
     private enum Size {
         static let corner = Tokens.Space.TV.pictureCorner.onTV
         static let inset = CGFloat(7).onTV
         static let line = CGFloat(3).onTV
+        /// How far the system lifts a picture out to each side, whatever its size. It keeps its shape.
+        static var lift: CGFloat {
+            if #available(tvOS 26, *) { CGFloat(10.5).onTV } else { CGFloat(15).onTV }
+        }
+    }
+
+    private var drop: CGFloat { Self.drop(of: size, hasFocus: hasFocus, lessMotion: reduceMotion) }
+
+    /// How far the lower edge of a picture comes down as the system lifts it.
+    static func drop(of size: CGSize, hasFocus: Bool, lessMotion: Bool) -> CGFloat {
+        hasFocus && !lessMotion ? Size.lift * size.height / size.width : 0
     }
 
     var body: some View {
@@ -30,6 +43,9 @@ struct TVCard: View {
                 about
             }
             .frame(height: CGFloat(36).onTV)
+            .offset(y: drop)
+            // The system takes longer to let a picture down than to lift it.
+            .animation(.easeOut(duration: hasFocus ? 0.18 : 0.4), value: drop)
         }
         .frame(width: size.width)
     }
@@ -69,7 +85,7 @@ struct TVCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CGFloat(6).onTV) {
                 Text(row.name).textStyle(Tokens.Text.TV.name).foregroundStyle(colors.text)
-                PlatformBadge(service: row.service, side: CGFloat(14).onTV)
+                PlatformLogo(service: row.service, side: CGFloat(18).onTV)
             }
             .frame(height: CGFloat(19).onTV)
             Text(row.category ?? "")

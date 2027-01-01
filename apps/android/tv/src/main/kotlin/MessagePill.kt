@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.kemurixd.lurk.android.common.ui.FocusLook
@@ -50,7 +52,7 @@ private const val OUT_MILLIS = 150
 /** From how far above its place it comes. */
 private val DROP = 12.dp
 
-private val BUTTON_HEIGHT = 30.dp
+private val BUTTON_HEIGHT = 34.dp
 
 /** It has to stand out on a picture as well, so it has a ground of its own. */
 private val Ground = Color(0xF01F2024)
@@ -100,32 +102,37 @@ internal fun rememberMessage(platform: Platform?): MessageOnItsWay {
     return message
 }
 
-/** A small message about a service that doesn't respond, while the list can still be used. It takes no focus itself. */
+/**
+ * A small message about a service that doesn't respond, while the list can still be used. It stands in the middle of
+ * the screen, [top] below its edge, and takes no focus itself.
+ */
 @Composable
-internal fun MessagePill(
+internal fun BoxScope.MessagePill(
     message: MessageOnItsWay,
     model: TvModel,
-    modifier: Modifier = Modifier,
+    top: Dp,
 ) {
     val platform = message.about ?: return
     Row(
-        modifier
+        Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = top)
             .graphicsLayer {
                 alpha = message.strength
                 translationY = (message.way - 1f) * DROP.toPx()
             }.then(if (message.isThere) Modifier.testTag("message") else Modifier.clearAndSetSemantics {})
-            .height(38.dp)
+            .height(48.dp)
             .background(Ground, CircleShape)
-            .padding(start = 12.dp, end = 4.dp),
+            .padding(start = 20.dp, end = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(painterResource(CommonR.drawable.ic_alert), contentDescription = null, Modifier.size(18.dp), tint = Alert)
+        Icon(painterResource(CommonR.drawable.ic_alert), contentDescription = null, Modifier.size(20.dp), tint = Alert)
         Text(
             stringResource(CommonR.string.not_responding, platform.label),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.padding(end = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
             color = Tokens.color.text,
-            style = TextTokens.Tv.chip.copy(fontSize = 14.5.sp),
+            style = TextTokens.Tv.chip.copy(fontSize = 16.sp),
             maxLines = 1,
         )
         TryAgain(model)
@@ -142,13 +149,13 @@ private fun TryAgain(model: TvModel) {
             .height(BUTTON_HEIGHT)
             .background(ButtonGround, CircleShape)
             .tvFocus(FocusLook.FILL, BUTTON_HEIGHT / 2, colors.text) { focused }
-            .padding(horizontal = 13.dp),
+            .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             stringResource(CommonR.string.try_again),
             color = if (focused) colors.onText else colors.text,
-            style = TextTokens.Tv.button.copy(fontSize = 14.sp),
+            style = TextTokens.Tv.button.copy(fontSize = 15.sp),
             maxLines = 1,
         )
     }

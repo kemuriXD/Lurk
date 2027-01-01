@@ -37,9 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.FocusLook
-import io.github.kemurixd.lurk.android.common.ui.PlatformBadge
+import io.github.kemurixd.lurk.android.common.ui.PlatformLogo
 import io.github.kemurixd.lurk.android.common.ui.capTrim
-import io.github.kemurixd.lurk.android.common.ui.logo
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
@@ -99,7 +98,6 @@ internal fun TvChip(
 }
 
 private val PILL_HEIGHT = 44.dp
-private val MARKS_OVERLAP = 6.dp
 
 /** A button of a message. The one with the focus is white. */
 @Composable
@@ -120,27 +118,19 @@ internal fun TvPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (marks.isNotEmpty()) Marks(marks)
+        if (marks.isNotEmpty()) Marks(marks, on = if (focused) colors.text else colors.surface)
         Text(title, color = if (focused) colors.onText else colors.text, style = TextTokens.Tv.button, maxLines = 1)
     }
 }
 
-/** One service's mark in its own colour, or the badges of several, each lying a little over the one before. */
+/** The logo of one service, or of several beside each other, in the colours for what they stand [on]. */
 @Composable
-private fun Marks(marks: List<Platform>) {
-    val only = marks.singleOrNull()
-    if (only == null) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(-MARKS_OVERLAP),
-        ) { marks.forEach { PlatformBadge(it, size = 20.dp) } }
-    } else {
-        Icon(
-            painterResource(only.logo),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = if (only == Platform.TWITCH) Tokens.color.twitch else Tokens.color.kick,
-        )
-    }
+private fun Marks(
+    marks: List<Platform>,
+    on: Color,
+) {
+    val size = if (marks.size == 1) 20.dp else 22.dp
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { marks.forEach { PlatformLogo(it, size = size, on = on) } }
 }
 
 /** What a page says instead of a list, in the middle beside the menu, with equal gaps measured from the letters. */

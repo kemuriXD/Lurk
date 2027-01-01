@@ -37,7 +37,7 @@ private struct StreamLines: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Text(row.name).textStyle(Tokens.Text.Phone.name).foregroundStyle(colors.text)
-                PlatformBadge(service: row.service)
+                PlatformLogo(service: row.service)
             }
             .frame(height: nameLine)
             Text(row.title)

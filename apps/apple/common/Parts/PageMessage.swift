@@ -108,6 +108,6 @@ struct MessageButton: View {
     /// On its own button a mark has the words' colour. Elsewhere it has the service's.
     private var markColour: Color {
         guard look == .main, let mark else { return words }
-        return mark == .twitch ? colors.twitch : colors.kick
+        return mark.logoColour(on: fill)
     }
 }

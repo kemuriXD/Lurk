@@ -134,7 +134,7 @@ class WatchViewModelTest {
                 assertEquals(WatchView.PAUSED, screen.ui.view, "$doing")
                 assertFalse(screen.ui.live, "$doing")
                 assertFalse(screen.ui.buffering, "$doing")
-                assertTrue(screen.ui.backToLive, "$doing")
+                assertFalse(screen.ui.backToLive, "$doing")
                 assertTrue(screen.ui.controls, "$doing")
             }
 
@@ -226,7 +226,7 @@ class WatchViewModelTest {
         }
 
     @Test
-    fun pausedOrBehindTurnsTheDotGrey() =
+    fun fallingBehindTurnsTheDotGreyAndOffersLive() =
         runTest {
             val screen = screen()
             screen.watch()
@@ -234,29 +234,42 @@ class WatchViewModelTest {
             assertTrue(screen.ui.live)
             assertFalse(screen.ui.backToLive)
 
-            fun assertGoesBackToLive(seeks: Int) {
-                assertFalse(screen.ui.live)
-                assertTrue(screen.ui.backToLive)
-                screen.send(WatchIntent.BackToLive)
-                screen.player.engine.stats.value = stats(latency = 5.seconds)
-                screen.player.emit(EngineState.Playing)
-                assertEquals(seeks, screen.player.engine.seekToLiveCalls)
-                assertEquals(WatchView.PLAYING, screen.ui.view)
-                assertTrue(screen.ui.live)
-                assertFalse(screen.ui.backToLive)
-            }
-
             screen.player.engine.stats.value = stats(latency = 20.seconds)
             runCurrent()
             assertEquals(WatchView.PLAYING, screen.ui.view)
-            assertGoesBackToLive(seeks = 1)
+            assertFalse(screen.ui.live)
+            assertTrue(screen.ui.backToLive)
+
+            screen.send(WatchIntent.BackToLive)
+            screen.player.engine.stats.value = stats(latency = 5.seconds)
+            screen.player.emit(EngineState.Playing)
+            assertEquals(1, screen.player.engine.seekToLiveCalls)
             assertEquals(0, screen.player.engine.playCalls)
+            assertTrue(screen.ui.live)
+            assertFalse(screen.ui.backToLive)
+        }
+
+    /** Play goes to live by itself, so there is nothing to offer, neither before nor after it. */
+    @Test
+    fun aPauseTurnsTheDotGreyAndOffersNothing() =
+        runTest {
+            val screen = screen()
+            screen.watch()
+            screen.player.loadMedia()
+            screen.player.engine.stats.value = stats(latency = 20.seconds)
+            runCurrent()
+            assertTrue(screen.ui.backToLive)
 
             screen.pause()
             screen.player.engine.stats.value = stats(latency = 45.seconds)
             runCurrent()
-            assertGoesBackToLive(seeks = 2)
-            assertEquals(1, screen.player.engine.playCalls)
+            assertFalse(screen.ui.live)
+            assertFalse(screen.ui.backToLive)
+
+            screen.send(WatchIntent.PlayPause)
+            assertEquals(WatchView.PLAYING, screen.ui.view)
+            assertTrue(screen.ui.live)
+            assertFalse(screen.ui.backToLive)
         }
 
     @Test

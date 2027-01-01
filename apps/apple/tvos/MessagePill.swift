@@ -35,24 +35,30 @@ private struct MessagePill: View {
     @Environment(\.colors) private var colors
 
     var body: some View {
-        HStack(spacing: CGFloat(10).onTV) {
-            Icon(name: .alert, side: CGFloat(16).onTV).foregroundStyle(Self.alert)
-            Text(text).textStyle(Tokens.Text.TV.chip).foregroundStyle(colors.text).fixedSize()
+        HStack(spacing: CGFloat(12).onTV) {
+            Icon(name: .alert, side: CGFloat(20).onTV).foregroundStyle(Self.alert)
+            Text(text)
+                .textStyle(Self.text)
+                .foregroundStyle(colors.text)
+                .fixedSize()
+                .padding(.trailing, CGFloat(10).onTV)
             TVButton(spot: .tryAgain, focus: focus, action: action) { isFocused in
                 Text("Try again")
-                    .textStyle(Tokens.Text.TV.chip)
+                    .textStyle(Self.button)
                     .foregroundStyle(isFocused ? colors.onText : colors.text)
                     .fixedSize()
-                    .padding(.horizontal, CGFloat(14).onTV)
-                    .frame(height: CGFloat(32).onTV)
+                    .padding(.horizontal, CGFloat(18).onTV)
+                    .frame(height: CGFloat(34).onTV)
                     .background(isFocused ? colors.text : .white.opacity(0.14), in: Capsule())
             }
         }
-        .padding(.leading, CGFloat(14).onTV)
-        .padding(.trailing, CGFloat(5).onTV)
-        .frame(height: CGFloat(42).onTV)
+        .padding(.leading, CGFloat(20).onTV)
+        .padding(.trailing, CGFloat(7).onTV)
+        .frame(height: CGFloat(48).onTV)
         .lurkGlass(in: Capsule(), over: .page)
     }
 
+    private static let text = TextToken(size: 16, weight: .medium, line: nil, tracking: 0)
+    private static let button = TextToken(size: 15, weight: .semibold, line: nil, tracking: 0)
     private static let alert = Color(.sRGB, red: 0xF5 / 255, green: 0xB8 / 255, blue: 0x4B / 255)
 }

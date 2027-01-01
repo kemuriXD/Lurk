@@ -27,6 +27,10 @@ final class LoadedStream {
     private var hasBrokenOff = false
     private var breakOffError: NSError?
     private var seeks = 0
+    /// Told to play from a standstill while a jump runs. It starts once that is there: until then the picture would
+    /// move, and be heard, where it was.
+    private var waitsForJump = false
+    private var standsStill = false
     private var ownOffset: CMTime?
     /// A distance from live that waits until the picture moves again. The inner nil: AVPlayer's own.
     private var waitingDistance: Double??
@@ -84,15 +88,28 @@ final class LoadedStream {
         player.replaceCurrentItem(with: item)
     }
 
+    /// Its picture stays until the load after it has one. If it was paused as that one was told to play, it is `still`:
+    /// another play is not for it.
+    func kept(still: Bool) -> LoadedStream {
+        standsStill = still || waitsForJump
+        waitsForJump = false
+        return self
+    }
+
     func play() {
+        guard !standsStill else { return }
         isStarted = true
-        player.play()
+        if seeks > 0, player.timeControlStatus == .paused { waitsForJump = true } else { player.play() }
     }
 
     func pause() {
         isStarted = true
+        waitsForJump = false
         player.pause()
     }
+
+    /// What it is doing. On the way to where it is to play it waits, though AVPlayer calls that paused.
+    var status: AVPlayer.TimeControlStatus { waitsForJump ? .waitingToPlayAtSpecifiedRate : player.timeControlStatus }
 
     /// There is something to look at, or nobody wants it to move yet and it has loaded.
     func isReady(playing: Bool) -> Bool {
@@ -108,14 +125,25 @@ final class LoadedStream {
     /// The program date on screen. There is none while a jump runs: the picture is still the one from before.
     var dateOnScreen: Date? { seeks == 0 ? item.currentDate() : nil }
 
-    func seekToLive() {
+    /// `refused` if AVPlayer doesn't get there. It does that after a long pause, and then with every jump.
+    func seekToLive(refused: @escaping @MainActor () -> Void) {
         // AVFoundation ends the app over a seek before the item is ready. It starts at live anyway.
         guard item.status == .readyToPlay else { return }
         // It jumps anyway, and then to the distance asked for last.
         if let distance = waitingDistance { setDistance(distance) }
         seeks += 1
-        item.seek(to: .positiveInfinity) { [weak self] _ in
-            DispatchQueue.main.async { self?.seeks -= 1 }
+        item.seek(to: .positiveInfinity) { [weak self] isThere in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.seeks -= 1
+                // One that a newer jump has replaced isn't there either.
+                guard self.seeks == 0 else { return }
+                guard isThere else { return refused() }
+                if self.waitsForJump {
+                    self.waitsForJump = false
+                    self.player.play()
+                }
+            }
         }
     }
 
@@ -160,6 +188,7 @@ final class LoadedStream {
     /// Silent and at a standstill. Its picture stays until `close`.
     func rest() {
         isOver = true
+        waitsForJump = false
         player.pause()
         loader.stop()
         watches.forEach { $0.invalidate() }

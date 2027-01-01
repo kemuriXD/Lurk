@@ -247,11 +247,11 @@ class TvSpotlightTest {
         compose.onNodeWithText("Kick isn't responding").assertExists()
         tv.assertFocused(TvSpot.Watch)
         assertEquals(row, tv.top(inRow(0, 0)), 0.5f)
-        // In the middle of the space beside the menu.
+        // In the middle of the screen, as on the other pages.
         val message = compose.onNodeWithTag("message").getUnclippedBoundsInRoot()
-        assertEquals(20f, message.top.value, 0.5f)
-        assertEquals(38f, message.height.value, 0.5f)
-        assertEquals(526f, (message.left.value + message.right.value) / 2, 0.5f)
+        assertEquals(17f, message.top.value, 0.5f)
+        assertEquals(48f, message.height.value, 0.5f)
+        assertEquals(480f, (message.left.value + message.right.value) / 2, 0.5f)
 
         tv.press(Key.DirectionUp)
         tv.assertFocused(TvSpot.TryAgain)

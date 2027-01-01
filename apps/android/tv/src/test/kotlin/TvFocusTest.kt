@@ -121,7 +121,7 @@ class TvFocusTest {
         tv.open()
         TvPlace.entries.forEach { compose.onNodeWithTag(TvSpot.Menu(it).tag).assertWidthIsEqualTo(44.dp) }
         tv.press(Key.DirectionLeft)
-        compose.onNodeWithTag(browse.tag).assertWidthIsEqualTo(170.dp)
+        compose.onNodeWithTag(browse.tag).assertWidthIsEqualTo(252.dp)
     }
 
     /** The bare icons are 22 wide in a box of 44, so they stand 40 from the edge, which every TV shows. */

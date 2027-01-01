@@ -168,8 +168,8 @@ class TvWatchTest {
 
     @Test
     fun backToLiveIsNextToPlayAndLeavesTheFocusOnAButton() {
-        open(watching(WatchView.PAUSED))
-        assertNamed("Play", shown = true)
+        open(watching(behind = true))
+        assertNamed("Pause", shown = true)
         // Drawn with its name, also when the focus is elsewhere.
         assertNamed("Back to live", shown = true)
         press(Key.DirectionRight)
@@ -179,8 +179,23 @@ class TvWatchTest {
 
         show(watching())
         assertFocused(WatchSpot.PlayPause)
-        show(watching(WatchView.PAUSED))
+        show(watching(behind = true))
         assertFocused(WatchSpot.PlayPause)
+    }
+
+    /** The remote has a button of its own for that, so the focus can be anywhere. */
+    @Test
+    fun aPauseTakesBackToLiveAwayAndLeavesTheFocusOnPlay() {
+        open(watching(behind = true))
+        press(Key.DirectionRight)
+        assertFocused(WatchSpot.BackToLive)
+
+        show(watching(WatchView.PAUSED))
+
+        compose.onNodeWithText("Back to live").assertDoesNotExist()
+        assertFocused(WatchSpot.PlayPause)
+        press(Key.DirectionRight)
+        assertFocused(WatchSpot.Switch)
     }
 
     @Test

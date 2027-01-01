@@ -26,6 +26,15 @@ struct TVCardTests {
         #expect(line(around: picture, in: seen) == (isFocused && lessMotion ? .whole : .none))
     }
 
+    /// The text goes down as far as the system lets the picture grow, and where nothing grows it stays.
+    @Test func theTextMovesOnlyWithAPictureThatIsLifted() {
+        let size = CGSize(width: 560, height: 314)
+        let lifted: CGFloat = if #available(tvOS 26, *) { 12 } else { 17 }
+        #expect(abs(TVCard.drop(of: size, hasFocus: true, lessMotion: false) - lifted) < 0.5)
+        #expect(TVCard.drop(of: size, hasFocus: true, lessMotion: true) == 0)
+        #expect(TVCard.drop(of: size, hasFocus: false, lessMotion: false) == 0)
+    }
+
     @Test func theLineTakesNoRoom() {
         let sizes = [(true, true), (true, false), (false, true), (false, false)].map { isFocused, lessMotion in
             UIHostingController(

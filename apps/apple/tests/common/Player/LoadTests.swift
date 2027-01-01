@@ -72,6 +72,27 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// Play after a long pause is a new load. The old picture stays, but goes on neither now nor with another play.
+        @Test func aPausedPictureStandsStillUntilTheNewIsReady() async throws {
+            try await loadAndPlay(1)
+            let old = try #require(player.current)
+            try await until("a picture") { old.layer.isReadyForDisplay }
+            player.pause()
+
+            await load(2, .silent)
+            player.play()
+            try await aMoment()
+            #expect(player.previous === old)
+            #expect(old.player.rate == 0)
+            #expect(player.current?.player.isMuted == true)
+
+            engine.channels[2]?.mood = .onAir
+            try await until("the new one plays") { self.engine.states(of: 2).last == .PLAYING }
+            #expect(player.previous == nil)
+            #expect(player.current?.player.isMuted == false)
+            player.unload()
+        }
+
         @Test(arguments: [0, 100, 400])
         func unloadWhileLoadingNeverPlays(afterMilliseconds wait: Int) async throws {
             await load(1, wait == 0 ? .silent : .onAir)

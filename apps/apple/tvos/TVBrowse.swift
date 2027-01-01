@@ -12,7 +12,7 @@ struct TVBrowse: View {
         ZStack(alignment: .topLeading) {
             list
             header
-            ServiceMessage(failed: page.failed, top: 68, focus: focus) { page.tryAgain() }
+            ServiceMessage(failed: page.failed, top: 70, focus: focus) { page.tryAgain() }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: page.failed)
         .frame(width: TVWatch.size.width, height: TVWatch.size.height, alignment: .topLeading)
