@@ -99,6 +99,7 @@ class OnWhiteTest {
                 "time" to shown.of(text("3:46:12")),
             ),
         )
+        assertRead(ICON, mapOf("logo" to shown.of(firstLine[1])))
     }
 
     @Test

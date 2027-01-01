@@ -127,5 +127,6 @@ class OnWhiteTest {
                 "title" to shown.of(channel.copy(top = middle, right = channel.right - 1.dp)),
             ),
         )
+        assertRead(ICON, mapOf("logo" to shown.of(firstLine[1])))
     }
 }

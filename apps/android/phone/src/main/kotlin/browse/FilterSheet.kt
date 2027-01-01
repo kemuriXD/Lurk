@@ -31,7 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import io.github.kemurixd.lurk.android.common.ui.PlatformBadge
+import io.github.kemurixd.lurk.android.common.ui.PlatformLogo
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
@@ -43,9 +43,6 @@ import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val HANDLE_ALPHA = 0.5f
 private val BELOW_CHOICES = 36.dp
-
-/** How far the second of two badges lies over the first. */
-private val BADGE_OVERLAP = (-6).dp
 
 /** The sheet that chooses which services the list shows. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,14 +78,14 @@ internal fun FilterSheet(
             )
             val both = stringResource(CommonR.string.filter_both)
             Choice(both, selected == PlatformFilter.ALL, { onSelect(PlatformFilter.ALL) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(BADGE_OVERLAP)) {
-                    Platform.entries.forEach { PlatformBadge(it, size = 20.dp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Platform.entries.forEach { PlatformLogo(it, size = 22.dp) }
                 }
             }
             Platform.entries.forEach { platform ->
                 val filter = platform.filter
                 Choice(platform.label, selected == filter, { onSelect(filter) }) {
-                    PlatformBadge(platform, size = 24.dp)
+                    PlatformLogo(platform, size = 25.dp)
                 }
             }
         }
@@ -111,7 +108,7 @@ private fun Choice(
     chosen: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    badge: @Composable () -> Unit,
+    logo: @Composable () -> Unit,
 ) {
     Row(
         modifier
@@ -124,7 +121,7 @@ private fun Choice(
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        badge()
+        logo()
         Text(
             label,
             Modifier.weight(1f),

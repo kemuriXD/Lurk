@@ -113,7 +113,7 @@ private fun NameLine(stream: Stream) {
             TextTokens.Phone.name,
             Modifier.weight(1f, fill = false),
         )
-        PlatformBadge(stream.channel.platform)
+        PlatformLogo(stream.channel.platform)
     }
 }
 

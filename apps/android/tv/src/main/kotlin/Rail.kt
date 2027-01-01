@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -26,15 +25,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import io.github.kemurixd.lurk.android.common.ui.FocusLook
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.notYet
@@ -49,8 +52,19 @@ private val SIDE = 44.dp
 
 /** The icons stand 11 further in than their boxes, 40 from the edge: some TVs cut off what is closer. */
 private val START = 29.dp
-private val OPEN_WIDTH = 170.dp
+private val OPEN_WIDTH = 252.dp
 private val CORNER = 14.dp
+
+/** Behind the button to sign in, and behind its picture. The focus changes neither. */
+private val ButtonGround = Color(0xFF1D1F24)
+private val PictureGround = Color(0x1AFFFFFF)
+private val ButtonLine = 2.5.dp
+
+/** The picture and the person in it, and both while the menu is open. */
+private val PICTURE = SIDE
+private val OPEN_PICTURE = 32.dp
+private val PERSON = 26.dp
+private val OPEN_PERSON = 20.dp
 
 /** The menu on the left: a slim column of icons, which opens over the page while it has the focus. */
 @Composable
@@ -64,7 +78,7 @@ internal fun Rail(
     Box(modifier.fillMaxSize()) {
         Shade(open)
         Column(Modifier.fillMaxHeight().padding(start = START, top = 30.dp, bottom = 30.dp).selectableGroup()) {
-            Account(open)
+            SignIn(open)
             Spacer(Modifier.weight(1f))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TvPlace.entries.filter { it != TvPlace.SETTINGS }.forEach { Item(it, model, open) }
@@ -75,12 +89,47 @@ internal fun Rail(
     }
 }
 
+/**
+ * The picture at the top of the menu, which becomes a button while the menu is open. Unlike the rows under it, it keeps
+ * its colours with the focus and gets a line around it.
+ */
 @Composable
-private fun Account(open: () -> Float) {
+internal fun SignIn(
+    open: () -> Float,
+    modifier: Modifier = Modifier,
+    focused: () -> Boolean = { false },
+) {
     val label = stringResource(R.string.tv_sign_in)
-    Line(label, open, Tokens.color.text, Modifier.later(Feature.SIGN_IN).semantics { contentDescription = label }) {
-        Box(Modifier.size(SIDE).background(Tokens.color.surfaceHigh, CircleShape), Alignment.Center) {
-            RailIcon(CommonR.drawable.ic_person, 26.dp, Tokens.color.text)
+    val colors = Tokens.color
+    Line(
+        label,
+        open,
+        colors.text,
+        modifier
+            .tvFocus(FocusLook.OUTLINE, CORNER, colors.text, line = ButtonLine, focused = focused)
+            // Before what makes it pale, or the page would show through.
+            .drawBehind { drawRoundRect(ButtonGround, alpha = open(), cornerRadius = CornerRadius(CORNER.toPx())) }
+            .later(Feature.SIGN_IN)
+            .semantics { contentDescription = label },
+    ) {
+        Box(
+            Modifier.size(SIDE).drawBehind {
+                drawCircle(
+                    lerp(colors.surfaceHigh, PictureGround, open()),
+                    radius = lerp(PICTURE, OPEN_PICTURE, open()).toPx() / 2,
+                )
+            },
+            Alignment.Center,
+        ) {
+            RailIcon(
+                CommonR.drawable.ic_person,
+                PERSON,
+                colors.text,
+                Modifier.graphicsLayer {
+                    scaleX = lerp(PERSON, OPEN_PERSON, open()) / PERSON
+                    scaleY = scaleX
+                },
+            )
         }
     }
 }
@@ -124,8 +173,9 @@ private fun RailIcon(
     @DrawableRes icon: Int,
     size: Dp,
     tint: Color,
+    modifier: Modifier = Modifier,
 ) {
-    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(size), tint = tint)
+    Icon(painterResource(icon), contentDescription = null, modifier = modifier.size(size), tint = tint)
 }
 
 /** An icon of the menu, and beside it its name while the menu is open. */

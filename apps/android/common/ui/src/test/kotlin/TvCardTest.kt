@@ -86,7 +86,7 @@ class TvCardTest {
     }
 
     @Test
-    fun longNamesKeepTheirBadgeAndEndInDots() {
+    fun longNamesKeepTheirLogoAndEndInDots() {
         val long = "a very long name that could never fit on one card"
         show(testStream(Platform.KICK, displayName = long, category = Category(Platform.KICK, "1", long, null)))
         assertTheCardKeepsItsShape()

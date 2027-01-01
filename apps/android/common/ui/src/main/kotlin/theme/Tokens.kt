@@ -32,14 +32,18 @@ data class ColorTokens(
     val onAccent: Color,
     /** The live dot. */
     val live: Color,
-    /** Badges and the sign-in button only. */
+    /** The sign-in button only. */
     val twitch: Color,
     /** On Twitch purple. */
     val onTwitch: Color,
-    /** Badges and the sign-in button only. */
+    /** The sign-in button only. */
     val kick: Color,
     /** On Kick green. */
     val onKick: Color,
+    /** Twitch's logo by itself. */
+    val twitchLogo: Color,
+    /** Kick's logo by itself. The bright green can't be read on white. */
+    val kickLogo: Color,
     /** Text and icons over a picture. */
     val onVideo: Color,
     /** Second lines over a picture. */
@@ -67,6 +71,8 @@ object Tokens {
             onTwitch = Color(0xFFFFFFFF),
             kick = Color(0xFF53FC18),
             onKick = Color(0xFF0B1A05),
+            twitchLogo = Color(0xFFA970FF),
+            kickLogo = Color(0xFF53FC18),
             onVideo = Color(0xFFF4F5F7),
             onVideoQuiet = Color(0xFFD5D8DD),
             videoLabel = Color(0xB8000000),
@@ -89,6 +95,8 @@ object Tokens {
             onTwitch = Color(0xFFFFFFFF),
             kick = Color(0xFF53FC18),
             onKick = Color(0xFF0B1A05),
+            twitchLogo = Color(0xFF9146FF),
+            kickLogo = Color(0xFF1F9A00),
             onVideo = Color(0xFFF4F5F7),
             onVideoQuiet = Color(0xFFD5D8DD),
             videoLabel = Color(0xB8000000),
@@ -133,7 +141,7 @@ object SpaceTokens {
         val spotlightTitle = 290.dp
         val spotlightRow = 331.dp
         val spotlightStep = 248.dp
-        val messageRoom = 32.dp
+        val messageRoom = 52.dp
         val categoryStep = 193.dp
         val pictureCorner = 12.dp
         val messageGap = 26.dp
