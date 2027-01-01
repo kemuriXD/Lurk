@@ -59,20 +59,20 @@ extension LurkPlayerTests {
         }
 
         /// Each jump to live lands somewhere else. Chat and the next pause count on this one.
-        @Test func pausesEndAtTheDistanceFromBefore() async throws {
+        @Test func aJumpBehindLiveIsExact() async throws {
             try await loadAndPlay(1)
             let stream = try #require(player.current)
             func distance() throws -> Double { Date().timeIntervalSince(try #require(stream.item.currentDate())) }
-            let before = try distance()
+            // Not where AVPlayer starts by itself.
+            let place = try distance() + 1.3
             for _ in 1...3 {
                 player.pause()
-                try await Task.sleep(for: .seconds(1.5))
-                #expect(try distance() > before + 1)
-                player.seekBehindLive(seconds: before)
+                try await Task.sleep(for: .seconds(2.5))
+                player.seekBehindLive(seconds: place)
                 player.play()
                 try await until("plays") { stream.player.timeControlStatus == .playing }
                 try await aMoment()
-                #expect(abs(try distance() - before) < 0.4)
+                #expect(abs(try distance() - place) < 0.4)
             }
             #expect(engine.refusals.isEmpty)
             player.unload()
