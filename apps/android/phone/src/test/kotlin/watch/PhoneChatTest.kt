@@ -46,6 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Duration.Companion.seconds
 
 private const val PIN = "Giveaway closes at half time."
 
@@ -164,6 +165,17 @@ class PhoneChatTest {
         compose.waitForIdle()
         state = state.copy(emotes = trouble)
         compose.onNodeWithText(note).assertExists()
+    }
+
+    /** The word that it is over comes a little later than its time is up. */
+    @Test
+    fun aPollWhoseTimeIsUpSaysNoTime() {
+        val poll = ChatNotice.Poll("poll", "Which way?", emptyList(), isOver = false, endsAt = NOW + 72.seconds)
+        show(show(1..5).copy(notices = listOf(poll)))
+        compose.onNodeWithText("Poll, 1:12 left").assertExists()
+
+        state = state.copy(notices = listOf(poll.copy(endsAt = NOW)))
+        compose.onNodeWithText("Poll").assertExists()
     }
 
     @Test

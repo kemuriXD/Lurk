@@ -57,7 +57,7 @@ internal fun predictionTitle(
     }
 }
 
-/** Counts down to [end] once a second. Null without an end. */
+/** Counts down to [end] once a second. Null without an end, and once it has passed. */
 @Composable
 private fun timeLeft(
     end: Instant?,
@@ -73,7 +73,7 @@ private fun timeLeft(
             delay((rest.inWholeMilliseconds % 1.seconds.inWholeMilliseconds + 1).milliseconds)
         }
     }
-    return left?.let(::minutesAndSeconds)
+    return left?.takeIf { it > Duration.ZERO }?.let(::minutesAndSeconds)
 }
 
 internal fun minutesAndSeconds(time: Duration): String =
