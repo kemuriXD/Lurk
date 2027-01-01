@@ -58,6 +58,40 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// Nothing of where it was paused is to be seen or heard, and it isn't a pause by the system.
+        @Test func aPlayDuringAJumpWaitsUntilItIsThere() async throws {
+            try await loadAndPlay(1)
+            player.pause()
+            try await Task.sleep(for: .seconds(3))
+            let stream = try #require(player.current)
+            let paused = stream.item.currentTime().seconds
+
+            player.seekToLive()
+            player.play()
+
+            #expect(engine.states(of: 1).last == .BUFFERING)
+            #expect(stream.player.rate == 0)
+            try await until("plays") { self.engine.states(of: 1).last == .PLAYING }
+            #expect(stream.item.currentTime().seconds > paused + 1.5)
+            try await aMoment()
+            #expect(engine.states(of: 1).last == .PLAYING)
+            #expect(engine.states(of: 1).filter { $0 == .PAUSED }.count == 1)
+            player.unload()
+        }
+
+        @Test func aPauseDuringThatJumpHolds() async throws {
+            try await loadAndPlay(1)
+            player.pause()
+            player.seekToLive()
+            player.play()
+            player.pause()
+            try await aMoment()
+
+            #expect(engine.states(of: 1).last == .PAUSED)
+            #expect(player.current?.player.rate == 0)
+            player.unload()
+        }
+
         /// The core asks for more distance at each stall. AVPlayer took that for a jump back into what it had shown
         /// already, and on tvOS and iOS 18 it then said that it plays with nothing left to show, for good.
         @Test func aStallKeepsItsPlaceAndGetsMoreDistanceOnceItPlaysOn() async throws {

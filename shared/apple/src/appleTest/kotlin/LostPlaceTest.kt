@@ -104,11 +104,15 @@ class LostPlaceTest {
             engine.pause()
             delay(40.seconds)
             engine.play()
-            assertEquals(listOf("pause", "load", "pause", "play"), player.calls, "the next pause is counted anew")
+            assertEquals(
+                listOf("pause", "load", "pause", "seekToLive", "play"),
+                player.calls,
+                "the next pause is counted anew",
+            )
         }
 
     @Test
-    fun afterAShortPauseItGoesOnWhereItWas() =
+    fun aShorterPauseIsNoNewLoad() =
         tvTest { engine ->
             repeat(3) {
                 engine.pause()
@@ -127,7 +131,7 @@ class LostPlaceTest {
             delay(10.minutes)
             engine.play()
 
-            assertEquals(listOf("pause", "play"), player.calls)
+            assertEquals(listOf("pause", "seekToLive", "play"), player.calls)
         }
 
     @Test

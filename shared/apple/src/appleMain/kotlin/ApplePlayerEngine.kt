@@ -9,6 +9,7 @@ import io.github.kemurixd.lurk.feature.player.EngineState
 import io.github.kemurixd.lurk.feature.player.PlaybackStats
 import io.github.kemurixd.lurk.feature.player.PlayerEngine
 import io.github.kemurixd.lurk.feature.player.StartOptions
+import io.github.kemurixd.lurk.feature.player.isBehindLive
 import io.github.kemurixd.lurk.playback.LiveTuning
 import io.github.kemurixd.lurk.playback.PlaybackSession
 import io.github.kemurixd.lurk.playback.ResolvedStream
@@ -53,6 +54,9 @@ private val USUAL_PIECE = 2.seconds
 /** After about 50 s of pause, AVPlayer on Apple TV stops reading the playlist and loses its place in the stream. */
 internal val TV_KEEPS_ITS_PLACE = 45.seconds
 
+/** From Play until the picture moves, which puts it that much further behind. */
+private val GETTING_GOING = 0.5.seconds
+
 /** How long a refused master waits for a new address. The shared controller waits 10 s for a picture. */
 private val NEW_ADDRESS = 8.seconds
 
@@ -67,6 +71,7 @@ private val REFUSED = LurkError.Http(403)
  *   the place of another takes its stream over.
  * - Whether a stream should play is decided here, by the last order or by the system's own controls. So a paused stream
  *   that is still loading is [EngineState.Paused], whatever the player calls it.
+ * - Play after a pause goes to live, unless the picture is still near it: then it goes on where it was.
  * - A stream that was paused for longer than [keepsItsPlace] is loaded again when it plays, and so is one whose player
  *   refuses a jump to live. A load starts at live, and the last picture stays until it is there.
  * - Choosing a quality, a speed or audio only does nothing yet: AVPlayer picks the quality by itself and plays at
@@ -97,6 +102,12 @@ class ApplePlayerEngine internal constructor(
     ) {
         /** Since when it is paused, or null. */
         var pausedAt: TimeMark? = null
+
+        /** How far behind live the picture on screen was when it last moved, or null while that isn't known. */
+        var distance: Duration? = null
+
+        /** Since when it gets further behind for standing still, paused or stalled, or null. */
+        var standsSince: TimeMark? = null
 
         /** Null while AVPlayer's own distance is far enough, which is the one that was measured to play smoothly. */
         val behindLive: Double?
@@ -183,15 +194,12 @@ class ApplePlayerEngine internal constructor(
         val load = current?.takeIf { it.id == id && !isOver } ?: return
         when (state) {
             ApplePlayerState.BUFFERING -> {
+                if (load.standsSince == null) load.standsSince = timeSource.markNow()
                 mutableState.value = if (load.play) EngineState.Buffering else EngineState.Paused
             }
 
             ApplePlayerState.PLAYING -> {
-                // Without an order: from the system's own controls, or after an interruption.
-                if (load.hasLostItsPlace) return loadAgain(load, play = true)
-                load.play = true
-                load.pausedAt = null
-                mutableState.value = EngineState.Playing
+                onPlaying(load)
             }
 
             ApplePlayerState.PAUSED -> {
@@ -211,6 +219,25 @@ class ApplePlayerEngine internal constructor(
             }
         }
     }
+
+    /** Without an order, and after a pause, that comes from the system's own controls. */
+    private fun onPlaying(load: Load) =
+        when {
+            load.hasLostItsPlace -> {
+                loadAgain(load, play = true)
+            }
+
+            load.isBehind() -> {
+                // It has to stand still, or it would be seen and heard where it was.
+                player?.pause()
+                goOn(load)
+            }
+
+            else -> {
+                load.goesOn()
+                mutableState.value = EngineState.Playing
+            }
+        }
 
     /** The picture of load [id] stopped to wait for more, after it had played. */
     fun onStall(id: Int) {
@@ -238,7 +265,9 @@ class ApplePlayerEngine internal constructor(
     ) {
         val load = current?.takeIf { it.id == id } ?: return
         // A paused stream falls behind without the player saying so, and an old number would pass for near live.
-        if (load.play && seconds.isFinite()) setDelay(seconds.seconds)
+        if (!load.play || !seconds.isFinite()) return
+        load.distance = seconds.seconds
+        setDelay(seconds.seconds)
     }
 
     override suspend fun prepare(
@@ -249,12 +278,18 @@ class ApplePlayerEngine internal constructor(
         if (!closed) start(stream.session, playerAddress(stream.masterUrl), start.play, start.tuning.targetOffset)
     }
 
+    /** Also for the app's player, when the system lets it go on after an interruption. */
     override fun play() {
         val load = current?.takeUnless { isOver } ?: return
-        if (load.hasLostItsPlace) return loadAgain(load, play = true)
-        load.play = true
-        load.pausedAt = null
+        if (load.hasLostItsPlace) loadAgain(load, play = true) else goOn(load)
+    }
+
+    /** From live if the picture is no longer near it. The player starts only once it is there. */
+    private fun goOn(load: Load) {
+        val isBehind = load.isBehind()
+        load.goesOn()
         if (mutableState.value == EngineState.Paused) mutableState.value = EngineState.Buffering
+        if (isBehind) seekToLive()
         player?.play()
     }
 
@@ -265,7 +300,9 @@ class ApplePlayerEngine internal constructor(
     }
 
     override fun seekToLive() {
-        if (current == null) return
+        val load = current ?: return
+        load.distance = null
+        if (load.standsSince != null) load.standsSince = timeSource.markNow()
         setDelay(null)
         player?.seekToLive()
     }
@@ -331,7 +368,7 @@ class ApplePlayerEngine internal constructor(
                 before?.ends ?: ArrayDeque(),
                 isRepeat,
             )
-        if (!play) load.pausedAt = timeSource.markNow()
+        if (!play) load.stands()
         // All of it first: a player may report from inside the call.
         current = load
         mutableState.value = if (play) EngineState.Buffering else EngineState.Paused
@@ -343,6 +380,26 @@ class ApplePlayerEngine internal constructor(
     private val Load.hasLostItsPlace: Boolean
         get() = pausedAt?.let { it.elapsedNow() > keepsItsPlace } == true
 
+    private fun Load.stands() {
+        if (pausedAt != null) return
+        pausedAt = timeSource.markNow()
+        if (standsSince == null) standsSince = pausedAt
+    }
+
+    private fun Load.goesOn() {
+        distance = distance?.plus(standsSince?.elapsedNow() ?: Duration.ZERO)
+        play = true
+        pausedAt = null
+        standsSince = null
+    }
+
+    /** Whether a paused picture would go on too far behind live. One with no known distance was at live. */
+    private fun Load.isBehind(): Boolean {
+        val stood = standsSince?.takeIf { pausedAt != null }?.elapsedNow() ?: return false
+        return distance?.let { isBehindLive(it + stood + GETTING_GOING, target, piece) }
+            ?: (stood > (piece ?: USUAL_PIECE))
+    }
+
     private fun loadAgain(
         load: Load,
         play: Boolean,
@@ -350,7 +407,7 @@ class ApplePlayerEngine internal constructor(
 
     private fun hold(load: Load) {
         load.play = false
-        if (load.pausedAt == null) load.pausedAt = timeSource.markNow()
+        load.stands()
         mutableState.value = EngineState.Paused
         setDelay(null)
     }

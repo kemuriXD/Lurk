@@ -27,6 +27,9 @@ final class LoadedStream {
     private var hasBrokenOff = false
     private var breakOffError: NSError?
     private var seeks = 0
+    /// Told to play from a standstill while a jump runs. It starts once that is there: until then the picture would
+    /// move, and be heard, where it was.
+    private var waitsForJump = false
     private var standsStill = false
     private var ownOffset: CMTime?
     /// A distance from live that waits until the picture moves again. The inner nil: AVPlayer's own.
@@ -88,20 +91,25 @@ final class LoadedStream {
     /// Its picture stays until the load after it has one. If it was paused as that one was told to play, it is `still`:
     /// another play is not for it.
     func kept(still: Bool) -> LoadedStream {
-        standsStill = still
+        standsStill = still || waitsForJump
+        waitsForJump = false
         return self
     }
 
     func play() {
         guard !standsStill else { return }
         isStarted = true
-        player.play()
+        if seeks > 0, player.timeControlStatus == .paused { waitsForJump = true } else { player.play() }
     }
 
     func pause() {
         isStarted = true
+        waitsForJump = false
         player.pause()
     }
+
+    /// What it is doing. On the way to where it is to play it waits, though AVPlayer calls that paused.
+    var status: AVPlayer.TimeControlStatus { waitsForJump ? .waitingToPlayAtSpecifiedRate : player.timeControlStatus }
 
     /// There is something to look at, or nobody wants it to move yet and it has loaded.
     func isReady(playing: Bool) -> Bool {
@@ -129,7 +137,12 @@ final class LoadedStream {
                 guard let self else { return }
                 self.seeks -= 1
                 // One that a newer jump has replaced isn't there either.
-                if !isThere, self.seeks == 0 { refused() }
+                guard self.seeks == 0 else { return }
+                guard isThere else { return refused() }
+                if self.waitsForJump {
+                    self.waitsForJump = false
+                    self.player.play()
+                }
             }
         }
     }
@@ -175,6 +188,7 @@ final class LoadedStream {
     /// Silent and at a standstill. Its picture stays until `close`.
     func rest() {
         isOver = true
+        waitsForJump = false
         player.pause()
         loader.stop()
         watches.forEach { $0.invalidate() }

@@ -9,6 +9,8 @@ final class FakeEngine: PlaybackEngine, @unchecked Sendable {
 
     /// What the core does about a stall.
     var answersStall: () -> Void = {}
+    /// What the core does when the player may go on after an interruption.
+    var onPlay: () -> Void = {}
     /// By load.
     var channels: [Int32: Broadcast] = [:]
     private(set) var states: [(id: Int32, state: State)] = []
@@ -34,6 +36,8 @@ final class FakeEngine: PlaybackEngine, @unchecked Sendable {
     func onJumpRefused(id: Int32) { refusals.append(id) }
     func onPlayhead(id: Int32, epochMillis: Int64) { playheads.append((id, epochMillis)) }
     func onDelay(id: Int32, seconds: Double) { delays.append((id, seconds)) }
+
+    func play() { onPlay() }
 
     func states(of id: Int32) -> [State] { states.filter { $0.id == id }.map(\.state) }
 }

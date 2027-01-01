@@ -16,8 +16,12 @@ class PlayerStage {
     /// What the player takes for the time. To be set before its first use, like `patience`.
     var clock: () -> Date = Date.init
     var patience = LurkPlayer.usualPatience
-    private(set) lazy var player = LurkPlayer(
-        engine: engine, now: clock, patience: patience, log: { [weak self] in self?.lines.append($0) })
+    private(set) lazy var player = {
+        let player = LurkPlayer(
+            engine: engine, now: clock, patience: patience, log: { [weak self] in self?.lines.append($0) })
+        engine.onPlay = { [weak player] in player?.play() }
+        return player
+    }()
 
     func load(_ id: Int32, _ mood: Broadcast.Mood = .onAir, play: Bool = true) async {
         engine.channels[id] = await Broadcast(mood)
