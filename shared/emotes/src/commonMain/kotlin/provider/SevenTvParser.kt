@@ -77,9 +77,10 @@ object SevenTvParser {
     ): Emote {
         val data = active.data
         val base = "https:" + data.host.url
+        val files = data.host.files.filter { it.format.equals("WEBP", ignoreCase = true) }
+        val smallest = files.firstOrNull { scaleNames[it.name.substringBefore(".")] == 1 }
         val images =
-            data.host.files
-                .filter { it.format.equals("WEBP", ignoreCase = true) }
+            files
                 .mapNotNull { file ->
                     scaleNames[file.name.substringBefore(".")]?.let { EmoteImage(it, base + "/" + file.name) }
                 }.sortedBy { it.scale }
@@ -93,6 +94,8 @@ object SevenTvParser {
             zeroWidth = (active.flags and ZERO_WIDTH_BIT) != 0,
             listed = data.listed,
             contentFlags = data.flags,
+            width = smallest?.width,
+            height = smallest?.height,
         )
     }
 
@@ -122,5 +125,7 @@ object SevenTvParser {
     private class HostFile(
         val name: String,
         val format: String = "WEBP",
+        val width: Int? = null,
+        val height: Int? = null,
     )
 }

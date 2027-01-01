@@ -64,6 +64,8 @@ object BttvParser {
             images = (1..3).map { EmoteImage(it, "https://cdn.betterttv.net/emote/${item.id}/${it}x") },
             animated = item.animated,
             zeroWidth = item.code in zeroWidthNames,
+            width = item.width,
+            height = item.height,
         )
 
     @Serializable
@@ -71,5 +73,7 @@ object BttvParser {
         val id: String,
         val code: String,
         val animated: Boolean = false,
+        val width: Int? = null,
+        val height: Int? = null,
     )
 }
