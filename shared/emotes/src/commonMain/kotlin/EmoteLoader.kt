@@ -42,8 +42,8 @@ data class SourceResult(
 )
 
 /**
- * Loads a channel's emote sets into [registry]. Sources run in parallel and fail on their own. Each is cached for
- * 30 minutes; a failed source falls back to a stale cache entry and is retried in the background.
+ * Loads a channel's emote sets into [registry]. Sources run in parallel and fail on their own. What was saved shows
+ * first, however old it is; after 30 minutes it is also asked for again. A failed source is retried in the background.
  */
 class EmoteLoader(
     private val api: EmoteApi,
@@ -96,15 +96,13 @@ class EmoteLoader(
             val entry = cache.get(cacheKey(source, channel))
             val cached = entry?.let { decode(it) }
             val cachedSetId = if (source == EmoteSource.SEVENTV_CHANNEL) cache.get(setKey(channel))?.value else null
+            // The service may take half a minute, and old emotes are better than none until then.
+            if (cached != null) apply(source, channel, cached, cachedSetId)
             if (entry != null && cached != null && isFresh(entry, clock.now())) {
-                apply(source, channel, cached, cachedSetId)
                 Outcome.Success(cached.size)
             } else {
                 fetchAndStore(source, channel).also { outcome ->
-                    if (outcome is Outcome.Failure) {
-                        if (cached != null) apply(source, channel, cached, cachedSetId)
-                        retryScope.launch { retry(source, channel, outcome.error) }
-                    }
+                    if (outcome is Outcome.Failure) retryScope.launch { retry(source, channel, outcome.error) }
                 }
             }
         }
