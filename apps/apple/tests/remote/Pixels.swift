@@ -62,6 +62,15 @@ struct Pixels {
         return first...last
     }
 
+    /// How much dark there is between the logo beside a name and the picture above it.
+    func room(aboveLogoAt column: Int, from line: Int) -> Int? {
+        guard let logo = (line..<line + 180).first(where: { self[column, $0] > 90 }),
+            // The logo begins softly.
+            let picture = (line..<logo - 2).last(where: { self[column, $0] > 20 })
+        else { return nil }
+        return logo - picture - 1
+    }
+
     /// Where a card begins under `line`: it is a little brighter than the page.
     func edge(below line: Int) -> Int {
         (line + 5..<line + 90).first { row in (150..<400).allSatisfy { self[$0, row] > self[$0, line + 5] + 5 } } ?? 0

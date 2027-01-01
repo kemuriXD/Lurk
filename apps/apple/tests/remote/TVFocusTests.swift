@@ -177,4 +177,20 @@ final class TVFocusTests: XCTestCase {
         remote.expectTop(of: card(7), at: 72)
         remote.press(.right, to: card(8))
     }
+
+    /// The system makes the picture of the chosen card larger, and the name keeps clear of it.
+    func testANameIsAsFarFromItsPictureWithTheFocusAsWithout() {
+        let browse = Remote("channels", on: card(0))
+        expectSameRoom(browse, aboveLogoAt: 336, from: 480, next: card(1))
+        let spotlight = Remote.spotlight()
+        spotlight.press(.down, to: "live TWITCH:channel0")
+        expectSameRoom(spotlight, aboveLogoAt: 336, from: 920, next: "live TWITCH:channel1")
+    }
+
+    private func expectSameRoom(_ remote: Remote, aboveLogoAt column: Int, from line: Int, next: String) {
+        func room() -> Int? { Pixels(remote.app.screenshot().image)?.room(aboveLogoAt: column, from: line) }
+        XCTAssert(remote.wait { room().map { abs($0 - 19) <= 1 } ?? false }, "With the focus: \(room() ?? -1)")
+        remote.press(.right, to: next)
+        XCTAssert(remote.wait { room().map { abs($0 - 19) <= 1 } ?? false }, "Without: \(room() ?? -1)")
+    }
 }
