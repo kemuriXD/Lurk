@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.emotes
 
+import io.github.kemurixd.lurk.core.common.DeviceTime
 import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import io.github.kemurixd.lurk.emotes.seventv.CosmeticsRegistry
 import io.github.kemurixd.lurk.emotes.seventv.SevenTvEventClient
@@ -9,7 +10,8 @@ import kotlin.time.Clock
 
 /**
  * Binds the emote services. Needs `HttpClient`, `WebSocketConnector`, `NetworkStatus`, `DispatcherProvider`,
- * `CacheStore` and [RemoteConfigRepository] from the core modules.
+ * `CacheStore` and [RemoteConfigRepository] from the core modules. A `TimeSource` is only bound in tests, where the
+ * device's own clock may not exist.
  *
  * One [EmoteRegistry] and one [CosmeticsRegistry] belong to each open channel, and the loader and the 7TV event
  * client of that channel must write to the same pair. The two factories therefore take them as parameters:
@@ -26,7 +28,7 @@ import kotlin.time.Clock
  */
 val emotesModule: Module =
     module {
-        single { SevenTvHealth(get<RemoteConfigRepository>().config) }
+        single { SevenTvHealth(get<RemoteConfigRepository>().config, getOrNull() ?: DeviceTime) }
         single { EmoteApi(get(), get()) }
         factory { EmoteRegistry() }
         factory { CosmeticsRegistry() }
@@ -48,6 +50,7 @@ val emotesModule: Module =
                 registry = params.get(),
                 cosmetics = params.get(),
                 dispatchers = get(),
+                time = getOrNull() ?: DeviceTime,
             )
         }
     }

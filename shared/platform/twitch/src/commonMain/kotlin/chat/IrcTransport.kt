@@ -25,7 +25,7 @@ private const val NOTICE_TO_ALL = " NOTICE * :"
 internal const val CAPABILITIES = "CAP REQ :twitch.tv/tags twitch.tv/commands"
 
 /** How long Twitch may say nothing before it is asked whether it is still there. */
-private val QUIET = 30.seconds
+internal val IRC_QUIET = 30.seconds
 
 /** The notices Twitch sends, before hanging up, when it rejects the `PASS` token. */
 private val LOGIN_FAILURES = listOf("Login authentication failed", "Improperly formatted auth")
@@ -45,7 +45,7 @@ class IrcTransport(
     private val credential: suspend () -> IrcCredential?,
     private val onLoginRejected: suspend (usedToken: String) -> Unit = {},
     private val random: Random = Random.Default,
-    private val heartbeat: Heartbeat = Heartbeat(quietFor = QUIET),
+    private val heartbeat: Heartbeat = Heartbeat(quietFor = IRC_QUIET),
 ) : ChatTransport {
     override fun frames(): Flow<String> =
         flow {

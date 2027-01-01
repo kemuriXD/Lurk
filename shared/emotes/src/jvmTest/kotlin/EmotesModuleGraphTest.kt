@@ -13,6 +13,7 @@ import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 import kotlin.test.Test
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 /** Koin checks a module by reflection, which only the JVM offers. */
 @OptIn(KoinExperimentalAPI::class)
@@ -29,6 +30,7 @@ class EmotesModuleGraphTest {
                     NetworkStatus::class,
                     DispatcherProvider::class,
                     Clock::class,
+                    TimeSource::class,
                     StateFlow::class,
                     NativeEmoteSource::class,
                     Backoff::class,

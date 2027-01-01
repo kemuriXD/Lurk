@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -40,6 +41,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EmotesModuleTest {
@@ -74,6 +76,7 @@ class EmotesModuleTest {
             single<HttpClient> { createHttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) }
             single<WebSocketConnector> { connector }
             single<NetworkStatus> { AlwaysOnline }
+            single<TimeSource> { testTimeSource }
             single { CacheStore(LurkDatabase(inMemoryDriver()), dispatchers) }
             single { RemoteConfigRepository(get(), get(), Clock.System) }
         }

@@ -2,7 +2,6 @@ package io.github.kemurixd.lurk.feature.chat
 
 import io.github.kemurixd.lurk.auth.SessionRepository
 import io.github.kemurixd.lurk.chat.ChatChannel
-import io.github.kemurixd.lurk.chat.ChatSessionFactory
 import io.github.kemurixd.lurk.chat.chatModule
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkError
@@ -65,6 +64,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 private const val MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nhttps://playback.example/video.m3u8\n"
 
@@ -201,7 +201,7 @@ class FeatureChatModuleTest {
                     emotesModule,
                     chatModule,
                     module {
-                        single { ChatSessionFactory(get(), get(), Clock.System, get(), testTimeSource) }
+                        single<TimeSource> { testTimeSource }
                     },
                     featureChatModule,
                 )

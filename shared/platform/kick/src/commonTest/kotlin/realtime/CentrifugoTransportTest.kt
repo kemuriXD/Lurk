@@ -42,7 +42,14 @@ class CentrifugoTransportTest {
         bootstrap: RealtimeBootstrap,
         connector: FakeSocketConnector,
         sessions: SessionRepository? = null,
-    ) = CentrifugoTransport(bootstrap, connector, CHANNEL_ID, CHATROOM_ID, sessions ?: rigSessions())
+    ) = CentrifugoTransport(
+        bootstrap,
+        connector,
+        CHANNEL_ID,
+        CHATROOM_ID,
+        sessions ?: rigSessions(),
+        Heartbeat(quietFor = 35.seconds, time = testTimeSource),
+    )
 
     @Test
     fun connectThenSubscribeAll() =

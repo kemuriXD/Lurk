@@ -4,6 +4,7 @@ import io.github.kemurixd.lurk.chat.Heartbeat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -17,11 +18,19 @@ import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class IrcTransportTest {
-    private fun transport(
+    private fun TestScope.transport(
         connector: FakeIrcConnector,
         credential: IrcCredential? = null,
         rejected: MutableList<String> = mutableListOf(),
-    ) = IrcTransport(connector, chatConfig, "streamer1", { credential }, { rejected += it }, Random(1))
+    ) = IrcTransport(
+        connector,
+        chatConfig,
+        "streamer1",
+        { credential },
+        { rejected += it },
+        Random(1),
+        Heartbeat(quietFor = 30.seconds, time = testTimeSource),
+    )
 
     @Test
     fun anonymousHandshake() =

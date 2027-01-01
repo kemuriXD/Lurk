@@ -197,6 +197,7 @@ internal class ChatRig(
                 registry,
                 cosmetics,
                 dispatchers,
+                time = test.testScheduler.timeSource,
             )
         }
 

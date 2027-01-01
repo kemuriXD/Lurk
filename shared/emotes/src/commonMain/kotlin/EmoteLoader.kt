@@ -158,8 +158,8 @@ class EmoteLoader(
         var done = served
         var attempt = 0
         while (true) {
-            val served = done
-            val asked = requests.filter { it.of(source) > served }.map { }
+            val seen = done
+            val asked = requests.filter { it.of(source) > seen }.map { }
             val failed = outcome as? Outcome.Failure
             val why =
                 if (failed == null) {

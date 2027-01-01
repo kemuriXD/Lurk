@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.platform.twitch
 import io.github.kemurixd.lurk.auth.AccountState
 import io.github.kemurixd.lurk.auth.SessionRepository
 import io.github.kemurixd.lurk.chat.ChatChannel
+import io.github.kemurixd.lurk.chat.Heartbeat
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.common.map
@@ -27,6 +28,7 @@ import io.github.kemurixd.lurk.platform.twitch.account.followed
 import io.github.kemurixd.lurk.platform.twitch.assets.TwitchBadgeSource
 import io.github.kemurixd.lurk.platform.twitch.assets.TwitchCheermoteSource
 import io.github.kemurixd.lurk.platform.twitch.assets.TwitchEmoteSource
+import io.github.kemurixd.lurk.platform.twitch.chat.IRC_QUIET
 import io.github.kemurixd.lurk.platform.twitch.chat.IrcCredential
 import io.github.kemurixd.lurk.platform.twitch.chat.IrcSender
 import io.github.kemurixd.lurk.platform.twitch.chat.IrcTransport
@@ -56,6 +58,7 @@ class TwitchPlatform(
     private val scope: CoroutineScope,
     override val playback: PlaybackSource,
     private val clock: Clock = Clock.System,
+    private val heartbeat: Heartbeat = Heartbeat(quietFor = IRC_QUIET),
 ) : StreamingPlatform {
     override val id: Platform = Platform.TWITCH
     override val capabilities =
@@ -116,7 +119,7 @@ class TwitchPlatform(
         val rejected: suspend (String) -> Unit = { sessions.reportUnauthorized(Platform.TWITCH, it) }
         return ChatEndpoints(
             channel = ChatChannel(Platform.TWITCH, channel.id, channel.ref.login),
-            transport = IrcTransport(connector, config, login, credential, rejected),
+            transport = IrcTransport(connector, config, login, credential, rejected, heartbeat = heartbeat),
             history = RecentMessagesSource(http, config, login),
             sender = sender,
         )
