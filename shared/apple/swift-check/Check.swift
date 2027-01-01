@@ -313,11 +313,21 @@ expect(core.chat().person.value == nil, "Nobody's card is open")
 
 /// How much memory the program's own objects take once Kotlin has cleaned up. Kotlin keeps its objects elsewhere.
 func used() -> Int {
-    _ = kept { n in Outcome.Success(value: "\(n)").copy(value: "\(n)") }
+    // Two numbers and no text: a text handed over as a plain object leaves 48 bytes for good.
+    _ = kept { n in Lurk.feature.chat.ChatColor(onDark: n, onLight: n) }
     return Int(mstats().bytes_used)
 }
 
-/// Collects the chat of an open stream the way the apps do, and lets ten thousand messages pass.
+/// What one step adds, as the median over every pair of readings. Single readings jump by 150,000 bytes either way, and
+/// those can't tip it.
+func growth(_ readings: [Int]) -> Double {
+    let slopes = readings.indices.flatMap { end in
+        readings[..<end].indices.map { Double(readings[end] - readings[$0]) / Double(end - $0) }
+    }
+    return slopes.sorted()[slopes.count / 2]
+}
+
+/// Collects the chat of an open stream the way the apps do, and lets twenty thousand messages pass.
 func chatOnce() {
     let watch = core.watch()
     let chat = core.chat()
@@ -350,26 +360,27 @@ func chatOnce() {
     expect(rows.models.map(describe) == ["viewer0 moderator: [@someone] hello 0 <WAVE KICK>"], "First: \(rows.models.map(describe))")
 
     var early: [Handed] = []
-    var before = 0
-    for first in stride(from: 1, to: 10000, by: 100) {
+    var readings: [Int] = []
+    for first in stride(from: 1, to: 20000, by: 100) {
         autoreleasepool {
             picture()
-            server.say(first ..< min(first + 100, 10000))
-            let end = "message-\(min(first + 99, 9999))"
+            server.say(first ..< min(first + 100, 20000))
+            let end = "message-\(min(first + 99, 19999))"
             wait { last == end }
             expect(last == end, "\(end) didn't come, only \(last)")
             if first == 1 { early = rows.models.map { Handed($0.row) } }
         }
-        if first == 2001 { before = used() }
+        // The first 2,000 fill the list and every cache.
+        if first > 2000, first % 1000 == 901 { readings.append(used()) }
     }
     expect(rows.models.count == 1000, "Not a thousand rows: \(rows.models.count)")
-    expect(copied == 10000, "Each row is to be copied once: \(copied)")
-    let grown = used() - before
-    print("Chat from Swift: 10000 messages, \(grown) bytes more after the last 8000")
-    // One enum read from each row would be 350,000.
-    expect(grown < 150_000, "Something of every message stays in memory")
-    let left = early.count { $0.object != nil }
-    expect(left == 0, "\(left) of \(early.count) old rows are still in memory")
+    expect(copied == 20000, "Each row is to be copied once: \(copied)")
+    let left = growth(readings) / 1000
+    print("Chat from Swift: 20000 messages, \(String(format: "%.1f", left)) bytes left by each. Readings: \(readings)")
+    // One enum read from each row would be 50.
+    expect(left < 20, "Something of every message stays in memory")
+    let old = early.count { $0.object != nil }
+    expect(old == 0, "\(old) of \(early.count) old rows are still in memory")
     collecting.cancel()
     watch.onIntent(intent: Lurk.feature.player.WatchIntent.Close.shared)
     wait { watch.state.value.stream == nil && chat.state.value.channel == nil }
