@@ -112,8 +112,9 @@ class SevenTvEventClient(
     private var lastHeard: TimeMark? = null
 
     /**
-     * Runs until cancelled. [channelSetId] may start null; the set is subscribed once it is known. [onMissed] is called
-     * when the channel's set may have changed unheard: a session that couldn't be resumed, or a long gap.
+     * Runs until cancelled. [channelId] is what 7TV knows the channel by, its `userId`. [channelSetId] may start null;
+     * the set is subscribed once it is known. [onMissed] is called when the channel's set may have changed unheard: a
+     * session that couldn't be resumed, or a long gap.
      */
     suspend fun run(
         platform: Platform,

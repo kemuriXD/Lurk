@@ -19,6 +19,7 @@ internal val kickChannelJson = Json { ignoreUnknownKeys = true }
 @Serializable
 internal data class KickChannelJson(
     val id: Long? = null,
+    @SerialName("user_id") val userId: Long? = null,
     val slug: String? = null,
     @SerialName("playback_url") val playbackUrl: String? = null,
     @SerialName("followers_count") val followersCount: JsonPrimitive? = null,
@@ -134,5 +135,6 @@ internal fun KickChannelJson.toChannel(): Channel? {
         followers = followersCount?.content?.toLongOrNull(),
         live = stream,
         lastStream = if (stream == null && recent != null) LastStream(null, recent, null) else null,
+        userId = userId?.toString(),
     )
 }

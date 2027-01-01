@@ -97,7 +97,12 @@ internal class SourceStore(
             }
 
             EmoteSource.SEVENTV_CHANNEL -> {
-                api.sevenTvUser(channel.platform, channel.channelId, probe).let { Fetched(it.emotes, it.emoteSetId) }
+                api
+                    .sevenTvUser(
+                        channel.platform,
+                        requireNotNull(channel.userId),
+                        probe,
+                    ).let { Fetched(it.emotes, it.emoteSetId) }
             }
 
             EmoteSource.BTTV_GLOBAL -> {
@@ -188,9 +193,14 @@ private fun cacheKey(
     source: EmoteSource,
     channel: EmoteChannel,
 ): String {
-    val id = if (source.scope == EmoteScope.GLOBAL) "global" else channel.channelId
+    val id =
+        when {
+            source.scope == EmoteScope.GLOBAL -> "global"
+            source == EmoteSource.SEVENTV_CHANNEL -> channel.userId
+            else -> channel.channelId
+        }
     return "emotes:v1:${source.name}:${channel.platform.id}:$id"
 }
 
 private fun setKey(channel: EmoteChannel): String =
-    "emotes:v1:SEVENTV_CHANNEL_SET:${channel.platform.id}:${channel.channelId}"
+    "emotes:v1:SEVENTV_CHANNEL_SET:${channel.platform.id}:${channel.userId}"

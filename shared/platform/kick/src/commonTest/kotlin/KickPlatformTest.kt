@@ -128,6 +128,13 @@ class KickPlatformTest {
             assertEquals("/api/v1/chat/1000001/history", seen.last().url.encodedPath)
         }
 
+    /** 7TV knows a Kick channel only by this number. */
+    @Test
+    fun chatCarriesTheNumberOfThePerson() =
+        runTest {
+            assertEquals("3000001", platform().chat(channel("", "")).channel.userId)
+        }
+
     @Test
     fun resolvingAnOfflineChannelForChatSkipsPastStreams() =
         runTest {

@@ -9,6 +9,8 @@ data class ChatChannel(
     val platform: Platform,
     val channelId: String,
     val login: String,
+    /** See [io.github.kemurixd.lurk.core.model.Channel.userId]. */
+    val userId: String? = null,
 )
 
 /**

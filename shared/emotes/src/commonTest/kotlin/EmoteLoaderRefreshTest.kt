@@ -2,12 +2,14 @@ package io.github.kemurixd.lurk.emotes
 
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
+import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.emotes.EmoteLoaderRig.Companion.user
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -117,6 +119,26 @@ class EmoteLoaderRefreshTest {
             rig.open()
             assertEquals(emptyList(), rig.names)
             assertEquals(1, rig.asked.size)
+        }
+
+    @Test
+    fun aKickChannelIsAskedForByTheNumberOfThePerson() =
+        runTest {
+            val rig = EmoteLoaderRig(this)
+            rig.open(channel = EmoteChannel(Platform.KICK, "streamer", userId = "3000001"))
+            assertEquals(listOf("https://7tv.io/v3/users/kick/3000001"), rig.users)
+            assertEquals(listOf("New"), rig.names)
+            assertNotNull(rig.cache.get("emotes:v1:SEVENTV_CHANNEL:kick:3000001"))
+            assertNotNull(rig.cache.get("emotes:v1:SEVENTV_CHANNEL_SET:kick:3000001"))
+        }
+
+    @Test
+    fun withoutThatNumberThereIsNothingToAskFor() =
+        runTest {
+            val rig = EmoteLoaderRig(this)
+            rig.open(channel = EmoteChannel(Platform.KICK, "streamer"))
+            assertEquals(0, rig.asked.size)
+            assertEquals(setOf(EmoteSource.SEVENTV_GLOBAL), rig.loader.states.value.keys)
         }
 
     private companion object {

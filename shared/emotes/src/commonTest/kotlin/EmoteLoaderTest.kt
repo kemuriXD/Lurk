@@ -68,7 +68,7 @@ class EmoteLoaderTest {
     private val start = Instant.fromEpochMilliseconds(1_800_000_000_000)
     private val clock = FakeClock(start)
     private val twitch = EmoteChannel(Platform.TWITCH, "1000500")
-    private val kick = EmoteChannel(Platform.KICK, "2000600")
+    private val kick = EmoteChannel(Platform.KICK, "streamer", userId = "2000600")
     private val all = EmoteProvider.entries.toSet()
     private val registry = EmoteRegistry()
     private val lenient = Json { ignoreUnknownKeys = true }

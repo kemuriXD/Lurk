@@ -1,6 +1,6 @@
 {
   "id": 1000001,
-  "user_id": 1000001,
+  "user_id": 3000001,
   "slug": "streamer1",
   "is_banned": false,
   "playback_url": "https://playback.example/api/video/v1/x.m3u8?token=0",
@@ -137,7 +137,7 @@
   ],
   "can_host": true,
   "user": {
-    "id": 1000001,
+    "id": 3000001,
     "username": "Streamer One",
     "bio": "Bio 1",
     "instagram": null,

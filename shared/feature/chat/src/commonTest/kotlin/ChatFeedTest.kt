@@ -7,6 +7,7 @@ import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Badge
 import io.github.kemurixd.lurk.core.model.EmoteProvider
+import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.testing.testChannel
 import io.github.kemurixd.lurk.platform.api.BadgeSource
 import kotlinx.coroutines.delay
@@ -366,5 +367,30 @@ class ChatFeedTest {
             rig.wait(1.seconds)
             assertEquals(ChatSevenTvTrouble(announced = false, message = null), rig.state.emotes.sevenTvTrouble)
             assertEquals(7, rig.state.emotes.sources.size)
+        }
+
+    @Test
+    fun aKickChannelGetsItsSevenTvEmotes() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.kick.channel = {
+                Outcome.Success(testChannel(Platform.KICK, it.login).copy(userId = "3000001"))
+            }
+            rig.openStream(KICK)
+            assertTrue("https://7tv.io/v3/users/kick/3000001" in rig.emoteRequests)
+            assertEquals(1, rig.updatesAsked)
+        }
+
+    /** Kick's answer didn't tell the number, so there is nobody to ask 7TV about. */
+    @Test
+    fun aKickChannelWithoutThatNumberStillHasChat() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.openStream(KICK)
+            assertEquals(1, rig.open.size)
+            assertEquals(listOf("https://7tv.io/v3/emote-sets/global"), rig.emoteRequests)
+            assertEquals(0, rig.updatesAsked)
         }
 }

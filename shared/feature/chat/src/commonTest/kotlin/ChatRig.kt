@@ -116,6 +116,9 @@ internal class ChatRig(
     var emoteReply: (url: String) -> String? = { null }
     val emoteRequests = mutableListOf<String>()
 
+    /** How often 7TV's live updates were connected to. */
+    var updatesAsked = 0
+
     val twitch = FakeStreamingPlatform(Platform.TWITCH).also(::serveChat)
     val kick = FakeStreamingPlatform(Platform.KICK).also(::serveChat)
 
@@ -123,7 +126,7 @@ internal class ChatRig(
         platform.chat = { channel ->
             lookupError?.let { throw LurkException(it) }
             ChatEndpoints(
-                channel = ChatChannel(platform.id, channel.id, channel.ref.login),
+                channel = ChatChannel(platform.id, channel.id, channel.ref.login, channel.userId),
                 transport = transport(channel),
                 history = history?.let { answer -> ChatHistorySource { answer() } },
                 sender = null,
@@ -186,7 +189,10 @@ internal class ChatRig(
                 registry: EmoteRegistry,
                 cosmetics: CosmeticsRegistry,
             ) = SevenTvEventClient(
-                { _, _ -> throw LurkException(LurkError.Offline) },
+                { _, _ ->
+                    updatesAsked++
+                    throw LurkException(LurkError.Offline)
+                },
                 api,
                 registry,
                 cosmetics,

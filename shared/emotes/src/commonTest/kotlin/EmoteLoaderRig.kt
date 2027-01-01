@@ -76,6 +76,7 @@ internal class EmoteLoaderRig(
 
     /** When each request for the channel's own set came. */
     val asked = mutableListOf<Duration>()
+    val users = mutableListOf<String>()
 
     /** Answers the requests for 7TV's global set. */
     var global: suspend () -> Answer = { Answer("""{"id":"global","emotes":[]}""") }
@@ -106,6 +107,7 @@ internal class EmoteLoaderRig(
                     }
                     val answer =
                         if (request.url.host == "7tv.io" && "/users/" in request.url.toString()) {
+                            users += request.url.toString()
                             asked += test.testScheduler.currentTime.milliseconds
                             channelSet()
                         } else {

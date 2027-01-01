@@ -192,9 +192,13 @@ internal class ChatFeed(
         loader: EmoteLoader,
         updates: SevenTvEventClient,
     ) {
-        val channel = EmoteChannel(platform.id, endpoints.channel.channelId)
+        // Only Twitch counts channels and people alike.
+        val userId = if (platform.id == Platform.TWITCH) endpoints.channel.channelId else endpoints.channel.userId
+        val channel = EmoteChannel(platform.id, endpoints.channel.channelId, userId)
         whileWanted {
-            launch { updates.run(channel.platform, channel.channelId, loader.sevenTvSetId, loader::refreshSevenTv) }
+            if (userId != null) {
+                launch { updates.run(platform.id, userId, loader.sevenTvSetId, loader::refreshSevenTv) }
+            }
             loader.load(channel, EmoteProvider.entries.toSet(), retryScope = this)
         }
     }

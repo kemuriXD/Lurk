@@ -94,6 +94,7 @@ class EmoteLoader(
     ): Boolean =
         when {
             source == EmoteSource.NATIVE -> native != null
+            source == EmoteSource.SEVENTV_CHANNEL && channel.userId == null -> false
             source.twitchOnly && channel.platform != Platform.TWITCH -> false
             else -> source.provider in enabled
         }
