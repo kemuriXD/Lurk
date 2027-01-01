@@ -28,7 +28,10 @@ data class ChatHistory(
     val days: List<ChatDay> = emptyList(),
     /** What is looked for in the messages that are there. Empty shows all of them. */
     val search: String = "",
-    /** There are older ones: [ChatPersonIntent.LoadMoreHistory] when the end of the list is on screen. */
+    /**
+     * There may be older ones: [ChatPersonIntent.LoadMoreHistory] when the end of the list is on screen. [days] can be
+     * empty then.
+     */
     val hasMore: Boolean = false,
     val loadingMore: Boolean = false,
     /** The older ones didn't come. [ChatPersonIntent.LoadMoreHistory] asks again. */

@@ -208,6 +208,59 @@ class PersonCardTest {
         }
 
     @Test
+    fun anArchiveThatIgnoresTheOffsetIsNotAskedWithoutEnd() =
+        runTest {
+            val rig = watching()
+            rig.archiveReply = { url ->
+                when {
+                    rig.archiveRequests.size > 30 -> HttpStatusCode.BadGateway to ""
+                    "/list?" in url -> twoMonths
+                    "/2026/11?" in url -> page(*Array(500) { kept("x$it", EPOCH - it.minutes) })
+                    else -> page(kept("s1", Instant.parse("2026-09-03T10:00:00Z")))
+                }
+            }
+            rig.openCard()
+            rig.card.openHistory()
+            rig.wait()
+            assertEquals(2, rig.archiveRequests.size)
+            rig.card.loadMore()
+            rig.wait()
+            assertEquals(4, rig.archiveRequests.size, "the same page once more, then the next month")
+            assertEquals(501, rig.past.ids.size)
+            assertEquals(false, rig.past.hasMore || rig.past.moreFailed)
+        }
+
+    @Test
+    fun aLongRowOfEmptyMonthsIsAskedForAFewAtATime() =
+        runTest {
+            val rig = watching()
+            val months = (1..10).joinToString(",") { """{"year":"2026","month":"$it"}""" }
+            rig.archiveReply = { url ->
+                when {
+                    "/list?" in url -> OK to """{"availableLogs":[$months]}"""
+                    "/2026/1?" in url -> page(kept("j1", Instant.parse("2026-01-03T10:00:00Z")))
+                    else -> page()
+                }
+            }
+            rig.openCard()
+            rig.card.openHistory()
+            rig.wait()
+            assertEquals(1 + 4, rig.archiveRequests.size)
+            assertEquals(ChatHistoryState.READY, rig.past.state, "there can still be something")
+            assertEquals(emptyList(), rig.past.ids)
+            assertTrue(rig.past.hasMore)
+            rig.card.loadMore()
+            rig.wait()
+            assertEquals(1 + 8, rig.archiveRequests.size)
+            assertTrue(rig.past.hasMore && !rig.past.loadingMore)
+            rig.card.loadMore()
+            rig.wait()
+            assertEquals(1 + 10, rig.archiveRequests.size)
+            assertEquals(listOf("j1"), rig.past.ids)
+            assertEquals(false, rig.past.hasMore)
+        }
+
+    @Test
     fun onKickTheOtherArchiveIsAskedByThePersonBehindTheChannel() =
         runTest {
             val rig = watching(KICK, messages = 0)

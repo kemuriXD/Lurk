@@ -20,6 +20,9 @@ import kotlinx.datetime.toLocalDateTime
 
 private const val MOST_KEPT = 5_000
 
+/** How many pages are asked for in one go when they bring nothing. The archive is somebody else's. */
+private const val MOST_AT_ONCE = 4
+
 /**
  * What the archive has of one person, a piece at a time. [subjectOf] gives null when their number can't be found.
  * Cancelling [scope] ends it.
@@ -93,16 +96,21 @@ internal class PersonHistory(
             try {
                 val subject = subjectOf() ?: throw LurkException(LurkError.NotFound)
                 val start = Loaded(ChatHistoryState.READY, subject, months = archive.months(subject))
-                start.withNext().let { if (it.kept.isEmpty()) Loaded(ChatHistoryState.NOTHING_KEPT) else it }
+                start.withNext().let {
+                    if (it.kept.isEmpty() && !it.hasMore) Loaded(ChatHistoryState.NOTHING_KEPT) else it
+                }
             } catch (e: LurkException) {
                 Loaded(if (e.error.saysNo()) ChatHistoryState.NOTHING_KEPT else ChatHistoryState.CANT_LOAD)
             }
     }
 
-    /** With the next piece that has something in it, if there is one. */
+    /** With the next piece that has something in it, if one of the next few has. */
     private suspend fun Loaded.withNext(): Loaded {
         var now = this
-        while (now.hasMore && now.kept.size == kept.size) now = now.withNextPiece(checkNotNull(subject))
+        var asked = 0
+        while (now.hasMore && now.kept.size == kept.size && asked++ < MOST_AT_ONCE) {
+            now = now.withNextPiece(checkNotNull(subject))
+        }
         return now.more(loading = false, failed = false)
     }
 
@@ -113,7 +121,8 @@ internal class PersonHistory(
         val new = page.messages.filter { known.add(it.id) }
         val textOf = new.associate { it.id to it.text }
         val rows = rowsOf(new).map { Kept(it, textOf[it.id].orEmpty()) }
-        val monthGoesOn = page.received >= ChatArchive.PAGE
+        // An archive that doesn't skip gives the same page again and again.
+        val monthGoesOn = page.received >= ChatArchive.PAGE && rows.isNotEmpty()
         return Loaded(
             state = state,
             subject = subject,
