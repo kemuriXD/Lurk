@@ -45,6 +45,8 @@ import io.github.kemurixd.lurk.playback.PlaybackSource
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import io.github.kemurixd.lurk.platform.twitch.notices.EVENTS_QUIET
+import io.github.kemurixd.lurk.platform.twitch.notices.TwitchNotices
 import kotlin.time.Clock
 
 /** Twitch behind [StreamingPlatform]. Live previews get a cache key from [clock]; see `withPreviewKey`. */
@@ -59,6 +61,7 @@ class TwitchPlatform(
     override val playback: PlaybackSource,
     private val clock: Clock = Clock.System,
     private val heartbeat: Heartbeat = Heartbeat(quietFor = IRC_QUIET),
+    private val eventsHeartbeat: Heartbeat = Heartbeat(quietFor = EVENTS_QUIET),
 ) : StreamingPlatform {
     override val id: Platform = Platform.TWITCH
     override val capabilities =
@@ -122,6 +125,7 @@ class TwitchPlatform(
             transport = IrcTransport(connector, config, login, credential, rejected, heartbeat = heartbeat),
             history = RecentMessagesSource(http, config, login),
             sender = sender,
+            notices = TwitchNotices(gql, connector, config, channel.id, clock, eventsHeartbeat),
         )
     }
 

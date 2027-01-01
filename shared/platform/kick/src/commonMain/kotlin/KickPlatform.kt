@@ -27,6 +27,7 @@ import io.github.kemurixd.lurk.platform.kick.assets.KickBadgeSource
 import io.github.kemurixd.lurk.platform.kick.assets.KickEmoteSource
 import io.github.kemurixd.lurk.platform.kick.channel.LiveDetailsMemo
 import io.github.kemurixd.lurk.platform.kick.chat.KickHistorySource
+import io.github.kemurixd.lurk.platform.kick.chat.KickNoticeSource
 import io.github.kemurixd.lurk.platform.kick.chat.KickSender
 import io.github.kemurixd.lurk.platform.kick.discovery.categories
 import io.github.kemurixd.lurk.platform.kick.discovery.categoryLive
@@ -108,6 +109,7 @@ class KickPlatform(
             transport = CentrifugoTransport(bootstrap, connector, resolved.id, resolved.chatId, sessions),
             history = KickHistorySource(api, resolved.id),
             sender = sender,
+            notices = KickNoticeSource(api, slug),
         )
     }
 

@@ -1,0 +1,76 @@
+{
+ "id": 1000100,
+ "slow_mode": {
+  "enabled": true,
+  "message_interval": 3
+ },
+ "subscribers_mode": {
+  "enabled": false
+ },
+ "followers_mode": {
+  "enabled": true,
+  "min_duration": 60
+ },
+ "emotes_mode": {
+  "enabled": false
+ },
+ "account_age": {
+  "enabled": true,
+  "min_duration": 60
+ },
+ "pinned_message": {
+  "message": {
+   "id": "10000000-0000-4000-8000-00000000001e",
+   "chat_id": 1000101,
+   "user_id": 1000240,
+   "content": "pinned text",
+   "type": "message",
+   "metadata": null,
+   "sender": {
+    "id": 1000240,
+    "slug": "user-0240",
+    "username": "User_0240",
+    "identity": {
+     "color": "#E26EFF",
+     "badges": [
+      {
+       "type": "moderator",
+       "text": "Moderator"
+      }
+     ]
+    }
+   },
+   "created_at": "2026-11-07T17:22:59.920905Z"
+  },
+  "duration": 0,
+  "pinned_by": {
+   "id": 1000299,
+   "slug": "user-0240",
+   "username": "User_0299",
+   "identity": {
+    "color": "#E26EFF",
+    "badges": [
+     {
+      "type": "moderator",
+      "text": "Moderator"
+     }
+    ]
+   }
+  }
+ },
+ "show_quick_emotes": {
+  "enabled": false
+ },
+ "show_banners": {
+  "enabled": false
+ },
+ "gifts_enabled": {
+  "enabled": false
+ },
+ "gifts_week_enabled": {
+  "enabled": false
+ },
+ "gifts_month_enabled": {
+  "enabled": false
+ }
+}

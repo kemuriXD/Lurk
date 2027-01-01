@@ -1,0 +1,45 @@
+{
+ "data": {
+  "prediction": {
+   "id": "01KICKPREDICTION000000000A",
+   "channel_id": 1000101,
+   "title": "Will they win?",
+   "outcomes": [
+    {
+     "id": "01KICKOUTCOME0000000000001",
+     "title": "Yes",
+     "total_vote_amount": 300,
+     "vote_count": 4,
+     "return_rate": 1.5,
+     "top_users": [
+      {
+       "id": 1000242,
+       "username": "user_0242",
+       "amount": 100
+      }
+     ]
+    },
+    {
+     "id": "01KICKOUTCOME0000000000002",
+     "title": "No",
+     "total_vote_amount": 100,
+     "vote_count": 2,
+     "return_rate": 1.5,
+     "top_users": [
+      {
+       "id": 1000242,
+       "username": "user_0242",
+       "amount": 100
+      }
+     ]
+    }
+   ],
+   "duration": 300,
+   "created_at": "2026-11-07T18:00:00Z",
+   "updated_at": "2026-11-07T18:05:00Z",
+   "locked_at": "2026-11-07T18:05:00Z",
+   "state": "LOCKED"
+  }
+ },
+ "message": "Success"
+}

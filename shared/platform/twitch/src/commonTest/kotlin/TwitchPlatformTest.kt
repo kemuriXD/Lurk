@@ -65,6 +65,7 @@ class TwitchPlatformTest {
             playback = TwitchPlaybackSource(rig.gql, rig.sessions, chatConfig),
             clock = clock,
             heartbeat = Heartbeat(quietFor = 30.seconds, time = testTimeSource),
+            eventsHeartbeat = Heartbeat(quietFor = 30.seconds, time = testTimeSource),
         )
     }
 

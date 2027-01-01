@@ -25,6 +25,7 @@ data class TwitchConfig(
     val gqlUrl: String = "https://gql.twitch.tv/gql",
     val usherBase: String = "https://usher.ttvnw.net",
     val ircUrl: String = "wss://irc-ws.chat.twitch.tv:443",
+    val eventsUrl: String = "wss://hermes.twitch.tv/v1",
     /**
      * Client IDs for the anonymous browse lists, tried in order: the Android app's, then the TV app's. Twitch's
      * integrity check rejects every paged request on [gqlClientId], and these two page without it.

@@ -115,6 +115,7 @@ class KickPlatformTest {
             assertEquals("streamer1", endpoints.channel.login)
             assertNull(endpoints.sender)
             assertNotNull(endpoints.history)
+            assertNotNull(endpoints.notices)
         }
 
     @Test
