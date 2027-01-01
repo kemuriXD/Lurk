@@ -18,6 +18,8 @@
             case slowOthers
             /// It plays, and its controls stay until they are sent away.
             case keepsControls
+            /// It plays, and has fallen behind live until it is sent there or paused.
+            case behind
         }
 
         private let start: Start
@@ -30,6 +32,7 @@
         private var others: [Lurk.core.model.Stream] = []
         private var isFirst = true
         private var playsOnReturn = false
+        private var isBehind = false
         private var leftAt = ContinuousClock.now
         private var next: Task<Void, Never>?
         private var hiding: Task<Void, Never>?
@@ -65,8 +68,12 @@
 
         private func play(_ intent: Intent) {
             switch intent {
-            case is Intent.PlayPause: become(view == .PAUSED ? .PLAYING : .PAUSED)
-            case is Intent.BackToLive: become(.PLAYING)
+            case is Intent.PlayPause:
+                isBehind = false
+                become(view == .PAUSED ? .PLAYING : .PAUSED)
+            case is Intent.BackToLive:
+                isBehind = false
+                become(.PLAYING)
             case is Intent.Reload, is Intent.TryAgain: load(stream)
             case is Intent.AppLeft:
                 playsOnReturn = view == .PLAYING
@@ -81,11 +88,12 @@
         private func load(_ opened: Lurk.core.model.Stream?) {
             stream = opened
             switching = false
+            isBehind = isFirst && start == .behind
             become(.STARTING)
             let then: View =
                 switch isFirst ? start : .plays {
                 case .waits: .STARTING
-                case .plays, .slowOthers, .keepsControls: .PLAYING
+                case .plays, .slowOthers, .keepsControls, .behind: .PLAYING
                 case .breaks: .RECONNECTING
                 case .wontPlay: .WONT_PLAY
                 case .ends: .ENDED
@@ -145,7 +153,8 @@
             }
             current = State(
                 stream: stream, view: view, buffering: false, controls: controls || !canHide,
-                live: view == .PLAYING, backToLive: view == .PAUSED, switching: switching, switchTo: others
+                live: view == .PLAYING && !isBehind, backToLive: view == .PLAYING && isBehind,
+                switching: switching, switchTo: others
             )
             follower?.yield(current)
         }

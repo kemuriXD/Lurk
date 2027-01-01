@@ -89,7 +89,7 @@ class TvWatchScreenshotTest {
 
     @Test
     fun backToLiveHasTheFocus() =
-        shoot("watch_back_to_live_focused", watching(WatchView.PAUSED), listOf(Key.DirectionRight))
+        shoot("watch_back_to_live_focused", watching(behind = true), listOf(Key.DirectionRight))
 
     @Test
     fun aTileUnderAStreamThatWontPlay() =

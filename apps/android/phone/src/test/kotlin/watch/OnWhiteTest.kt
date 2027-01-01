@@ -87,10 +87,12 @@ class OnWhiteTest {
 
     private fun assertControlsAreRead(vararg icons: String) {
         val paused = show(watching(WatchView.PAUSED))
-        val texts = listOf("3:46:12", "Back to live").associateWith { paused.of(text(it)) }
         val seen = (icons.toList() + "Play").associateWith { paused.of(icon(it)) }
-        state = watching(WatchView.PLAYING)
+        compose.runOnUiThread { state = watching(WatchView.PLAYING, behind = true) }
+        // What is new isn't drawn yet in the first one.
+        picture(Color.Black)
         val playing = measure()
+        val texts = listOf("3:46:12", "Back to live").associateWith { playing.of(text(it)) }
 
         assertRead(ICON, seen + ("Pause" to playing.of(icon("Pause"))))
         assertRead(TEXT, texts)

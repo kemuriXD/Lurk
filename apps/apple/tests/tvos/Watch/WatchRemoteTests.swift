@@ -21,12 +21,12 @@ struct WatchRemoteTests {
 
     /// The core says something else, and the focus follows.
     private func show(
-        _ view: Watch.WatchView = .PLAYING, controls: Bool = true, switching: Bool = false,
+        _ view: Watch.WatchView = .PLAYING, controls: Bool = true, behind: Bool = false, switching: Bool = false,
         others: [Lurk.core.model.Stream]? = nil, focusFollows: Bool = true
     ) {
         let isOver = view == .WONT_PLAY || view == .ENDED
         let state = watchState(
-            stream, view, controls: controls, live: view == .PLAYING, backToLive: view == .PAUSED,
+            stream, view, controls: controls, live: view == .PLAYING && !behind, backToLive: behind,
             switching: switching, switchTo: others ?? (isOver || switching ? self.others : [])
         )
         feed.push(state)
@@ -119,19 +119,6 @@ struct WatchRemoteTests {
         remote.show(WatchSnapshot(state, of: stream))
         remote.press(.picture)
         #expect(asked() == ["play or pause"])
-    }
-
-    @Test func backToLiveIsNextToPlayAndLeavesTheFocusOnAButton() {
-        show(.PAUSED)
-        move(to: .backToLive)
-        #expect(remote.spot == .backToLive)
-        remote.press(.backToLive)
-        #expect(asked() == ["back to live"])
-        show()
-        #expect(remote.spot == .playPause)
-        #expect(!remote.canFocus(.backToLive))
-        show(.PAUSED)
-        #expect(remote.spot == .playPause)
     }
 
     @Test func everyMoveKeepsTheControlsLonger() {
@@ -298,5 +285,31 @@ struct WatchRemoteTests {
         move(to: tile(3))
         show(.ENDED, others: Array(others.prefix(3)))
         #expect(remote.spot == tile(0))
+    }
+}
+
+/// Back to live, which comes and goes by itself.
+extension WatchRemoteTests {
+    @Test func backToLiveIsNextToPlayAndLeavesTheFocusOnAButton() {
+        show(behind: true)
+        move(to: .backToLive)
+        #expect(remote.spot == .backToLive)
+        remote.press(.backToLive)
+        #expect(asked() == ["back to live"])
+        show()
+        #expect(remote.spot == .playPause)
+        #expect(!remote.canFocus(.backToLive))
+        show(behind: true)
+        #expect(remote.spot == .playPause)
+    }
+
+    /// The remote has a button of its own for that, so the focus can be anywhere.
+    @Test func aPauseTakesBackToLiveAwayAndLeavesTheFocusOnPlay() {
+        show(behind: true)
+        move(to: .backToLive)
+        show(.PAUSED)
+        #expect(remote.spot == .playPause)
+        move(to: .switchStream)
+        #expect(remote.spot == .switchStream)
     }
 }

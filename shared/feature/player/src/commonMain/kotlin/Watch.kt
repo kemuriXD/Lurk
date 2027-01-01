@@ -17,9 +17,9 @@ data class WatchUiState(
      * but playing and paused) goes by [view] instead.
      */
     val controls: Boolean = true,
-    /** The dot by the running time is red. It is grey exactly when [backToLive] is offered. */
+    /** The dot by the running time is red. It is grey while paused and while [backToLive] is offered. */
     val live: Boolean = false,
-    /** Paused, or playing too far behind. */
+    /** It plays, but has fallen too far behind by itself. Not while paused: Play goes to live anyway. */
     val backToLive: Boolean = false,
     /** The viewer has the switch list open. Never once it is over: those views show the list anyway. */
     val switching: Boolean = false,

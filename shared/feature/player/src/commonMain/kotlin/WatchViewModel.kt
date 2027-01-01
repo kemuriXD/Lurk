@@ -264,14 +264,14 @@ class WatchViewModel(
         val beside = now.stream?.key?.takeIf { switching || view.isOver }
         if (beside != offeringBeside.value) offered = emptyList()
 
-        val behind = view == WatchView.PAUSED || (view == WatchView.PLAYING && nowPlaying.behindLive.value)
+        val behind = view == WatchView.PLAYING && nowPlaying.behindLive.value
         shown.value =
             WatchUiState(
                 stream = detailed,
                 view = view,
                 buffering = view == WatchView.PLAYING && now.phase == Phase.Buffering,
                 controls = controls || !canHideControls(),
-                live = now.stream != null && !view.isOver && !behind,
+                live = now.stream != null && !view.isOver && view != WatchView.PAUSED && !behind,
                 backToLive = behind,
                 switching = switching,
                 switchTo = offered,

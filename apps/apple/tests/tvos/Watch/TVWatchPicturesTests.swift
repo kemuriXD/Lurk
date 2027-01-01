@@ -52,7 +52,7 @@ struct TVWatchPictures {
     }
 
     @Test func backToLiveHasTheFocus() async throws {
-        try await picture(paused, "back-to-live-focused", on: .backToLive)
+        try await picture(watchState(stream, live: false, backToLive: true), "back-to-live-focused", on: .backToLive)
     }
 
     @Test func aTileUnderAStreamThatWontPlay() async throws {
@@ -92,7 +92,7 @@ struct TVWatchPictures {
 
     // MARK: - Drawing
 
-    private var paused: Watch.WatchUiState { watchState(stream, .PAUSED, live: false, backToLive: true) }
+    private var paused: Watch.WatchUiState { watchState(stream, .PAUSED, live: false) }
 
     /// The page with `state`, and the focus on `spot` where it isn't where it starts.
     private func picture(

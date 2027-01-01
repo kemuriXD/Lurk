@@ -35,14 +35,14 @@ internal fun watching(
     stream: Stream = watched(),
     switching: Boolean = false,
     others: List<Stream> = Others,
+    behind: Boolean = false,
 ): WatchUiState {
     val over = view == WatchView.WONT_PLAY || view == WatchView.ENDED
-    val behind = view == WatchView.PAUSED
     return WatchUiState(
         stream = stream,
         view = view,
         controls = controls,
-        live = !over && !behind,
+        live = !over && !behind && view != WatchView.PAUSED,
         backToLive = behind,
         switching = switching,
         switchTo = if (over || switching) others else emptyList(),
