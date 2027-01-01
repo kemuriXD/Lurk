@@ -369,10 +369,16 @@ class RowBuilderTest {
     fun raidsAndOtherNotices() {
         assertEquals(
             "bram is raiding with 240 viewers",
-            heading(notice("raid", null, "msg-param-viewerCount" to "240")),
+            heading(notice("raid", HighlightType.TWITCH_RAID, "msg-param-viewerCount" to "240")),
         )
-        assertEquals("bram is raiding with 1 viewer", heading(notice("raid", null, "msg-param-viewerCount" to "1")))
-        assertEquals("bram did a thing", heading(notice("giftpaidupgrade", null, systemText = "bram did a thing")))
+        assertEquals(
+            "bram is raiding with 1 viewer",
+            heading(notice("raid", HighlightType.TWITCH_RAID, "msg-param-viewerCount" to "1")),
+        )
+        assertEquals("bram did a thing", heading(notice("somethingnew", null, systemText = "bram did a thing")))
+        for (type in listOf(HighlightType.TWITCH_CHARITY, HighlightType.TWITCH_WATCH_STREAK)) {
+            assertEquals("bram did a thing", heading(notice("any", type, systemText = "bram did a thing")))
+        }
         assertEquals(
             "Announcement",
             heading(notice("announcement", HighlightType.TWITCH_ANNOUNCEMENT, parts = listOf(MessagePart.Text("hi")))),
@@ -383,6 +389,7 @@ class RowBuilderTest {
     fun aTypeThatIsTurnedOffLeavesOnlyTheMessage() {
         assertEquals(emptyList(), rows(notice("sub", null, systemText = "bram subscribed with Prime.")))
         assertEquals(emptyList(), rows(notice("viewermilestone", null, systemText = "bram watched 10 streams")))
+        assertEquals(emptyList(), rows(notice("raid", null, "msg-param-viewerCount" to "240", systemText = "a raid")))
         val withText = row(notice("resub", null, parts = listOf(MessagePart.Text("still here"))))
         assertNull(withText.heading)
         assertEquals(1, withText.pieces.size)
@@ -426,7 +433,7 @@ class RowBuilderTest {
             "tofu is hosting with 310 viewers",
             heading(kick(MessageKind.KICK_HOST, HighlightType.KICK_HOST, "number_viewers" to "310")),
         )
-        assertEquals("Chat is moving to tofu", heading(kick(MessageKind.KICK_HOST, HighlightType.KICK_HOST)))
+        assertEquals("Chat is moving to tofu", heading(kick(MessageKind.KICK_HOST, HighlightType.KICK_CHAT_MOVING)))
         assertEquals(
             "tofu redeemed Pick the opening",
             heading(kick(MessageKind.KICK_REWARD, HighlightType.KICK_REWARD, "reward_title" to "Pick the opening")),
@@ -446,6 +453,34 @@ class RowBuilderTest {
         val one = notice("subgift", HighlightType.TWITCH_SUB, gift, "msg-param-recipient-display-name" to "Wren")
         val shown = rows(all, one.copy(message = one.message.copy(id = "m-2")))
         assertEquals(listOf<String?>("bram gifted 1 sub"), shown.map { it.heading })
+    }
+
+    /** Each of them comes again for every channel that shares the chat. */
+    @Test
+    fun whatHappenedInASharedChatReadsLikeTheRest() {
+        val shared = HighlightType.TWITCH_SHARED_CHAT
+        val gift = "msg-param-community-gift-id" to "7"
+        val all =
+            notice(
+                "sharedchatnotice",
+                shared,
+                gift,
+                "source-msg-id" to "submysterygift",
+                "msg-param-mass-gift-count" to "5",
+            )
+        val one = notice("sharedchatnotice", shared, gift, "source-msg-id" to "subgift")
+        val shown = rows(all, one.copy(message = one.message.copy(id = "m-2")))
+        assertEquals(listOf<String?>("bram gifted 5 subs"), shown.map { it.heading })
+        assertEquals(
+            "bram is raiding with 20 viewers",
+            heading(notice("sharedchatnotice", shared, "source-msg-id" to "raid", "msg-param-viewerCount" to "20")),
+        )
+        assertEquals(
+            "bram did a thing",
+            heading(
+                notice("sharedchatnotice", shared, "source-msg-id" to "modiversary", systemText = "bram did a thing"),
+            ),
+        )
     }
 
     @Test

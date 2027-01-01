@@ -27,11 +27,12 @@ import org.koin.dsl.module
 
 /**
  * Binds [ChatViewModel] over one app-wide feed on the app scope (`named("appScope")`). Needs the chat, emotes, player,
- * auth and network modules and the app's `List<StreamingPlatform>`.
+ * auth, storage and network modules and the app's `List<StreamingPlatform>`.
  */
 val featureChatModule: Module =
     module {
         single<EmoteServices> { KoinEmoteServices(this) }
+        single { ChatChoices(get(), get(), get(named("appScope"))) }
         single {
             ChatFeed(
                 watched = get<NowPlaying>().watched(),
@@ -40,12 +41,13 @@ val featureChatModule: Module =
                 accounts = get(),
                 sessions = get(),
                 emotes = get(),
+                choices = get(),
                 network = get(),
                 dispatchers = get(),
                 scope = get(named("appScope")),
             )
         }
-        viewModel { ChatViewModel(get()) }
+        viewModel { ChatViewModel(get(), get()) }
     }
 
 private class KoinEmoteServices(

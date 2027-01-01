@@ -13,7 +13,7 @@ internal fun giftOf(message: ChatMessage): String? =
             "${message.sender?.login}:${giftedTo(message)}"
         }
 
-        message.tags["msg-id"] == "submysterygift" || message.tags["msg-id"] == "subgift" -> {
+        noticeOf(message) == "submysterygift" || noticeOf(message) == "subgift" -> {
             message.tags["msg-param-community-gift-id"]
         }
 
@@ -24,4 +24,8 @@ internal fun giftOf(message: ChatMessage): String? =
 
 /** This one tells of the whole gift, so the others that do needn't be shown. */
 internal fun isWholeGift(message: ChatMessage): Boolean =
-    message.kind == MessageKind.KICK_GIFTED_SUBS || message.tags["msg-id"] == "submysterygift"
+    message.kind == MessageKind.KICK_GIFTED_SUBS || noticeOf(message) == "submysterygift"
+
+/** What Twitch calls it, also when it happened in another channel of a shared chat. */
+internal fun noticeOf(message: ChatMessage): String? =
+    message.tags["msg-id"]?.let { if (it == "sharedchatnotice") message.tags["source-msg-id"] else it }

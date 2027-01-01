@@ -83,7 +83,7 @@ object TwitchEventMapper {
         )
     }
 
-    /** PRIVMSG keeps the tags the renderer reads; USERNOTICE keeps `msg-id` and every `msg-param-*`. */
+    /** PRIVMSG keeps the tags the renderer reads; USERNOTICE keeps what kind it is and every `msg-param-*`. */
     private fun keptTags(
         tags: Map<String, String>,
         isChat: Boolean,
@@ -91,7 +91,7 @@ object TwitchEventMapper {
         if (isChat) {
             tags.filterKeys { it in privmsgTags }
         } else {
-            tags.filterKeys { it == "msg-id" || it.startsWith(MSG_PARAM_PREFIX) }
+            tags.filterKeys { it == "msg-id" || it == "source-msg-id" || it.startsWith(MSG_PARAM_PREFIX) }
         }
 
     private fun sender(msg: IrcMessage): ChatUser? {

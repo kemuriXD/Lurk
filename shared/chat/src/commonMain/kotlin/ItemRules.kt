@@ -37,7 +37,11 @@ internal class ItemRules(
 
     fun retokenized(item: ChatItem): ChatItem = item(item.message).copy(deleted = item.deleted)
 
-    fun reclassified(item: ChatItem): ChatItem = item.copy(highlight = classify(item.message, item.parts))
+    /** The same item when its highlight stays. */
+    fun reclassified(item: ChatItem): ChatItem {
+        val highlight = classify(item.message, item.parts)
+        return if (highlight == item.highlight) item else item.copy(highlight = highlight)
+    }
 
     /** The pinned message, marked [HighlightType.KICK_PINNED] when that highlight is on. */
     fun pinned(message: ChatMessage): ChatItem {

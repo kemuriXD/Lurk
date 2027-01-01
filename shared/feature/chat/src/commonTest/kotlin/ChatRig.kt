@@ -27,6 +27,7 @@ import io.github.kemurixd.lurk.emotes.seventv.SevenTvEventClient
 import io.github.kemurixd.lurk.feature.testing.FakeStreamingPlatform
 import io.github.kemurixd.lurk.feature.testing.InMemorySecureStore
 import io.github.kemurixd.lurk.feature.testing.TestDispatchers
+import io.github.kemurixd.lurk.feature.testing.inMemorySettingsStore
 import io.github.kemurixd.lurk.platform.api.ChatEndpoints
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -100,6 +101,7 @@ internal class ChatRig(
         }
     val watched = MutableStateFlow(Watched())
     val network = OnOffNetwork()
+    val store = inMemorySettingsStore()
 
     /** Chat shows as it comes for a channel without one here. */
     val pictures = mutableMapOf<ChannelRef, Flow<PictureReport>>()
@@ -201,6 +203,7 @@ internal class ChatRig(
             )
         }
 
+    val choices = ChatChoices(store, dispatchers, scope)
     val feed =
         ChatFeed(
             watched = watched,
@@ -209,6 +212,7 @@ internal class ChatRig(
             accounts = SessionRepository(InMemorySecureStore(), emptyList(), scope),
             sessions = ChatSessionFactory(Tokenizer(), dispatchers, clock, network, test.testScheduler.timeSource),
             emotes = services,
+            choices = choices,
             network = network,
             dispatchers = dispatchers,
             scope = scope,

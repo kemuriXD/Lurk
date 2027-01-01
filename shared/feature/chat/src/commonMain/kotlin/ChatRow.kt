@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.feature.chat
 
+import io.github.kemurixd.lurk.core.model.ChatHighlight
 import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
@@ -28,7 +29,10 @@ data class ChatRow(
     val deleted: Boolean = false,
     /** Written with /me: the message takes the colour of the name. */
     val action: Boolean = false,
-)
+) {
+    /** What "Turn off this type" turns off, with a [ChatSettingsIntent.SetHighlight]. Null when nothing does. */
+    val switch: ChatHighlight? get() = highlight?.let(::switchOf)
+}
 
 enum class ChatRowKind {
     MESSAGE,

@@ -2,7 +2,6 @@ package io.github.kemurixd.lurk.feature.chat
 
 import io.github.kemurixd.lurk.auth.AccountState
 import io.github.kemurixd.lurk.auth.SessionRepository
-import io.github.kemurixd.lurk.chat.ChatPreferences
 import io.github.kemurixd.lurk.chat.ChatSession
 import io.github.kemurixd.lurk.chat.ChatSessionFactory
 import io.github.kemurixd.lurk.chat.ChatSnapshot
@@ -35,6 +34,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.minutes
@@ -63,6 +63,7 @@ internal class ChatFeed(
     private val accounts: SessionRepository,
     private val sessions: ChatSessionFactory,
     private val emotes: EmoteServices,
+    private val choices: ChatChoices,
     network: NetworkStatus,
     private val dispatchers: DispatcherProvider,
     private val scope: CoroutineScope,
@@ -127,20 +128,21 @@ internal class ChatFeed(
         val registry = EmoteRegistry()
         val cosmetics = CosmeticsRegistry()
         val pictures = MutableStateFlow(ChannelPictures())
-        val session =
-            sessions.create(
-                channel = endpoints.channel,
-                transport = endpoints.transport,
-                history = endpoints.history,
-                emotes = registry.snapshot,
-                preferences = MutableStateFlow(ChatPreferences()),
-                selfLogin = login,
-                wanted = wanted,
-                picture = pictureOf(channel),
-            )
         val emoteLoader = emotes.loader(registry, platform.nativeEmotes)
         loader.value = emoteLoader
         coroutineScope {
+            val session =
+                sessions.create(
+                    channel = endpoints.channel,
+                    transport = endpoints.transport,
+                    history = endpoints.history,
+                    emotes = registry.snapshot,
+                    // Waits until they have been read, so that nothing shows that is turned off.
+                    preferences = choices.preferences.stateIn(this),
+                    selfLogin = login,
+                    wanted = wanted,
+                    picture = pictureOf(channel),
+                )
             launch { session.run() }
             launch { loadEmotes(platform, endpoints, emoteLoader, emotes.updates(registry, cosmetics)) }
             launch { loadPictures(platform, endpoints, pictures) }

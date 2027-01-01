@@ -106,6 +106,33 @@ class HighlightClassifierTest {
     }
 
     @Test
+    fun noticesMapToTheirTypes() {
+        val cases =
+            mapOf(
+                "raid" to HighlightType.TWITCH_RAID,
+                "charitydonation" to HighlightType.TWITCH_CHARITY,
+                "viewermilestone" to HighlightType.TWITCH_WATCH_STREAK,
+                "modiversary" to HighlightType.TWITCH_MOD_ANNIVERSARY,
+                "sharedchatnotice" to HighlightType.TWITCH_SHARED_CHAT,
+                "giftpaidupgrade" to HighlightType.TWITCH_SUB,
+            )
+        for ((id, type) in cases) {
+            val notice = hand(kind = MessageKind.TWITCH_USER_NOTICE, tags = mapOf("msg-id" to id))
+            assertEquals(Highlight(type), classify(notice, enabled = setOf(type)), id)
+            assertNull(classify(notice, enabled = HighlightType.entries.toSet() - type), id)
+        }
+    }
+
+    @Test
+    fun aHostAndAMoveAreTwoTypes() {
+        val host = hand(kind = MessageKind.KICK_HOST, tags = mapOf("number_viewers" to "310"))
+        val move = hand(kind = MessageKind.KICK_HOST)
+        assertEquals(Highlight(HighlightType.KICK_HOST), classify(host))
+        assertEquals(Highlight(HighlightType.KICK_CHAT_MOVING), classify(move))
+        assertNull(classify(move, enabled = setOf(HighlightType.KICK_HOST)))
+    }
+
+    @Test
     fun disabledTypeIsSkippedInFavourOfLaterMatch() {
         val resubWithMention =
             hand(

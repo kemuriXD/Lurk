@@ -6,9 +6,17 @@ enum class HighlightType(
 ) {
     TWITCH_SUB(true),
     TWITCH_ANNOUNCEMENT(true),
+    TWITCH_RAID(true),
+    TWITCH_CHARITY(true),
+    TWITCH_WATCH_STREAK(false),
+    TWITCH_MOD_ANNIVERSARY(false),
+
+    /** What happened in one of the other channels that share the chat. */
+    TWITCH_SHARED_CHAT(true),
     KICK_SUB(true),
     KICKS_GIFT(true),
     KICK_HOST(true),
+    KICK_CHAT_MOVING(true),
     KICK_REWARD(false),
     TWITCH_CHEER(true),
     CHANNEL_POINTS_HIGHLIGHT(false),

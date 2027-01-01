@@ -129,9 +129,16 @@ internal class ChatList(
         }
         val retokenize = next.ffzEffects != previous.ffzEffects
         if (retokenize || next.highlights != previous.highlights) {
-            buffer.replaceAll { if (retokenize) rules.retokenized(it) else rules.reclassified(it) }
-            pinned = pinned?.let { rules.pinned(it.message) }
-            changed = true
+            buffer.replaceAll { item ->
+                val now = if (retokenize) rules.retokenized(item) else rules.reclassified(item)
+                changed = changed || now !== item
+                now
+            }
+            val pin = pinned?.let { rules.pinned(it.message) }
+            if (pin != pinned) {
+                pinned = pin
+                changed = true
+            }
         }
         return changed
     }

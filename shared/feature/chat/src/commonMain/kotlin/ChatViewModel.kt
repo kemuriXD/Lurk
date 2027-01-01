@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.feature.chat
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.feature.common.endingWith
 import kotlinx.coroutines.flow.StateFlow
 
@@ -11,14 +12,19 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class ChatViewModel internal constructor(
     private val feed: ChatFeed,
+    private val choices: ChatChoices,
 ) : ViewModel() {
     val state: StateFlow<ChatUiState> = feed.state.endingWith(viewModelScope)
+
+    /** How the viewer wants chat to look. Reading it starts nothing. Changed with a [ChatSettingsIntent]. */
+    val settings: StateFlow<ChatSettings> = choices.settings.endingWith(viewModelScope)
 
     fun onIntent(intent: ChatIntent) {
         when (intent) {
             ChatIntent.AppLeft -> feed.appLeft()
             ChatIntent.AppReturned -> feed.appReturned()
             ChatIntent.ReloadEmotes -> feed.reloadEmotes()
+            is ChatSettingsIntent -> choices.change(intent)
         }
     }
 }
