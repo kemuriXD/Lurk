@@ -241,7 +241,8 @@ internal object KickMessages {
     ): ReplyRef? {
         val original = metadata?.obj("original_message")
         val parentId = original?.string("id") ?: obj.string("thread_parent_id") ?: return null
-        return ReplyRef(parentId, metadata?.obj("original_sender")?.string("username"), original?.string("content"))
+        val text = original?.string("content")?.let { KickContent.split(it).first }
+        return ReplyRef(parentId, metadata?.obj("original_sender")?.string("username"), text)
     }
 
     private fun sender(obj: JsonObject): ChatUser? {

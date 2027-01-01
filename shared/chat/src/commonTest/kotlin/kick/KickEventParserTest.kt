@@ -113,6 +113,20 @@ class KickEventParserTest {
     }
 
     @Test
+    fun theTextAReplyAnswersHasItsEmotesByName() {
+        val payload =
+            """{\"id\":\"m-2\",\"chatroom_id\":1,\"content\":\"yes\",\"type\":\"reply\",""" +
+                """\"created_at\":\"2026-11-07T18:00:00+00:00\",\"sender\":{\"id\":1,\"username\":\"user_a\"},""" +
+                """\"metadata\":{\"original_sender\":{\"username\":\"user_b\"},""" +
+                """\"original_message\":{\"id\":\"m-1\",\"content\":\"hi [emote:12:wave] all\"}}}"""
+        val frame =
+            """{"push":{"channel":"chatrooms.1.v2","pub":{"data":{"event":"App\\Events\\ChatMessageEvent",""" +
+                """"data":"$payload"}}}}"""
+        val message = (KickEventParser.parseFrame(frame).single() as ChatEvent.Message).message
+        assertEquals("hi wave all", message.reply?.parentText)
+    }
+
+    @Test
     fun replyFillsReplyRef() {
         val reply = assertNotNull(messageAt(10).reply)
         assertEquals("10000000-0000-4000-8000-000000000001", reply.parentId)

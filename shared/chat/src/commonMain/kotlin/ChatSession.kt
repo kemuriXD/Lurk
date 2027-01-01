@@ -381,8 +381,10 @@ class ChatSession(
             val since = newestSentAt
             return events
                 .filterIsInstance<ChatEvent.Message>()
-                .filter { since == null || it.message.sentAt > since || (it.message.sentAt == since && !newestIsCleared) }
-                .sortedBy { it.message.sentAt }
+                .filter {
+                    val at = it.message.sentAt
+                    since == null || at > since || (at == since && !newestIsCleared)
+                }.sortedBy { it.message.sentAt }
         }
 
         /** Clears the pin when [messageId] is null (the platform did not name one) or names the pinned message. */
