@@ -21,6 +21,7 @@ import io.github.kemurixd.lurk.emotes.EmoteApi
 import io.github.kemurixd.lurk.emotes.EmoteLoader
 import io.github.kemurixd.lurk.emotes.EmoteRegistry
 import io.github.kemurixd.lurk.emotes.NativeEmoteSource
+import io.github.kemurixd.lurk.emotes.SevenTvHealth
 import io.github.kemurixd.lurk.emotes.seventv.CosmeticsRegistry
 import io.github.kemurixd.lurk.emotes.seventv.SevenTvEventClient
 import io.github.kemurixd.lurk.feature.testing.FakeStreamingPlatform
@@ -159,7 +160,6 @@ internal class ChatRig(
                 },
             ),
         )
-    private val api = EmoteApi(http)
 
     private fun emptyReply(url: String) =
         when {
@@ -171,8 +171,12 @@ internal class ChatRig(
 
     private val cache = CacheStore(LurkDatabase(inMemoryDriver()), dispatchers)
     private val config = RemoteConfigRepository(http, cache, clock).config
+    val sevenTv = SevenTvHealth(config, test.testScheduler.timeSource)
+    private val api = EmoteApi(http, sevenTv)
     private val services =
         object : EmoteServices {
+            override val sevenTv = this@ChatRig.sevenTv
+
             override fun loader(
                 registry: EmoteRegistry,
                 native: NativeEmoteSource,

@@ -6,6 +6,7 @@ import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.emotes.EmoteLoader
 import io.github.kemurixd.lurk.emotes.EmoteRegistry
 import io.github.kemurixd.lurk.emotes.NativeEmoteSource
+import io.github.kemurixd.lurk.emotes.SevenTvHealth
 import io.github.kemurixd.lurk.emotes.seventv.CosmeticsRegistry
 import io.github.kemurixd.lurk.emotes.seventv.SevenTvEventClient
 import io.github.kemurixd.lurk.feature.player.NowPlaying
@@ -50,6 +51,8 @@ val featureChatModule: Module =
 private class KoinEmoteServices(
     private val koin: Scope,
 ) : EmoteServices {
+    override val sevenTv: SevenTvHealth get() = koin.get()
+
     override fun loader(
         registry: EmoteRegistry,
         native: NativeEmoteSource,

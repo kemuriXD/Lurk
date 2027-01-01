@@ -26,10 +26,8 @@ import kotlin.time.Clock
  */
 val emotesModule: Module =
     module {
-        single {
-            val config = get<RemoteConfigRepository>().config
-            EmoteApi(get()) { config.value.emotes.sevenTv }
-        }
+        single { SevenTvHealth(get<RemoteConfigRepository>().config) }
+        single { EmoteApi(get(), get()) }
         factory { EmoteRegistry() }
         factory { CosmeticsRegistry() }
         factory { params ->

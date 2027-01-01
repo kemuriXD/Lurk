@@ -38,7 +38,8 @@
     "bttvZeroWidth": ["SoSnowy", "IceCold", "SantaHat", "TopHat", "ReinDeer", "CandyCane", "cvMask", "cvHazmat"],
     "sevenTv": {
       "timeoutMs": 60000,
-      "hedgeAfterMs": 8000
+      "hedgeAfterMs": 8000,
+      "incident": { "active": false }
     }
   },
   "killSwitches": {}

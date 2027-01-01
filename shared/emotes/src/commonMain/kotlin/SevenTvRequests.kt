@@ -1,9 +1,9 @@
 package io.github.kemurixd.lurk.emotes
 
+import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.common.outcomeOf
-import io.github.kemurixd.lurk.core.config.SevenTvConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
@@ -19,21 +19,58 @@ import kotlin.time.Duration.Companion.milliseconds
 /** Requests to 7TV, which can take most of a minute to answer. */
 internal class SevenTvRequests(
     private val http: HttpClient,
-    private val config: () -> SevenTvConfig,
+    private val health: SevenTvHealth,
 ) {
-    suspend fun text(url: String): String {
-        val limits = config()
-        return askAgainWhenSilent(limits.hedgeAfterMs.milliseconds) {
-            http
-                .get(url) {
-                    timeout {
-                        requestTimeoutMillis = limits.timeoutMs
-                        // Without it OkHttp gives up after 10 seconds of silence.
-                        socketTimeoutMillis = limits.timeoutMs
+    /** While 7TV is down there is no second request, and only a [probe] gets the long time. */
+    suspend fun text(
+        url: String,
+        probe: Boolean = false,
+    ): String {
+        val config = health.config
+        val outcome =
+            outcomeOf {
+                when {
+                    !health.isDown -> {
+                        askAgainWhenSilent(
+                            config.hedgeAfterMs.milliseconds,
+                        ) { ask(url, config.timeoutMs) }
                     }
-                }.bodyAsText()
+
+                    probe -> {
+                        ask(url, config.timeoutMs)
+                    }
+
+                    else -> {
+                        http.get(url).bodyAsText()
+                    }
+                }
+            }
+        return when (outcome) {
+            is Outcome.Success -> {
+                health.worked()
+                outcome.value
+            }
+
+            is Outcome.Failure -> {
+                // A channel it doesn't know is an answer as well.
+                if (outcome.error == LurkError.NotFound) health.worked() else health.failed(outcome.error)
+                throw LurkException(outcome.error)
+            }
         }
     }
+
+    private suspend fun ask(
+        url: String,
+        timeoutMs: Long,
+    ): String =
+        http
+            .get(url) {
+                timeout {
+                    requestTimeoutMillis = timeoutMs
+                    // Without it OkHttp gives up after 10 seconds of silence.
+                    socketTimeoutMillis = timeoutMs
+                }
+            }.bodyAsText()
 }
 
 /**

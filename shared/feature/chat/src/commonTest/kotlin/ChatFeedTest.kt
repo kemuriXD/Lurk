@@ -353,4 +353,18 @@ class ChatFeedTest {
             rig.openStream(null)
             assertEquals(ChatEmotes(), rig.state.emotes)
         }
+
+    @Test
+    fun saysWhenSevenTvIsDown() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.openStream(A)
+            rig.wait(1.seconds)
+            assertNull(rig.state.emotes.sevenTvTrouble)
+            repeat(4) { rig.sevenTv.failed(LurkError.Timeout) }
+            rig.wait(1.seconds)
+            assertEquals(ChatSevenTvTrouble(announced = false, message = null), rig.state.emotes.sevenTvTrouble)
+            assertEquals(7, rig.state.emotes.sources.size)
+        }
 }

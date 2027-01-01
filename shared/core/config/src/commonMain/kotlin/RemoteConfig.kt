@@ -66,4 +66,12 @@ data class EmoteConfig(
 data class SevenTvConfig(
     val timeoutMs: Long = 60_000,
     val hedgeAfterMs: Long = 8_000,
+    val incident: SevenTvIncident = SevenTvIncident(),
+)
+
+/** Set by hand while 7TV has announced trouble. [message] is shown to everybody. */
+@Serializable
+data class SevenTvIncident(
+    val active: Boolean = false,
+    val message: String? = null,
 )

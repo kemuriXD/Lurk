@@ -68,12 +68,16 @@ internal class SourceStore(
         return SavedEmotes(emotes.size, entry.fetchedAt, isFresh(entry, clock.now()))
     }
 
-    /** Fetches [source], shows it and saves it. The number of emotes; throws when the service can't be read. */
+    /**
+     * Fetches [source], shows it and saves it; see [EmoteApi.sevenTvGlobal] for a [probe]. Gives the number of emotes,
+     * and throws when the service can't be read.
+     */
     suspend fun fetch(
         source: EmoteSource,
         channel: EmoteChannel,
+        probe: Boolean = false,
     ): Int {
-        val fetched = ask(source, channel)
+        val fetched = ask(source, channel, probe)
         apply(source, channel, fetched)
         save(source, channel, fetched)
         return fetched.emotes.size
@@ -82,17 +86,18 @@ internal class SourceStore(
     private suspend fun ask(
         source: EmoteSource,
         channel: EmoteChannel,
+        probe: Boolean,
     ): Fetched {
         val zeroWidth =
             config.value.emotes.bttvZeroWidth
                 .toSet()
         return when (source) {
             EmoteSource.SEVENTV_GLOBAL -> {
-                Fetched(api.sevenTvGlobal())
+                Fetched(api.sevenTvGlobal(probe))
             }
 
             EmoteSource.SEVENTV_CHANNEL -> {
-                api.sevenTvUser(channel.platform, channel.channelId).let { Fetched(it.emotes, it.emoteSetId) }
+                api.sevenTvUser(channel.platform, channel.channelId, probe).let { Fetched(it.emotes, it.emoteSetId) }
             }
 
             EmoteSource.BTTV_GLOBAL -> {

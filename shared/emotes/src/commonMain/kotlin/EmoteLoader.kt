@@ -20,16 +20,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.random.Random
 import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** How one [source] went: the number of emotes it supplied, or why it failed. */
@@ -43,7 +37,7 @@ data class SourceResult(
  * first, however old it is; after 30 minutes it is also asked for again.
  *
  * A failed source is retried for as long as the channel is open: five times soon, then every 2 to 5 minutes, and at
- * once when the network is back.
+ * once when the network is back. While 7TV is down its sources wait for [SevenTvHealth] instead.
  */
 @Suppress("LongParameterList")
 class EmoteLoader(
@@ -53,10 +47,11 @@ class EmoteLoader(
     config: StateFlow<RemoteConfig>,
     clock: Clock,
     private val native: NativeEmoteSource?,
-    private val backoff: Backoff = Backoff(base = 2.seconds, max = 60.seconds),
-    private val network: NetworkStatus = AlwaysOnline,
+    backoff: Backoff = Backoff(base = 2.seconds, max = 60.seconds),
+    network: NetworkStatus = AlwaysOnline,
 ) {
     private val log = Logger.withTag("EmoteLoader")
+    private val retries = RetryTimes(backoff, network, api.health)
     private val progress = SourceStates(clock)
     private val store = SourceStore(api, cache, registry, config, clock, native)
 
@@ -124,9 +119,10 @@ class EmoteLoader(
     private suspend fun fetch(
         source: EmoteSource,
         channel: EmoteChannel,
+        probe: Boolean = false,
     ): Outcome<Int> {
         progress.loading(source)
-        return guarded(source) { store.fetch(source, channel).also { progress.fetched(source, it) } }
+        return guarded(source) { store.fetch(source, channel, probe).also { progress.fetched(source, it) } }
     }
 
     /** Runs [block]; any failure, expected or not, is logged and returned. Cancellation propagates. */
@@ -161,47 +157,20 @@ class EmoteLoader(
         var done = served
         var attempt = 0
         while (true) {
+            val served = done
+            val asked = requests.filter { it.of(source) > served }.map { }
             val failed = outcome as? Outcome.Failure
-            val wait = failed?.let { delayBefore(attempt, it.error) } ?: Duration.INFINITE
-            if (failed != null) progress.failed(source, failed.error, retryIn = wait)
-            val called = isCalledWithin(wait, source, done, failed != null)
-            attempt = if (called || failed == null) 0 else attempt + 1
+            val why =
+                if (failed == null) {
+                    asked.first()
+                    Retry.CALLED
+                } else {
+                    retries.await(source, attempt, failed.error, asked) { progress.failed(source, failed.error, it) }
+                }
+            attempt = if (why == Retry.CALLED) 0 else attempt + 1
             done = requests.value.of(source)
-            outcome = fetch(source, channel)
+            outcome = fetch(source, channel, probe = why == Retry.PROBE)
         }
-    }
-
-    private fun delayBefore(
-        attempt: Int,
-        error: LurkError,
-    ): Duration {
-        val asked = (error as? LurkError.RateLimited)?.retryAfter
-        if (attempt < QUICK_RETRIES) return backoff.delayFor(attempt, asked)
-        return maxOf(SLOW_RETRY + SLOW_SPREAD * Random.nextDouble(), asked ?: Duration.ZERO)
-    }
-
-    /** Waits for [time] at most. True when [source] was asked for anew, or the network is back after a failure. */
-    private suspend fun isCalledWithin(
-        time: Duration,
-        source: EmoteSource,
-        done: Int,
-        failed: Boolean,
-    ): Boolean {
-        val asked = requests.filter { it.of(source) > done }.map { }
-        val networkIsBack =
-            flow {
-                network.isOnline.first { !it }
-                network.isOnline.first { it }
-                emit(Unit)
-            }
-        val calls = if (failed) merge(asked, networkIsBack) else asked
-        return withTimeoutOrNull(time) { calls.first() } != null
-    }
-
-    private companion object {
-        const val QUICK_RETRIES = 5
-        val SLOW_RETRY = 2.minutes
-        val SLOW_SPREAD = 3.minutes
     }
 }
 

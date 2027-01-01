@@ -2,9 +2,11 @@ package io.github.kemurixd.lurk.emotes
 
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.LurkException
+import io.github.kemurixd.lurk.core.config.RemoteConfig
 import io.github.kemurixd.lurk.core.config.SevenTvConfig
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.createHttpClient
+import io.github.kemurixd.lurk.core.testing.readModuleFile
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
@@ -12,11 +14,13 @@ import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -54,7 +58,14 @@ class SevenTvRequestsTest {
                     }
                 },
             )
-        return EmoteApi(createHttpClient(engine)) { sevenTv }
+        return EmoteApi(createHttpClient(engine), SevenTvHealth(remoteConfig(sevenTv)))
+    }
+
+    private fun remoteConfig(sevenTv: SevenTvConfig): MutableStateFlow<RemoteConfig> {
+        val config =
+            Json { ignoreUnknownKeys = true }
+                .decodeFromString<RemoteConfig>(readModuleFile("../../config/remote.json"))
+        return MutableStateFlow(config.copy(emotes = config.emotes.copy(sevenTv = sevenTv)))
     }
 
     private val ok = HttpStatusCode.OK

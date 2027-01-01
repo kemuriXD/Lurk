@@ -15,8 +15,10 @@ import io.github.kemurixd.lurk.core.testing.readModuleFile
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -75,6 +77,13 @@ internal class EmoteLoaderRig(
     /** When each request for the channel's own set came. */
     val asked = mutableListOf<Duration>()
 
+    /** Answers the requests for 7TV's global set. */
+    var global: suspend () -> Answer = { Answer("""{"id":"global","emotes":[]}""") }
+
+    /** When each request to 7TV came, and the time it was given. */
+    val sevenTv = mutableListOf<Duration>()
+    val timeouts = mutableListOf<Long?>()
+
     /** Every other request. */
     val others = mutableListOf<String>()
 
@@ -83,7 +92,7 @@ internal class EmoteLoaderRig(
             "cached/emotes/global" in url -> "[]"
             "betterttv" in url -> """{"channelEmotes":[],"sharedEmotes":[]}"""
             "frankerfacez" in url -> """{"sets":{},"default_sets":[]}"""
-            else -> """{"id":"global","emotes":[]}"""
+            else -> error("unexpected $url")
         }
 
     private val engine =
@@ -91,24 +100,29 @@ internal class EmoteLoaderRig(
             MockEngineConfig().apply {
                 dispatcher = io
                 addHandler { request ->
+                    if (request.url.host == "7tv.io") {
+                        sevenTv += test.testScheduler.currentTime.milliseconds
+                        timeouts += request.getCapabilityOrNull(HttpTimeoutCapability)?.requestTimeoutMillis
+                    }
                     val answer =
                         if (request.url.host == "7tv.io" && "/users/" in request.url.toString()) {
                             asked += test.testScheduler.currentTime.milliseconds
                             channelSet()
                         } else {
                             others += request.url.toString()
-                            Answer(emptyAnswer(request.url.toString()))
+                            if (request.url.host == "7tv.io") global() else Answer(emptyAnswer(request.url.toString()))
                         }
                     respond(answer.body, answer.status)
                 }
             },
         )
     private val http = createHttpClient(engine, network = network)
+    val health = SevenTvHealth(config, test.testScheduler.timeSource)
+    val api = EmoteApi(http, health)
     val registry = EmoteRegistry()
     val loader = loader(registry)
 
-    fun loader(into: EmoteRegistry) =
-        EmoteLoader(EmoteApi(http), cache, into, config, clock, native = null, network = network)
+    fun loader(into: EmoteRegistry) = EmoteLoader(api, cache, into, config, clock, native = null, network = network)
 
     /** The names of the channel's own 7TV emotes as chat has them. */
     val names: List<String>
@@ -120,10 +134,7 @@ internal class EmoteLoaderRig(
     fun open(
         loader: EmoteLoader = this.loader,
         channel: EmoteChannel = CHANNEL,
-    ) {
-        test.backgroundScope.launch { loader.load(channel, enabled, this) }
-        wait(0.seconds)
-    }
+    ): Job = test.backgroundScope.launch { loader.load(channel, enabled, this) }.also { wait(0.seconds) }
 
     fun wait(time: Duration) {
         test.advanceTimeBy(time)
@@ -145,6 +156,7 @@ internal class EmoteLoaderRig(
     companion object {
         val START: Instant = Instant.parse("2026-11-07T18:00:00Z")
         val CHANNEL = EmoteChannel(Platform.TWITCH, "1000500")
+        const val DEFAULT_TIMEOUT_MS = 30_000L
         const val KEY = "emotes:v1:SEVENTV_CHANNEL:twitch:1000500"
 
         /** 7TV's answer for a channel whose set holds [names]. */

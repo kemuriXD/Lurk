@@ -144,7 +144,10 @@ internal class ChatFeed(
             launch { session.run() }
             launch { loadEmotes(platform, endpoints, emoteLoader, emotes.updates(registry, cosmetics)) }
             launch { loadPictures(platform, endpoints, pictures) }
-            val emoteStates = emoteLoader.states.map { it.toChatEmotes(platform.id) }
+            val emoteStates =
+                combine(emoteLoader.states, emotes.sevenTv.trouble) { states, trouble ->
+                    states.toChatEmotes(platform.id, trouble)
+                }
             show(channel, session, RowBuilder(login), pictures, cosmetics, emoteStates)
         }
     }
