@@ -17,7 +17,7 @@ data class ChatUiState(
     val notices: List<ChatNotice> = emptyList(),
     val connection: ChatConnection = ChatConnection.NONE,
     val rules: ChatRules = ChatRules(),
-    /** The picture plays at live. While it is paused or behind, others have already written more than this shows. */
+    /** The picture plays at live. While it has fallen behind, others have already written more than this shows. */
     val atLive: Boolean = false,
     val emotes: ChatEmotes = ChatEmotes(),
 )

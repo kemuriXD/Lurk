@@ -91,16 +91,6 @@ class HoldingStageTest {
     }
 
     @Test
-    fun aPausedPictureHoldsChatAndAJumpLetsAllOfItGo() {
-        stage.plays(0.0)
-        stage.shows(-8.0, now = 0.1, Motion.PAUSED)
-        for (second in 1..120) stage.come(second + 0.1, message("$second", second.toDouble()))
-        assertEquals(emptyList(), stage.ids(121.0))
-        stage.plays(122.0)
-        assertEquals((1..114).map { "$it" }, stage.ids(122.0))
-    }
-
-    @Test
     fun aDateThatFallsFarBackIsNotBelievedForAWhile() {
         stage.plays(0.0)
         val shown = ArrayList<String>()
@@ -304,7 +294,7 @@ class HoldingStageTest {
     fun onlySoManyAreHeld() {
         val small = HoldingStage(most = 3)
         small.plays(0.0)
-        small.shows(-8.0, now = 0.1, Motion.PAUSED)
+        small.shows(-8.0, now = 0.1, Motion.LOADING)
         small.come(1.0, *Array(5) { message("$it", 1.0) })
         // The oldest make room, in their order.
         assertEquals(listOf("0", "1"), small.ids(1.0))
@@ -348,7 +338,6 @@ class HoldingStageTest {
         stage.come(0.1, message("a", 0.0), message("b", 0.0, user = "bad"), message("c", 0.0))
         stage.shows(-7.0, now = 1.0, Motion.PAUSED)
         stage.come(5.0, ChatEvent.Removed("a"), ChatEvent.UserCleared("bad"))
-        stage.plays(60.0)
         assertEquals(listOf("c"), stage.ids(60.0))
     }
 
@@ -374,19 +363,6 @@ class HoldingStageTest {
     }
 
     @Test
-    fun chatCanBeToldToRunOnDuringAPause() {
-        val runsOn = HoldingStage(stopsWhilePaused = false)
-        runsOn.plays(0.0)
-        runsOn.shows(-7.0, now = 1.0, Motion.PAUSED)
-        runsOn.come(20.0, message("a", 20.0))
-        assertEquals(emptyList(), runsOn.ids(27.9))
-        assertEquals(listOf("a"), runsOn.ids(28.0))
-        // The player goes on where it was, which is no reason to doubt its date.
-        runsOn.shows(-7.0, now = 30.0)
-        assertEquals(at(-7.0), runsOn.pictureAt(30.seconds))
-    }
-
-    @Test
     fun aDateThatGoesAndComesBack() {
         stage.plays(0.0)
         stage.come(0.5, message("a", 0.4))
@@ -401,10 +377,10 @@ class HoldingStageTest {
     }
 
     @Test
-    fun withoutDatesAPauseHoldsToo() {
+    fun withoutDatesALoadHoldsToo() {
         stage.shows(null, now = 0.0)
         stage.come(1.0, message("a", 1.0))
-        stage.shows(null, now = 2.0, Motion.PAUSED)
+        stage.shows(null, now = 2.0, Motion.LOADING)
         assertEquals(emptyList(), stage.ids(60.0))
         stage.shows(null, now = 61.0)
         assertEquals(listOf("a"), stage.ids(61.0))

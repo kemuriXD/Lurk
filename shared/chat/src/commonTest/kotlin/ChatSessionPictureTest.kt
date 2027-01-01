@@ -104,23 +104,38 @@ class ChatSessionPictureTest {
             assertEquals(listOf("m--60", "m--30"), rig.ids)
         }
 
+    /** Ten minutes, with a busy chat and a connection that drops on the way. */
     @Test
-    fun aPausedPictureHoldsChatAndALongOneLetsItGoInOneStep() =
+    fun chatRunsOnDuringALongPauseAndKeepsWithinItsLimits() =
         runTest {
-            val rig = Rig(this, picture = picture).start()
+            val missed = (290..301).map { privmsg(it) }.toTypedArray()
+            val history = FakeHistory({ recentMessages() }, { recentMessages(*missed) })
+            val rig = Rig(this, history = history, picture = picture).start()
             plays(0)
             plays(1, Motion.PAUSED)
-            for (second in 2..120) {
+            for (second in 2..600) {
                 if (second * 1000L > currentTime) advanceTimeBy(second * 1000L - currentTime)
-                rig.transport.last.send(privmsg(second))
+                when (second) {
+                    300 -> rig.transport.last.drop()
+                    301 -> Unit
+                    else -> rig.transport.last.send(privmsg(second))
+                }
+                runCurrent()
+                // A second of the batch and a look later than the picture would have been there.
+                if (second == 200) assertEquals((2..190).map { "m-$it" }, rig.ids.take(189))
             }
-            runCurrent()
-            assertEquals(emptyList(), rig.ids)
-            val before = rig.emissions.size
-            plays(121)
+            val ids = rig.ids.filter { it.startsWith("m-") }
+            assertEquals(ids.distinct(), ids)
+            assertTrue(ids.last() in listOf("m-590", "m-591", "m-592"), ids.last())
+            val numbers = ids.map { it.removePrefix("m-").toInt() }
+            assertEquals((numbers.first()..numbers.last()).toList(), numbers)
+            // Play: nothing waits, and nothing comes again.
+            plays(601)
+            plays(602)
             advanceTimeBy(250.milliseconds)
             runCurrent()
-            assertEquals((2..113).map { "m-$it" }, rig.ids)
-            assertEquals(before + 1, rig.emissions.size)
+            val after = rig.ids.filter { it.startsWith("m-") }
+            assertEquals(after.distinct(), after)
+            assertEquals("m-594", after.last())
         }
 }
