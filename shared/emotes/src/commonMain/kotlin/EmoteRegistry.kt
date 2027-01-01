@@ -26,6 +26,24 @@ private fun Sources.withSource(
     emotes: List<Emote>,
 ): Sources = if (emotes.isEmpty()) this - key else this + (key to emotes)
 
+/** One emote that came, or went when [emote] is null. */
+internal class EmoteEdit(
+    val id: String,
+    val emote: Emote?,
+)
+
+/** What changed live under [key] since somebody began to follow it. The last edit of each emote is enough. */
+internal class LiveEdits(
+    val key: EmoteKey,
+) {
+    private val noted = MutableStateFlow<List<EmoteEdit>>(emptyList())
+    val all: List<EmoteEdit> get() = noted.value
+
+    fun note(edit: EmoteEdit) = noted.update { edits -> edits.filterNot { it.id == edit.id } + edit }
+}
+
+private fun List<Emote>.with(edit: EmoteEdit): List<Emote> = filterNot { it.id == edit.id } + listOfNotNull(edit.emote)
+
 private fun build(
     generation: Int,
     sources: Map<EmoteKey, List<Emote>>,
@@ -58,6 +76,7 @@ private fun build(
  */
 class EmoteRegistry {
     private val state = MutableStateFlow(EmoteSnapshot.EMPTY)
+    private val followed = MutableStateFlow<List<LiveEdits>>(emptyList())
     val snapshot: StateFlow<EmoteSnapshot> = state
 
     private fun mutate(change: (Sources, Personal) -> Pair<Sources, Personal>) {
@@ -72,24 +91,54 @@ class EmoteRegistry {
     }
 
     /** Replaces everything held for [ProviderSet.provider] in [ProviderSet.scope]. */
-    fun put(set: ProviderSet) = mutate { s, p -> s.withSource(EmoteKey(set.provider, set.scope), set.emotes) to p }
+    fun put(set: ProviderSet) = put(set, edits = null)
+
+    /** Replaces them too, and makes [edits] again: they are newer than [set], which was on its way meanwhile. */
+    internal fun put(
+        set: ProviderSet,
+        edits: LiveEdits?,
+    ) {
+        val key = EmoteKey(set.provider, set.scope)
+        do {
+            val known = edits?.all
+            val emotes = known.orEmpty().fold(set.emotes) { emotes, edit -> emotes.with(edit) }
+            mutate { s, p -> s.withSource(key, emotes) to p }
+        } while (edits?.all !== known)
+    }
+
+    /** Keeps what is added and removed under [key] while [block] runs. */
+    internal suspend fun <T> followingEdits(
+        key: EmoteKey,
+        block: suspend (LiveEdits) -> T,
+    ): T {
+        val edits = LiveEdits(key)
+        followed.update { it + edits }
+        try {
+            return block(edits)
+        } finally {
+            followed.update { it - edits }
+        }
+    }
 
     fun addEmote(
         provider: EmoteProvider,
         scope: EmoteScope,
         emote: Emote,
-    ) = mutate { s, p ->
-        val key = EmoteKey(provider, scope)
-        s.withSource(key, s[key].orEmpty().filterNot { it.id == emote.id } + emote) to p
-    }
+    ) = edit(EmoteKey(provider, scope), EmoteEdit(emote.id, emote))
 
     fun removeEmote(
         provider: EmoteProvider,
         scope: EmoteScope,
         emoteId: String,
-    ) = mutate { s, p ->
-        val key = EmoteKey(provider, scope)
-        s.withSource(key, s[key].orEmpty().filterNot { it.id == emoteId }) to p
+    ) = edit(EmoteKey(provider, scope), EmoteEdit(emoteId, emote = null))
+
+    /** Noted before it is made, so that a [put] at the same time finds it in one place or the other. */
+    private fun edit(
+        key: EmoteKey,
+        edit: EmoteEdit,
+    ) {
+        followed.value.forEach { if (it.key == key) it.note(edit) }
+        mutate { s, p -> s.withSource(key, s[key].orEmpty().with(edit)) to p }
     }
 
     fun putPersonal(
