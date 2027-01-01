@@ -24,6 +24,7 @@ import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
+import kotlin.time.Clock
 
 /**
  * Binds [ChatViewModel] over one app-wide feed on the app scope (`named("appScope")`). Needs the chat, emotes, player,
@@ -44,6 +45,7 @@ val featureChatModule: Module =
                 choices = get(),
                 network = get(),
                 dispatchers = get(),
+                clock = Clock.System,
                 scope = get(named("appScope")),
             )
         }

@@ -8,10 +8,12 @@ import io.github.kemurixd.lurk.chat.ChatSnapshot
 import io.github.kemurixd.lurk.chat.ConnectionState
 import io.github.kemurixd.lurk.chat.PictureReport
 import io.github.kemurixd.lurk.chat.RoomRules
+import io.github.kemurixd.lurk.chat.StandingNotices
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.ChannelRef
+import io.github.kemurixd.lurk.core.model.ChatHighlight
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.Backoff
@@ -37,6 +39,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -66,6 +69,7 @@ internal class ChatFeed(
     private val choices: ChatChoices,
     network: NetworkStatus,
     private val dispatchers: DispatcherProvider,
+    private val clock: Clock,
     private val scope: CoroutineScope,
 ) {
     private val shown = MutableStateFlow(ChatUiState())
@@ -142,6 +146,7 @@ internal class ChatFeed(
                     selfLogin = login,
                     wanted = wanted,
                     picture = pictureOf(channel),
+                    notices = endpoints.notices,
                 )
             launch { session.run() }
             launch { loadEmotes(platform, endpoints, emoteLoader, emotes.updates(registry, cosmetics)) }
@@ -172,15 +177,18 @@ internal class ChatFeed(
         emotes: Flow<ChatEmotes>,
     ) {
         val atLive = watched.map { it.atLive }.distinctUntilChanged()
-        combine(session.state, pictures, cosmetics.state, atLive, emotes) { chat, known, sevenTv, live, loading ->
+        val notices = EndingNotices(clock).of(session.state.map { it.notices })
+        val beside =
+            combine(atLive, emotes, notices, choices.highlights, choices.dismissed, ::Beside)
+        combine(session.state, pictures, cosmetics.state, beside) { chat, known, sevenTv, more ->
             ChatUiState(
                 channel = channel,
-                rows = builder.rows(chat.items, known, sevenTv),
-                pinned = chat.pinned?.let { builder.row(it, known, sevenTv) },
+                rows = builder.rows(chat.items, known, sevenTv, more.dismissed),
                 connection = chat.connectionShown(),
                 rules = chat.room.toRules(),
-                atLive = live,
-                emotes = loading,
+                atLive = more.atLive,
+                emotes = more.emotes,
+                notices = more.notices.toShow(more.highlights, more.dismissed) { builder.row(it, known, sevenTv) },
             )
         }.collect { shown.value = it }
     }
@@ -236,6 +244,15 @@ internal class ChatFeed(
         fun pictureBackoff() = Backoff(base = 2.seconds, max = 5.minutes)
     }
 }
+
+/** What chat shows besides its messages, and what decides about it. */
+private class Beside(
+    val atLive: Boolean,
+    val emotes: ChatEmotes,
+    val notices: StandingNotices,
+    val highlights: Set<ChatHighlight>,
+    val dismissed: Set<String>,
+)
 
 private fun ChatSnapshot.connectionShown(): ChatConnection =
     when (connection) {

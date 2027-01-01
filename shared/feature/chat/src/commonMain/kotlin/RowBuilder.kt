@@ -41,6 +41,7 @@ internal class RowBuilder(
         items: List<ChatItem>,
         pictures: ChannelPictures,
         cosmetics: Cosmetics,
+        dismissed: Set<String> = emptySet(),
     ): List<ChatRow> {
         val wholeGifts = items.mapNotNullTo(HashSet()) { item -> item.message.takeIf(::isWholeGift)?.let(::giftOf) }
         val next = HashMap<String, Built>(items.size * 2)
@@ -51,7 +52,7 @@ internal class RowBuilder(
                     ?: build(item, pictures, cosmetics)
             next[item.message.id] = now
             val toldAlready = !isWholeGift(item.message) && giftOf(item.message)?.let { it in wholeGifts } == true
-            if (now.row != null && !toldAlready) rows += now.row
+            if (now.row != null && !toldAlready && now.row.id !in dismissed) rows += now.row
         }
         built = next
         if (!rows.isSameAs(last)) last = rows

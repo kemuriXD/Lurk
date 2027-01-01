@@ -285,7 +285,7 @@ class ChatFeedTest {
             rig.open.single().send("@slow=5;emote-only=1;room-id=1 :tmi.twitch.tv ROOMSTATE #a")
             rig.wait()
             assertEquals(ChatRules(slowSeconds = 5, emotesOnly = true), rig.state.rules)
-            assertNull(rig.state.pinned)
+            assertEquals(emptyList(), rig.state.notices)
         }
 
     @Test

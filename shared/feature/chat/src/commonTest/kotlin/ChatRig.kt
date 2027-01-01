@@ -2,9 +2,12 @@ package io.github.kemurixd.lurk.feature.chat
 
 import io.github.kemurixd.lurk.auth.SessionRepository
 import io.github.kemurixd.lurk.chat.ChatChannel
+import io.github.kemurixd.lurk.chat.ChatEvent
 import io.github.kemurixd.lurk.chat.ChatHistorySource
 import io.github.kemurixd.lurk.chat.ChatSessionFactory
 import io.github.kemurixd.lurk.chat.ChatTransport
+import io.github.kemurixd.lurk.chat.NoticeSource
+import io.github.kemurixd.lurk.chat.NoticeUpdate
 import io.github.kemurixd.lurk.chat.PictureReport
 import io.github.kemurixd.lurk.chat.Tokenizer
 import io.github.kemurixd.lurk.core.common.LurkError
@@ -89,6 +92,24 @@ internal class OnOffNetwork : NetworkStatus {
     override val isMetered = MutableStateFlow(false)
 }
 
+/** The test says what stands above the chat that is open. */
+internal class Notices : NoticeSource {
+    private var updates = Frames<NoticeUpdate>(Frames.UNLIMITED)
+
+    override fun updates(): Flow<NoticeUpdate> {
+        updates = Frames(Frames.UNLIMITED)
+        return updates.consumeAsFlow()
+    }
+
+    fun stands(vararg events: ChatEvent) {
+        updates.trySend(NoticeUpdate.Standing(events.toList()))
+    }
+
+    fun changes(event: ChatEvent) {
+        updates.trySend(NoticeUpdate.Changed(event))
+    }
+}
+
 /** The real [ChatFeed], session and emote services, over fake services and on the test's clock. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatRig(
@@ -102,6 +123,7 @@ internal class ChatRig(
     val watched = MutableStateFlow(Watched())
     val network = OnOffNetwork()
     val store = inMemorySettingsStore()
+    val notices = Notices()
 
     /** Chat shows as it comes for a channel without one here. */
     val pictures = mutableMapOf<ChannelRef, Flow<PictureReport>>()
@@ -132,6 +154,7 @@ internal class ChatRig(
                 transport = transport(channel),
                 history = history?.let { answer -> ChatHistorySource { answer() } },
                 sender = null,
+                notices = notices,
             )
         }
     }
@@ -215,6 +238,7 @@ internal class ChatRig(
             choices = choices,
             network = network,
             dispatchers = dispatchers,
+            clock = clock,
             scope = scope,
         )
     val state: ChatUiState get() = feed.state.value

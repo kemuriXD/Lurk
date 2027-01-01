@@ -24,6 +24,8 @@ class ChatViewModel internal constructor(
             ChatIntent.AppLeft -> feed.appLeft()
             ChatIntent.AppReturned -> feed.appReturned()
             ChatIntent.ReloadEmotes -> feed.reloadEmotes()
+            is ChatIntent.Dismiss -> choices.dismiss(intent.id)
+            is ChatIntent.UndoDismiss -> choices.restore(intent.id)
             is ChatSettingsIntent -> choices.change(intent)
         }
     }
@@ -43,4 +45,13 @@ sealed interface ChatIntent {
      * how it goes.
      */
     data object ReloadEmotes : ChatIntent
+
+    /** Hides a [ChatNotice] or a [ChatRow], on this device only. It stays hidden when the stream is opened again. */
+    data class Dismiss(
+        val id: String,
+    ) : ChatIntent
+
+    data class UndoDismiss(
+        val id: String,
+    ) : ChatIntent
 }
