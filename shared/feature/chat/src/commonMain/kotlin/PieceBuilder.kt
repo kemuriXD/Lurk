@@ -58,7 +58,7 @@ internal class PieceBuilder(
     }
 
     private fun mention(part: MessagePart.Mention) =
-        ChatPiece.Mention(part.source, part.login, self = part.login.equals(selfLogin, ignoreCase = true))
+        ChatPiece.Mention(part.source, part.login, isSelf = part.login.equals(selfLogin, ignoreCase = true))
 
     private fun emote(
         emote: Emote,

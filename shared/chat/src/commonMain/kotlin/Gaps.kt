@@ -4,11 +4,15 @@ import io.github.kemurixd.lurk.core.model.ChatMessage
 import kotlin.time.Instant
 
 /**
- * Keeps the place where the chat was lost until everything since then is here. What arrives on the new connection
- * before that waits, so that it comes after what was missed. Each function gives what can go on now.
+ * Keeps the place where the chat was lost until everything since then is here. At the start that is all of the
+ * history. What arrives on the new connection before that waits, so that it comes after what was missed. Each function
+ * gives what can go on now.
  */
 internal class Gaps {
     private var newest: Instant? = null
+
+    /** Nothing has come yet, so the history is taken as it is, with what was deleted in it. */
+    private var isEmpty = true
 
     /** The newest message was cleared away, so filling a gap must not bring it back. */
     private var newestIsCleared = false
@@ -34,7 +38,7 @@ internal class Gaps {
     }
 
     fun filled(history: List<ChatEvent>): List<ChatEvent> {
-        val missed = gap?.missedIn(history).orEmpty()
+        val missed = if (isEmpty) history else gap?.missedIn(history).orEmpty()
         gap = null
         return passOn(missed) + stopWaiting()
     }
@@ -48,12 +52,14 @@ internal class Gaps {
     private fun passOn(events: List<ChatEvent>): List<ChatEvent> {
         for (event in events) {
             if (event is ChatEvent.Message) {
+                isEmpty = false
                 val at = event.message.sentAt
                 if (newest.let { it == null || at > it }) {
                     newest = at
                     newestIsCleared = false
                 }
             } else if (event is ChatEvent.ChatCleared) {
+                isEmpty = false
                 newestIsCleared = true
                 if (gap != null) gap = Gap(newest, isCleared = true)
             }
@@ -69,11 +75,14 @@ private class Gap(
 ) {
     /**
      * The messages of [history] from the newest one on, oldest first, and what was deleted. The same millisecond
-     * counts, since two messages can share one. What was deleted in the gap is left out: nobody has seen it.
+     * counts, since two messages can share one. What was deleted in the gap is left out: nobody has seen it. When the
+     * whole chat was cleared in the gap, that comes first.
      */
     fun missedIn(history: List<ChatEvent>): List<ChatEvent> {
         val kept = LinkedHashMap<String, ChatMessage>()
         val removed = ArrayList<ChatEvent>()
+        var hasNewer = false
+        var wasCleared = false
 
         fun remove(id: String) {
             kept -= id
@@ -83,6 +92,10 @@ private class Gap(
             when (event) {
                 is ChatEvent.Message -> {
                     kept[event.message.id] = event.message
+                    val isNewer = newest == null || event.message.sentAt > newest
+                    hasNewer = hasNewer || isNewer
+                    // A clear that an older message follows is from before the gap.
+                    wasCleared = wasCleared && isNewer
                 }
 
                 is ChatEvent.Removed -> {
@@ -100,6 +113,9 @@ private class Gap(
 
                 ChatEvent.ChatCleared -> {
                     kept.clear()
+                    removed.clear()
+                    // With nothing new before it, it can be the one that was seen.
+                    wasCleared = !isCleared || hasNewer
                 }
 
                 else -> {
@@ -107,7 +123,8 @@ private class Gap(
                 }
             }
         }
-        return removed +
+        return listOfNotNull(ChatEvent.ChatCleared.takeIf { wasCleared }) +
+            removed +
             kept.values
                 .filter(::isMissed)
                 .sortedBy { it.sentAt }

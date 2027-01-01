@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.feature.chat
 
+import io.github.kemurixd.lurk.core.model.ChatHighlight
 import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
@@ -28,7 +29,10 @@ data class ChatRow(
     val deleted: Boolean = false,
     /** Written with /me: the message takes the colour of the name. */
     val action: Boolean = false,
-)
+) {
+    /** What "Turn off this type" turns off, with a [ChatSettingsIntent.SetHighlight]. Null when nothing does. */
+    val switch: ChatHighlight? get() = highlight?.let(::switchOf)
+}
 
 enum class ChatRowKind {
     MESSAGE,
@@ -45,6 +49,8 @@ data class ChatAuthor(
     val badges: List<ChatBadge> = emptyList(),
     /** The pattern 7TV draws the name with, in place of [color]. */
     val paint: Paint? = null,
+    /** Where their own channel is found. On Kick it can differ from [login]. */
+    val channelLogin: String = login,
 )
 
 /** One colour for each theme, both readable on it, as 0xAARRGGBB. */
@@ -85,11 +91,11 @@ sealed interface ChatPiece {
         val text: String,
     ) : ChatPiece
 
-    /** A name with its @. [self] is the signed-in person's own. */
+    /** A name with its @. [isSelf] is the signed-in person's own. */
     data class Mention(
         val text: String,
         val login: String,
-        val self: Boolean,
+        val isSelf: Boolean,
     ) : ChatPiece
 
     data class Link(

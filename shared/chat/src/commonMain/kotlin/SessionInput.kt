@@ -10,18 +10,13 @@ internal sealed interface SessionInput {
         val events: List<ChatEvent>,
     ) : SessionInput
 
-    /** What had been written before the chat was opened. */
-    class History(
-        val events: List<ChatEvent>,
-    ) : SessionInput
-
     /** The first frame of a connection arrived at [at]. With [fillsGap], a [Missed] follows. */
     class Connected(
         val at: Instant,
         val fillsGap: Boolean,
     ) : SessionInput
 
-    /** The history asked for after a reconnect. Empty when there is none to be had. */
+    /** The history asked for once connected. Empty when there is none to be had. */
     class Missed(
         val events: List<ChatEvent>,
     ) : SessionInput
@@ -36,6 +31,13 @@ internal sealed interface SessionInput {
 
     class Picture(
         val report: PictureReport,
+    ) : SessionInput
+
+    /** The notices are being asked for. What the chat or the source has said before doesn't count against them. */
+    data object AskingForNotices : SessionInput
+
+    class Notices(
+        val update: NoticeUpdate,
     ) : SessionInput
 
     /** The emotes changed; the session reads their current value. */

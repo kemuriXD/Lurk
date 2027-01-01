@@ -1,5 +1,7 @@
 package io.github.kemurixd.lurk.emotes
 
+import io.github.kemurixd.lurk.core.model.Emote
+import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.core.model.Platform
@@ -120,6 +122,49 @@ class EmoteLoaderRefreshTest {
             assertEquals(emptyList(), rig.names)
             assertEquals(1, rig.asked.size)
         }
+
+    @Test
+    fun whatChangesLiveDuringARefreshIsKept() =
+        runTest {
+            val rig = EmoteLoaderRig(this)
+            rig.channelSet = { Answer(user("Stays", "Goes")) }
+            rig.open()
+            rig.channelSet = {
+                delay(5.seconds)
+                Answer(user("Stays", "Goes", "Late"))
+            }
+            rig.loader.refreshSevenTv()
+            rig.wait(4.seconds)
+            rig.registry.addEmote(EmoteProvider.SEVENTV, EmoteScope.CHANNEL, emote("Came"))
+            rig.registry.removeEmote(EmoteProvider.SEVENTV, EmoteScope.CHANNEL, "Goes")
+            rig.registry.removeEmote(EmoteProvider.SEVENTV, EmoteScope.CHANNEL, "Late")
+            rig.wait(2.seconds)
+            assertEquals(listOf("Stays", "Came"), rig.names)
+
+            rig.channelSet = { Answer(user("Stays", "Goes")) }
+            rig.loader.refreshSevenTv()
+            rig.wait(1.seconds)
+            assertEquals(listOf("Stays", "Goes"), rig.names, "a later answer knows about it")
+        }
+
+    @Test
+    fun liveChangesOfAnotherSetAreNotCarriedOver() =
+        runTest {
+            val rig = EmoteLoaderRig(this)
+            rig.open()
+            rig.channelSet = {
+                delay(5.seconds)
+                Answer(user("Other").replace("set1", "set2"))
+            }
+            rig.loader.refreshSevenTv()
+            rig.wait(4.seconds)
+            rig.registry.addEmote(EmoteProvider.SEVENTV, EmoteScope.CHANNEL, emote("Came"))
+            rig.wait(2.seconds)
+            assertEquals(listOf("Other"), rig.names)
+        }
+
+    private fun emote(name: String) =
+        Emote(name, name, EmoteProvider.SEVENTV, EmoteScope.CHANNEL, listOf(EmoteImage(1, "https://e.example/$name")))
 
     @Test
     fun aKickChannelIsAskedForByTheNumberOfThePerson() =

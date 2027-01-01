@@ -3,6 +3,10 @@ package io.github.kemurixd.lurk.core.storage
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.kemurixd.lurk.core.model.ChatHighlight
+import io.github.kemurixd.lurk.core.model.ChatPlace
+import io.github.kemurixd.lurk.core.model.ChatSettings
+import io.github.kemurixd.lurk.core.model.ChatSize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -118,6 +122,49 @@ class AppSettingsTest {
             store.update { it.copy(onboardingComplete = true) }
 
             assertEquals(QualitySetting.P720, store.settings.first().qualityMobile)
+        }
+
+    @Test
+    fun oldJsonReadsChatDefaults() =
+        runBlocking {
+            storeRaw("""{"onboardingComplete":true}""")
+            val store = SettingsStore(dataStore)
+            assertEquals(ChatSettings(), store.settings.first().chat)
+
+            val chat =
+                ChatSettings(textSize = ChatSize.LARGE, background = 40, docked = true, place = ChatPlace.FREE)
+                    .withHighlight(ChatHighlight.RAIDS, false)
+            store.update { it.copy(chat = chat) }
+            assertEquals(AppSettings(onboardingComplete = true, chat = chat), store.settings.first())
+        }
+
+    @Test
+    fun chatValuesOfALaterBuildDoNotResetTheRest() =
+        runBlocking {
+            storeRaw(
+                """{"onboardingComplete":true,"chat":{"textSize":"HUGE","showTimes":true,"shape":"round",""" +
+                    """"highlights":{"FIREWORKS":true,"RAIDS":false}}}""",
+            )
+            val settings = SettingsStore(dataStore).settings.first()
+            assertEquals(true, settings.onboardingComplete)
+            assertEquals(ChatSize.NORMAL, settings.chat.textSize)
+            assertEquals(true, settings.chat.showTimes)
+            assertEquals(false, settings.chat.isOn(ChatHighlight.RAIDS))
+            assertEquals(true, settings.chat.isOn(ChatHighlight.BITS))
+        }
+
+    /** So that a build with another default doesn't change what was chosen, and does change what never was. */
+    @Test
+    fun aChoiceIsSavedEvenWhenItIsTheDefault() =
+        runBlocking {
+            val store = SettingsStore(dataStore)
+            store.update { it.copy(qualityMobile = QualitySetting.AUTO, chat = it.chat.copy(showTimes = true)) }
+            store.update { it.copy(qualityMobile = QualitySetting.P480, chat = it.chat.copy(showTimes = false)) }
+            store.update { it.copy(chat = it.chat.withHighlight(ChatHighlight.BITS, true)) }
+            assertEquals(
+                """{"qualityMobile":"P480","chat":{"showTimes":false,"highlights":{"BITS":true}}}""",
+                dataStore.data.first()[stringPreferencesKey("app_settings")],
+            )
         }
 
     @Test

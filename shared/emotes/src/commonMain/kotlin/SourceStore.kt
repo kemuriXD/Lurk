@@ -77,8 +77,14 @@ internal class SourceStore(
         channel: EmoteChannel,
         probe: Boolean = false,
     ): Int {
-        val fetched = ask(source, channel, probe)
-        apply(source, channel, fetched)
+        val fetched =
+            registry.followingEdits(keyOf(source, channel)) { edits ->
+                val setBefore = setId.value
+                val answer = ask(source, channel, probe)
+                // Edits of another set say nothing about the new one.
+                apply(source, channel, answer, edits.takeIf { answer.setId == setBefore })
+                answer
+            }
         save(source, channel, fetched)
         return fetched.emotes.size
     }
@@ -153,13 +159,19 @@ internal class SourceStore(
         source: EmoteSource,
         channel: EmoteChannel,
         fetched: Fetched,
+        edits: LiveEdits? = null,
     ) {
-        val provider = if (source == EmoteSource.NATIVE) nativeProvider(channel.platform) else source.provider
-        registry.put(ProviderSet(provider, source.scope, fetched.emotes))
+        val key = keyOf(source, channel)
+        registry.put(ProviderSet(key.provider, key.scope, fetched.emotes), edits)
         shown.update { it + source }
         if (source == EmoteSource.SEVENTV_CHANNEL) setId.value = fetched.setId?.takeIf { it.isNotEmpty() }
     }
 }
+
+private fun keyOf(
+    source: EmoteSource,
+    channel: EmoteChannel,
+) = EmoteKey(if (source == EmoteSource.NATIVE) nativeProvider(channel.platform) else source.provider, source.scope)
 
 private fun nativeProvider(platform: Platform): EmoteProvider =
     when (platform) {

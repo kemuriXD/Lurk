@@ -1,5 +1,7 @@
 package io.github.kemurixd.lurk.core.storage
 
+import io.github.kemurixd.lurk.core.model.ChatSettings
+import io.github.kemurixd.lurk.core.model.HiddenPerson
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,6 +22,10 @@ data class AppSettings(
     val defaultSpeed: Float = 1f,
     val bufferProfile: BufferProfileSetting = BufferProfileSetting.BALANCED,
     val browseFilter: PlatformFilterSetting = PlatformFilterSetting.ALL,
+    val chat: ChatSettings = ChatSettings(),
+    /** The newest notices and lines of chat that somebody sent away, by ID. */
+    val dismissed: List<String> = emptyList(),
+    val hiddenPeople: List<HiddenPerson> = emptyList(),
 )
 
 /** The stored platform chip. Mirrors the feature layer's `PlatformFilter`, which core can't see. */

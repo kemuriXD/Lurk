@@ -13,7 +13,8 @@ data class ChatUiState(
     /** Whose chat this is. Null while no stream is open. */
     val channel: ChannelRef? = null,
     val rows: List<ChatRow> = emptyList(),
-    val pinned: ChatRow? = null,
+    /** What stands above the chat, in this order: the pins, a poll, a prediction and a Hype Train. */
+    val notices: List<ChatNotice> = emptyList(),
     val connection: ChatConnection = ChatConnection.NONE,
     val rules: ChatRules = ChatRules(),
     /** The picture plays at live. While it is paused or behind, others have already written more than this shows. */

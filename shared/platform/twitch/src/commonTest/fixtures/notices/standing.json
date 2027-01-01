@@ -1,0 +1,137 @@
+[
+ {
+  "data": {
+   "user": {
+    "id": "1000001",
+    "viewablePoll": {
+     "id": "10000000-0000-4000-8000-000000000201",
+     "title": "Which game next?",
+     "status": "ACTIVE",
+     "startedAt": "2026-11-07T17:58:00Z",
+     "durationSeconds": 300,
+     "choices": [
+      {
+       "id": "10000000-0000-4000-8000-000000000211",
+       "title": "The red one",
+       "votes": {
+        "total": 70
+       }
+      },
+      {
+       "id": "10000000-0000-4000-8000-000000000212",
+       "title": "The blue one",
+       "votes": {
+        "total": 45
+       }
+      }
+     ]
+    },
+    "channel": {
+     "activePredictionEvents": [],
+     "lockedPredictionEvents": [
+      {
+       "id": "10000000-0000-4000-8000-000000000220",
+       "title": "Win or lose?",
+       "status": "LOCKED",
+       "createdAt": "2026-11-07T17:59:00Z",
+       "predictionWindowSeconds": 300,
+       "outcomes": [
+        {
+         "id": "10000000-0000-4000-8000-000000000221",
+         "title": "Win",
+         "color": "BLUE",
+         "totalPoints": 14242,
+         "totalUsers": 10
+        },
+        {
+         "id": "10000000-0000-4000-8000-000000000222",
+         "title": "Lose",
+         "color": "BLUE",
+         "totalPoints": 22824,
+         "totalUsers": 5
+        }
+       ],
+       "winningOutcome": null
+      }
+     ],
+     "hypeTrain": {
+      "execution": {
+       "id": "10000000-0000-4000-8000-000000000230",
+       "expiresAt": "2026-11-07T18:04:40Z",
+       "endedAt": null,
+       "progress": {
+        "goal": 3000,
+        "progression": 1202,
+        "level": {
+         "value": 5
+        }
+       }
+      }
+     },
+     "pinnedChatMessages": {
+      "edges": [
+       {
+        "node": {
+         "id": "10000000-0000-4000-8000-000000000240",
+         "endsAt": "2026-11-07T18:20:00Z",
+         "pinnedBy": {
+          "displayName": "User_0007"
+         },
+         "pinnedMessage": {
+          "id": "10000000-0000-4000-8000-000000000241",
+          "sentAt": "2026-11-07T17:59:56Z",
+          "content": {
+           "text": "😀 @user_0004 is on PogChamp",
+           "fragments": [
+            {
+             "text": "😀 ",
+             "content": null
+            },
+            {
+             "text": "@user_0004",
+             "content": {
+              "__typename": "User"
+             }
+            },
+            {
+             "text": " is on ",
+             "content": null
+            },
+            {
+             "text": "PogChamp",
+             "content": {
+              "__typename": "Emote",
+              "id": "emotesv2_00000000000000000000000000000001"
+             }
+            }
+           ]
+          },
+          "sender": {
+           "id": "1000002",
+           "login": "user_0002",
+           "displayName": "User_0002",
+           "chatColor": "#B8D1C9",
+           "displayBadges": [
+            {
+             "setID": "moderator",
+             "version": "1"
+            },
+            {
+             "setID": "subscriber",
+             "version": "12"
+            }
+           ]
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  },
+  "extensions": {
+   "operationName": "ChatNotices"
+  }
+ }
+]

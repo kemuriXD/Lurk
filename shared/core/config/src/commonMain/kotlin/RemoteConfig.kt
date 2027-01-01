@@ -12,6 +12,7 @@ data class RemoteConfig(
     val twitch: TwitchConfig,
     val kick: KickConfig,
     val emotes: EmoteConfig,
+    val archives: ArchiveConfig = ArchiveConfig(),
     val killSwitches: Map<String, Boolean> = emptyMap(),
 )
 
@@ -25,6 +26,7 @@ data class TwitchConfig(
     val gqlUrl: String = "https://gql.twitch.tv/gql",
     val usherBase: String = "https://usher.ttvnw.net",
     val ircUrl: String = "wss://irc-ws.chat.twitch.tv:443",
+    val eventsUrl: String = "wss://hermes.twitch.tv/v1",
     /**
      * Client IDs for the anonymous browse lists, tried in order: the Android app's, then the TV app's. Twitch's
      * integrity check rejects every paged request on [gqlClientId], and these two page without it.
@@ -74,4 +76,11 @@ data class SevenTvConfig(
 data class SevenTvIncident(
     val active: Boolean = false,
     val message: String? = null,
+)
+
+/** The public chat archives, one for each service. Both answer in the format of rustlog. */
+@Serializable
+data class ArchiveConfig(
+    val twitch: String = "https://logs.ivr.fi",
+    val kick: String = "https://logs.cyex.app/kick",
 )

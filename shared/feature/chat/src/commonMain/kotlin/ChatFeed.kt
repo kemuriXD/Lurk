@@ -2,17 +2,21 @@ package io.github.kemurixd.lurk.feature.chat
 
 import io.github.kemurixd.lurk.auth.AccountState
 import io.github.kemurixd.lurk.auth.SessionRepository
-import io.github.kemurixd.lurk.chat.ChatPreferences
+import io.github.kemurixd.lurk.chat.ChatChannel
+import io.github.kemurixd.lurk.chat.ChatItem
 import io.github.kemurixd.lurk.chat.ChatSession
 import io.github.kemurixd.lurk.chat.ChatSessionFactory
 import io.github.kemurixd.lurk.chat.ChatSnapshot
 import io.github.kemurixd.lurk.chat.ConnectionState
 import io.github.kemurixd.lurk.chat.PictureReport
 import io.github.kemurixd.lurk.chat.RoomRules
+import io.github.kemurixd.lurk.chat.StandingNotices
+import io.github.kemurixd.lurk.chat.Tokenizer
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.ChannelRef
+import io.github.kemurixd.lurk.core.model.ChatMessage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.Backoff
@@ -35,8 +39,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -63,12 +69,21 @@ internal class ChatFeed(
     private val accounts: SessionRepository,
     private val sessions: ChatSessionFactory,
     private val emotes: EmoteServices,
+    private val choices: ChatChoices,
     network: NetworkStatus,
     private val dispatchers: DispatcherProvider,
+    private val clock: Clock,
     private val scope: CoroutineScope,
 ) {
     private val shown = MutableStateFlow(ChatUiState())
     val state: StateFlow<ChatUiState> = shown.asStateFlow()
+
+    /** What others may use of the chat that is open. */
+    val open = MutableStateFlow<OpenChat?>(null)
+
+    /** Whose messages [personRows] has. */
+    val person = MutableStateFlow<ChatAuthor?>(null)
+    val personRows = MutableStateFlow<List<ChatRow>>(emptyList())
 
     private val away = MutableStateFlow(false)
 
@@ -84,6 +99,7 @@ internal class ChatFeed(
         scope.launch(dispatchers.default) {
             watched.map { it.channel }.distinctUntilChanged().collectLatest { channel ->
                 loader.value = null
+                open.value = null
                 shown.value = if (channel == null) ChatUiState() else ChatUiState(channel, connection = JOINING)
                 if (channel != null) {
                     retrying.untilItWorks("Chat", lookUpBackoff(), ::sayCantConnect) { follow(channel) }
@@ -127,20 +143,31 @@ internal class ChatFeed(
         val registry = EmoteRegistry()
         val cosmetics = CosmeticsRegistry()
         val pictures = MutableStateFlow(ChannelPictures())
-        val session =
-            sessions.create(
-                channel = endpoints.channel,
-                transport = endpoints.transport,
-                history = endpoints.history,
-                emotes = registry.snapshot,
-                preferences = MutableStateFlow(ChatPreferences()),
-                selfLogin = login,
-                wanted = wanted,
-                picture = pictureOf(channel),
-            )
         val emoteLoader = emotes.loader(registry, platform.nativeEmotes)
         loader.value = emoteLoader
+        open.value =
+            OpenChat(channel, endpoints.channel.personId) { messages ->
+                val builder = RowBuilder(login)
+                messages.mapNotNull { message ->
+                    val known = registry.snapshot.value
+                    val item = ChatItem(message, Tokenizer().tokenize(message, known), null, false, known.generation)
+                    builder.row(item, pictures.value, cosmetics.state.value)
+                }
+            }
         coroutineScope {
+            val session =
+                sessions.create(
+                    channel = endpoints.channel,
+                    transport = endpoints.transport,
+                    history = endpoints.history,
+                    emotes = registry.snapshot,
+                    // Waits until they have been read, so that nothing shows that is turned off.
+                    preferences = choices.preferences.stateIn(this),
+                    selfLogin = login,
+                    wanted = wanted,
+                    picture = pictureOf(channel),
+                    notices = endpoints.notices,
+                )
             launch { session.run() }
             launch { loadEmotes(platform, endpoints, emoteLoader, emotes.updates(registry, cosmetics)) }
             launch { loadPictures(platform, endpoints, pictures) }
@@ -170,17 +197,23 @@ internal class ChatFeed(
         emotes: Flow<ChatEmotes>,
     ) {
         val atLive = watched.map { it.atLive }.distinctUntilChanged()
-        combine(session.state, pictures, cosmetics.state, atLive, emotes) { chat, known, sevenTv, live, loading ->
+        val notices = EndingNotices(clock).of(session.state.map { it.notices })
+        val beside =
+            combine(atLive, emotes, notices, choices.filter(channel.platform), person, ::Beside)
+        combine(session.state, pictures, cosmetics.state, beside) { chat, known, sevenTv, more ->
             ChatUiState(
                 channel = channel,
-                rows = builder.rows(chat.items, known, sevenTv),
-                pinned = chat.pinned?.let { builder.row(it, known, sevenTv) },
+                rows = builder.rows(chat.items, known, sevenTv, more.filter),
                 connection = chat.connectionShown(),
                 rules = chat.room.toRules(),
-                atLive = live,
-                emotes = loading,
-            )
-        }.collect { shown.value = it }
+                atLive = more.atLive,
+                emotes = more.emotes,
+                notices = more.notices.toShow(more.filter) { builder.row(it, known, sevenTv) },
+            ) to more.person?.let(builder::rowsOf).orEmpty()
+        }.collect { (state, theirs) ->
+            shown.value = state
+            personRows.value = theirs
+        }
     }
 
     private suspend fun whileWanted(block: suspend CoroutineScope.() -> Unit): Nothing =
@@ -192,8 +225,7 @@ internal class ChatFeed(
         loader: EmoteLoader,
         updates: SevenTvEventClient,
     ) {
-        // Only Twitch counts channels and people alike.
-        val userId = if (platform.id == Platform.TWITCH) endpoints.channel.channelId else endpoints.channel.userId
+        val userId = endpoints.channel.personId
         val channel = EmoteChannel(platform.id, endpoints.channel.channelId, userId)
         whileWanted {
             if (userId != null) {
@@ -234,6 +266,28 @@ internal class ChatFeed(
         fun pictureBackoff() = Backoff(base = 2.seconds, max = 5.minutes)
     }
 }
+
+/**
+ * The chat of [ref]. [userId] is the number of the person whose channel it is, when it is known. [rowsOf] draws
+ * messages from elsewhere like those of this chat.
+ */
+internal class OpenChat(
+    val ref: ChannelRef,
+    val userId: String?,
+    val rowsOf: (List<ChatMessage>) -> List<ChatRow>,
+)
+
+/** Only Twitch counts channels and people alike. */
+private val ChatChannel.personId: String? get() = if (platform == Platform.TWITCH) channelId else userId
+
+/** What chat shows besides its messages, and what decides about it. */
+private class Beside(
+    val atLive: Boolean,
+    val emotes: ChatEmotes,
+    val notices: StandingNotices,
+    val filter: ChatFilter,
+    val person: ChatAuthor?,
+)
 
 private fun ChatSnapshot.connectionShown(): ChatConnection =
     when (connection) {

@@ -2,9 +2,12 @@ package io.github.kemurixd.lurk.feature.chat
 
 import io.github.kemurixd.lurk.auth.SessionRepository
 import io.github.kemurixd.lurk.chat.ChatChannel
+import io.github.kemurixd.lurk.chat.ChatEvent
 import io.github.kemurixd.lurk.chat.ChatHistorySource
 import io.github.kemurixd.lurk.chat.ChatSessionFactory
 import io.github.kemurixd.lurk.chat.ChatTransport
+import io.github.kemurixd.lurk.chat.NoticeSource
+import io.github.kemurixd.lurk.chat.NoticeUpdate
 import io.github.kemurixd.lurk.chat.PictureReport
 import io.github.kemurixd.lurk.chat.Tokenizer
 import io.github.kemurixd.lurk.core.common.LurkError
@@ -13,6 +16,7 @@ import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import io.github.kemurixd.lurk.core.model.Channel
 import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.network.Backoff
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.network.createHttpClient
 import io.github.kemurixd.lurk.core.storage.CacheStore
@@ -27,6 +31,7 @@ import io.github.kemurixd.lurk.emotes.seventv.SevenTvEventClient
 import io.github.kemurixd.lurk.feature.testing.FakeStreamingPlatform
 import io.github.kemurixd.lurk.feature.testing.InMemorySecureStore
 import io.github.kemurixd.lurk.feature.testing.TestDispatchers
+import io.github.kemurixd.lurk.feature.testing.inMemorySettingsStore
 import io.github.kemurixd.lurk.platform.api.ChatEndpoints
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
@@ -47,6 +52,8 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.datetime.TimeZone
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -88,6 +95,24 @@ internal class OnOffNetwork : NetworkStatus {
     override val isMetered = MutableStateFlow(false)
 }
 
+/** The test says what stands above the chat that is open. */
+internal class Notices : NoticeSource {
+    private var updates = Frames<NoticeUpdate>(Frames.UNLIMITED)
+
+    override fun updates(): Flow<NoticeUpdate> {
+        updates = Frames(Frames.UNLIMITED)
+        return updates.consumeAsFlow()
+    }
+
+    fun stands(vararg events: ChatEvent) {
+        updates.trySend(NoticeUpdate.Standing(events.toList()))
+    }
+
+    fun changes(event: ChatEvent) {
+        updates.trySend(NoticeUpdate.Changed(event))
+    }
+}
+
 /** The real [ChatFeed], session and emote services, over fake services and on the test's clock. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatRig(
@@ -100,6 +125,8 @@ internal class ChatRig(
         }
     val watched = MutableStateFlow(Watched())
     val network = OnOffNetwork()
+    val store = inMemorySettingsStore()
+    val notices = Notices()
 
     /** Chat shows as it comes for a channel without one here. */
     val pictures = mutableMapOf<ChannelRef, Flow<PictureReport>>()
@@ -116,6 +143,10 @@ internal class ChatRig(
     var emoteReply: (url: String) -> String? = { null }
     val emoteRequests = mutableListOf<String>()
 
+    /** What the chat archives answer by address. */
+    var archiveReply: suspend (url: String) -> Pair<HttpStatusCode, String> = { HttpStatusCode.NotFound to "Not found" }
+    val archiveRequests = mutableListOf<String>()
+
     /** How often 7TV's live updates were connected to. */
     var updatesAsked = 0
 
@@ -130,6 +161,7 @@ internal class ChatRig(
                 transport = transport(channel),
                 history = history?.let { answer -> ChatHistorySource { answer() } },
                 sender = null,
+                notices = notices,
             )
         }
     }
@@ -157,6 +189,11 @@ internal class ChatRig(
                     dispatcher = dispatchers.io
                     addHandler { request ->
                         val url = request.url.toString()
+                        if ("//logs." in url) {
+                            archiveRequests += url
+                            val (status, body) = archiveReply(url)
+                            return@addHandler respond(body, status)
+                        }
                         emoteRequests += url
                         respond(emoteReply(url) ?: emptyReply(url), HttpStatusCode.OK)
                     }
@@ -197,10 +234,13 @@ internal class ChatRig(
                 registry,
                 cosmetics,
                 dispatchers,
+                // A wait of nothing at all would ask again at once.
+                backoff = Backoff(base = 1.seconds, max = 30.seconds, random = Random(1)),
                 time = test.testScheduler.timeSource,
             )
         }
 
+    val choices = ChatChoices(store, dispatchers, scope)
     val feed =
         ChatFeed(
             watched = watched,
@@ -209,10 +249,14 @@ internal class ChatRig(
             accounts = SessionRepository(InMemorySecureStore(), emptyList(), scope),
             sessions = ChatSessionFactory(Tokenizer(), dispatchers, clock, network, test.testScheduler.timeSource),
             emotes = services,
+            choices = choices,
             network = network,
             dispatchers = dispatchers,
+            clock = clock,
             scope = scope,
         )
+    val card =
+        PersonCard(feed, listOf(twitch, kick), ChatArchive(http, config), choices, dispatchers, scope, TimeZone.UTC)
     val state: ChatUiState get() = feed.state.value
     val ids: List<String> get() = state.rows.map { it.id }
 

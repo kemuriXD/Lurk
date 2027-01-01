@@ -10,6 +10,8 @@ data class ChatUser(
     val displayName: String,
     val color: String? = null,
     val badges: List<Badge> = emptyList(),
+    /** The login of their own channel where it can differ from [login], as on Kick. */
+    val channelLogin: String? = null,
 )
 
 /** An emote the platform marked up itself. Indices are UTF-16 offsets into [ChatMessage.text]; [end] is exclusive. */

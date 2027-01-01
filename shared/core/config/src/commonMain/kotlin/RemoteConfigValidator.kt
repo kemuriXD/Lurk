@@ -24,6 +24,8 @@ object RemoteConfigValidator {
             requireHttps("kick.webApiBase", c.kick.webApiBase)
             requireHttps("kick.searchApiBase", c.kick.searchApiBase)
             requireHttps("kick.siteBase", c.kick.siteBase)
+            requireHttps("archives.twitch", c.archives.twitch)
+            requireHttps("archives.kick", c.archives.kick)
             requirePositive("emotes.sevenTv.timeoutMs", c.emotes.sevenTv.timeoutMs)
             requirePositive("emotes.sevenTv.hedgeAfterMs", c.emotes.sevenTv.hedgeAfterMs)
             c.kick.publicChannelTemplates.forEach { template ->

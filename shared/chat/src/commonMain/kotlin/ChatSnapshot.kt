@@ -1,8 +1,12 @@
 package io.github.kemurixd.lurk.chat
 
 import io.github.kemurixd.lurk.core.model.ChatMessage
+import io.github.kemurixd.lurk.core.model.HypeTrain
 import io.github.kemurixd.lurk.core.model.MessagePart
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.model.Poll
+import io.github.kemurixd.lurk.core.model.Prediction
+import kotlin.time.Instant
 
 /** The channel a [ChatSession] is joined to. Kick logins are lowercase. */
 data class ChatChannel(
@@ -42,10 +46,27 @@ data class RoomRules(
     val subscribersOnly: Boolean = false,
 )
 
-/** An immutable view of a chat room: the buffered [items], oldest first, the [pinned] message and the connection. */
+/** A pinned message. [by] is who pinned it. It stays until it is taken down when [endsAt] is null. */
+data class Pin(
+    val id: String,
+    val item: ChatItem,
+    val by: String? = null,
+    val endsAt: Instant? = null,
+)
+
+/** What stands above the chat. [paid] are the messages somebody paid for to stay, newest last. */
+data class StandingNotices(
+    val pin: Pin? = null,
+    val paid: List<Pin> = emptyList(),
+    val poll: Poll? = null,
+    val prediction: Prediction? = null,
+    val train: HypeTrain? = null,
+)
+
+/** A chat room at one moment: the buffered [items], oldest first, what stands above them, and the connection. */
 data class ChatSnapshot(
     val items: List<ChatItem>,
-    val pinned: ChatItem?,
+    val notices: StandingNotices,
     val connection: ConnectionState,
     val room: RoomRules = RoomRules(),
 )

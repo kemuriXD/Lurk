@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.feature.chat
 
 import io.github.kemurixd.lurk.chat.Motion
 import io.github.kemurixd.lurk.chat.PictureReport
+import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.emotes.EmoteLoader
 import io.github.kemurixd.lurk.emotes.EmoteRegistry
@@ -18,20 +19,23 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.datetime.TimeZone
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
+import kotlin.time.Clock
 
 /**
  * Binds [ChatViewModel] over one app-wide feed on the app scope (`named("appScope")`). Needs the chat, emotes, player,
- * auth and network modules and the app's `List<StreamingPlatform>`.
+ * auth, storage and network modules and the app's `List<StreamingPlatform>`.
  */
 val featureChatModule: Module =
     module {
         single<EmoteServices> { KoinEmoteServices(this) }
+        single { ChatChoices(get(), get(), get(named("appScope"))) }
         single {
             ChatFeed(
                 watched = get<NowPlaying>().watched(),
@@ -40,12 +44,18 @@ val featureChatModule: Module =
                 accounts = get(),
                 sessions = get(),
                 emotes = get(),
+                choices = get(),
                 network = get(),
                 dispatchers = get(),
+                clock = Clock.System,
                 scope = get(named("appScope")),
             )
         }
-        viewModel { ChatViewModel(get()) }
+        single { ChatArchive(get(), get<RemoteConfigRepository>().config) }
+        single {
+            PersonCard(get(), get(), get(), get(), get(), get(named("appScope")), TimeZone.currentSystemDefault())
+        }
+        viewModel { ChatViewModel(get(), get(), get()) }
     }
 
 private class KoinEmoteServices(

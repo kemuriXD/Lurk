@@ -83,7 +83,7 @@ object TwitchEventMapper {
         )
     }
 
-    /** PRIVMSG keeps the tags the renderer reads; USERNOTICE keeps `msg-id` and every `msg-param-*`. */
+    /** PRIVMSG keeps the tags the renderer reads; USERNOTICE keeps what kind it is and every `msg-param-*`. */
     private fun keptTags(
         tags: Map<String, String>,
         isChat: Boolean,
@@ -91,7 +91,7 @@ object TwitchEventMapper {
         if (isChat) {
             tags.filterKeys { it in privmsgTags }
         } else {
-            tags.filterKeys { it == "msg-id" || it.startsWith(MSG_PARAM_PREFIX) }
+            tags.filterKeys { it == "msg-id" || it == "source-msg-id" || it.startsWith(MSG_PARAM_PREFIX) }
         }
 
     private fun sender(msg: IrcMessage): ChatUser? {
@@ -131,7 +131,6 @@ object TwitchEventMapper {
  */
 internal object TwitchEmotes {
     private val log = Logger.withTag("TwitchEmotes")
-    private val scales = listOf(1 to "1.0", 2 to "2.0", 4 to "3.0")
 
     /** UTF-16 spans sorted by start. A range that is malformed, out of bounds or overlaps an earlier one is skipped. */
     fun spans(
@@ -157,7 +156,7 @@ internal object TwitchEmotes {
             if (accepted.any { start < it.end && it.start < end }) {
                 log.d { "Skipping overlapping emote range" }
             } else {
-                accepted += NativeEmoteSpan(start, end, emote(id, text.substring(start, end)))
+                accepted += NativeEmoteSpan(start, end, twitchEmote(id, text.substring(start, end)))
             }
         }
         return accepted.sortedBy { it.start }
@@ -187,19 +186,22 @@ internal object TwitchEmotes {
         offsets += text.length
         return offsets.toIntArray()
     }
-
-    private fun emote(
-        id: String,
-        name: String,
-    ): Emote =
-        Emote(
-            id = id,
-            name = name,
-            provider = EmoteProvider.TWITCH,
-            scope = EmoteScope.GLOBAL,
-            images =
-                scales.map { (scale, size) ->
-                    EmoteImage(scale, "https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/$size")
-                },
-        )
 }
+
+private val SCALES = listOf(1 to "1.0", 2 to "2.0", 4 to "3.0")
+
+/** An emote of Twitch's own, which it gives with the message. */
+fun twitchEmote(
+    id: String,
+    name: String,
+): Emote =
+    Emote(
+        id = id,
+        name = name,
+        provider = EmoteProvider.TWITCH,
+        scope = EmoteScope.GLOBAL,
+        images =
+            SCALES.map { (scale, size) ->
+                EmoteImage(scale, "https://static-cdn.jtvnw.net/emoticons/v2/$id/default/dark/$size")
+            },
+    )

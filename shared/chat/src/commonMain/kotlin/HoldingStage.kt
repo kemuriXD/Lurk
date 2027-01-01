@@ -24,7 +24,8 @@ internal object ChatTiming {
  * - While the picture stands still, so does chat. When it jumps, everything up to its new date is due together.
  * - Dates that are wrong are put right by [StreamDates]. Without any, a message waits for [usual].
  * - No message waits for longer than [longest] of moving picture, and no more than [most] are held.
- * - Only messages wait. A deletion goes on at once, for what is shown, and takes what is held with it.
+ * - Only messages wait, and the results of polls and predictions. A deletion goes on at once, for what is shown, and
+ *   takes what is held with it.
  *
  * Not safe for use from two threads at once.
  */
@@ -33,14 +34,17 @@ internal class HoldingStage(
     private val longest: Duration = 60.seconds,
     private val most: Int = 3000,
     private val stopsWhilePaused: Boolean = ChatTiming.STOPS_WHILE_PAUSED,
+    private val resultsWait: Boolean = ChatTiming.POLL_RESULTS_WAIT,
 ) {
     /** [time] is null when neither the message nor anything before it said what time it is. */
     private class Held(
-        val event: ChatEvent.Message,
+        val event: ChatEvent,
         val time: Instant?,
         val since: Duration,
         val movedBefore: Duration,
-    )
+    ) {
+        val message: ChatMessage? get() = (event as? ChatEvent.Message)?.message
+    }
 
     private class Picture(
         val date: Instant?,
@@ -51,6 +55,7 @@ internal class HoldingStage(
     private val dates = StreamDates()
     private val held = ArrayDeque<Held>()
     private val ids = HashSet<String>()
+    private val announced = Announced()
     private var picture: Picture? = null
 
     /** For how long the picture has moved, up to when [picture] was set. */
@@ -98,9 +103,27 @@ internal class HoldingStage(
                 ChatEvent.ChatCleared -> drop { true }
                 else -> Unit
             }
-            if (event !is ChatEvent.Message) atOnce += event
+            when {
+                event is ChatEvent.Message -> Unit
+                event.hasResults && resultsWait -> holdResults(event, now)?.let { atOnce += it }
+                else -> atOnce += event
+            }
         }
         return atOnce
+    }
+
+    /**
+     * Holds the votes, and gives the poll without them when it is new. One that is gone goes after its results. They
+     * don't say of what time they are, so that is when they came.
+     */
+    private fun holdResults(
+        event: ChatEvent,
+        now: Duration,
+    ): ChatEvent? {
+        val first = announced.firstWordOf(event)
+        if (event.isGone && held.none { it.event::class == event::class }) return event
+        held += Held(event, dates.serviceTime(now), now, movedBy(now))
+        return first
     }
 
     /** What is to be shown by [now], in the order it came. Everything is given out once. */
@@ -114,13 +137,13 @@ internal class HoldingStage(
             val isDue =
                 when {
                     tooMany-- > 0 -> true
-                    shown == null && item.event.message.historical -> true
+                    shown == null && item.message?.historical == true -> true
                     shown == null || item.time == null -> !standsStill && now - item.since >= usual
                     else -> item.time <= shown || movedByNow - item.movedBefore >= longest
                 }
             if (isDue) {
                 result += item.event
-                ids -= item.event.message.id
+                item.message?.let { ids -= it.id }
             }
             isDue
         }
@@ -187,7 +210,10 @@ internal class HoldingStage(
     }
 
     private fun drop(which: (ChatMessage) -> Boolean) {
-        held.removeAll { item -> which(item.event.message).also { if (it) ids -= item.event.message.id } }
+        held.removeAll { item ->
+            val message = item.message
+            (message != null && which(message)).also { if (it) ids -= message!!.id }
+        }
     }
 
     private companion object {

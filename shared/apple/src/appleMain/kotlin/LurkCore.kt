@@ -18,6 +18,7 @@ import io.github.kemurixd.lurk.feature.browse.LIVE_NOW
 import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
 import io.github.kemurixd.lurk.feature.browse.browseModule
+import io.github.kemurixd.lurk.feature.chat.ChatViewModel
 import io.github.kemurixd.lurk.feature.chat.featureChatModule
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
 import io.github.kemurixd.lurk.feature.player.playerModule
@@ -43,8 +44,8 @@ import org.koin.dsl.koinApplication
  * [tv] is true on Apple TV: lists there keep every channel in its place, and the player's controls stay longer.
  * Sign-ins are kept in [secureStore], or in the Keychain when it is null.
  *
- * Make it and call it on the main thread, and nothing after [close]. [topLive], [spotlight] and [watch] return the
- * same one every time.
+ * Make it and call it on the main thread, and nothing after [close]. [topLive], [spotlight], [watch] and
+ * [chat] return the same one every time.
  */
 class LurkCore internal constructor(
     private val tv: Boolean,
@@ -112,6 +113,9 @@ class LurkCore internal constructor(
                 dispatchers = koin.get(),
             )
         }
+
+    /** The chat of the stream that [watch] has open. It connects only while somebody collects its state. */
+    fun chat(): ChatViewModel = kept("chat") { koin.get() }
 
     private inline fun <reified T : ViewModel> kept(
         name: String,

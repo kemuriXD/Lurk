@@ -4,7 +4,6 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
-import io.github.kemurixd.lurk.feature.chat.ChatViewModel
 import io.github.kemurixd.lurk.feature.player.EngineState
 import io.github.kemurixd.lurk.feature.player.PlayerEngine
 import io.github.kemurixd.lurk.feature.player.WatchIntent
@@ -76,13 +75,14 @@ class LurkCoreTest {
             val state = core.topLive().state
             core.spotlight()
             core.watch()
+            core.chat()
             val seen = mutableListOf<TopLiveUiState>()
             val collector = backgroundScope.launch { state.collect { seen += it } }
             runCurrent()
             assertTrue(collector.isActive)
             assertTrue(seen.isNotEmpty())
             assertTrue(requests > 0, "the first pages should be loading")
-            assertEquals(4, core.jobs.size)
+            assertEquals(5, core.jobs.size)
 
             core.close()
             // The saved settings are read on a real thread, so a job caught at that may take a moment to end.
@@ -270,11 +270,12 @@ class LurkCoreTest {
             assertSame(core.topLive(), core.topLive())
             assertSame(core.spotlight(), core.spotlight())
             assertSame(core.watch(), core.watch())
+            assertSame(core.chat(), core.chat())
             assertSame<PlayerEngine>(core.player, core.koin.get())
             core.close()
         }
 
-    /** Nothing shows chat yet, so a stream must not connect to it. */
+    /** A stream alone must not connect to its chat. */
     @Test
     fun chatIsReadyButWaitsForSomebodyToLook() =
         runTest {
@@ -286,7 +287,7 @@ class LurkCoreTest {
                 }
             core.watch().onIntent(WatchIntent.Open(WATCHED))
             runCurrent()
-            val chat = core.koin.get<ChatViewModel>()
+            val chat = core.chat()
             runCurrent()
             assertEquals(
                 WATCHED.channel,

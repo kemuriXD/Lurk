@@ -57,9 +57,13 @@ class ChatModelTest {
             setOf(
                 HighlightType.TWITCH_SUB,
                 HighlightType.TWITCH_ANNOUNCEMENT,
+                HighlightType.TWITCH_RAID,
+                HighlightType.TWITCH_CHARITY,
+                HighlightType.TWITCH_SHARED_CHAT,
                 HighlightType.KICK_SUB,
                 HighlightType.KICKS_GIFT,
                 HighlightType.KICK_HOST,
+                HighlightType.KICK_CHAT_MOVING,
                 HighlightType.TWITCH_CHEER,
                 HighlightType.MENTION,
                 HighlightType.KICK_PINNED,

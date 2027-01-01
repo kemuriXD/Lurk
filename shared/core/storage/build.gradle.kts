@@ -17,6 +17,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":shared:core:common"))
+            api(project(":shared:core:model"))
             api(libs.sqldelight.runtime)
             api(libs.datastore.preferences.core)
         }

@@ -194,6 +194,7 @@ internal class Rig(
     selfLogin: String? = null,
     emotes: StateFlow<EmoteSnapshot>? = null,
     picture: Flow<PictureReport>? = null,
+    notices: NoticeSource? = null,
 ) {
     val wanted = MutableStateFlow(true)
     val network = OnOffNetwork()
@@ -217,6 +218,7 @@ internal class Rig(
             network = network,
             picture = picture,
             time = scope.testScheduler.timeSource,
+            notices = notices,
             batchInterval = if (picture == null) 1.seconds else 250.milliseconds,
         )
 
@@ -231,6 +233,13 @@ internal class Rig(
             }
         }
         scope.backgroundScope.launch { session.run() }
+        scope.runCurrent()
+        return this
+    }
+
+    /** The server answers the new connection, which has the history fetched. */
+    fun greet(): Rig {
+        transport.last.send("{}")
         scope.runCurrent()
         return this
     }

@@ -23,8 +23,8 @@ kotlin {
                     moduleName = "LurkSharedFeatureCommon"
                     visibility = SwiftExportVisibility.EXPOSED
                 }
-                // The playback module's signatures reach the platforms, and through them chat. Nothing in Swift uses chat yet,
-                // and the bridge generated for its sender doesn't compile.
+                // The playback module's signatures reach the platforms, and through them chat. Swift only gets
+                // the rows of the chat feature, and the bridge generated for its sender doesn't compile.
                 configure(project(":shared:chat")) { visibility = SwiftExportVisibility.HIDDEN }
                 // Only the playback module's own wiring mentions it.
                 configure(libs.koin.core) { visibility = SwiftExportVisibility.HIDDEN }

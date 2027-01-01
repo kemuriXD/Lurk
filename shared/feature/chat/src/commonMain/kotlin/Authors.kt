@@ -32,6 +32,7 @@ internal fun authorOf(
         color = NameColors.of(user.color, user.login),
         badges = badges + listOfNotNull(sevenTvBadge?.let { badge(it.setId, it.title, it.imageUrl) }),
         paint = paint,
+        channelLogin = user.channelLogin ?: user.login,
     )
 }
 

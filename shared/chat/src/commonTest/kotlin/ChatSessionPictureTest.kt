@@ -100,7 +100,7 @@ class ChatSessionPictureTest {
     fun historyFromBeforeThePictureIsThereAtOnce() =
         runTest {
             val history = FakeHistory({ recentMessages(privmsg(-60), privmsg(-30)) })
-            val rig = Rig(this, history = history, picture = picture).start()
+            val rig = Rig(this, history = history, picture = picture).start().greet()
             assertEquals(listOf("m--60", "m--30"), rig.ids)
         }
 
