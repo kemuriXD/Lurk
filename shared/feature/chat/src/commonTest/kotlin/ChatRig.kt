@@ -5,6 +5,7 @@ import io.github.kemurixd.lurk.chat.ChatChannel
 import io.github.kemurixd.lurk.chat.ChatHistorySource
 import io.github.kemurixd.lurk.chat.ChatSessionFactory
 import io.github.kemurixd.lurk.chat.ChatTransport
+import io.github.kemurixd.lurk.chat.PictureReport
 import io.github.kemurixd.lurk.chat.Tokenizer
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.LurkException
@@ -34,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.emitAll
@@ -97,6 +99,9 @@ internal class ChatRig(
         }
     val watched = MutableStateFlow(Watched())
     val network = OnOffNetwork()
+
+    /** Chat shows as it comes for a channel without one here. */
+    val pictures = mutableMapOf<ChannelRef, Flow<PictureReport>>()
 
     /** Every connection made, in order. */
     val lines = mutableListOf<Line>()
@@ -188,9 +193,10 @@ internal class ChatRig(
     val feed =
         ChatFeed(
             watched = watched,
+            pictureOf = { pictures[it] },
             platforms = listOf(twitch, kick),
             accounts = SessionRepository(InMemorySecureStore(), emptyList(), scope),
-            sessions = ChatSessionFactory(Tokenizer(), dispatchers, clock, network),
+            sessions = ChatSessionFactory(Tokenizer(), dispatchers, clock, network, test.testScheduler.timeSource),
             emotes = services,
             network = network,
             dispatchers = dispatchers,

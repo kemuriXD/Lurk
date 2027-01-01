@@ -7,6 +7,7 @@ import io.github.kemurixd.lurk.chat.ChatSession
 import io.github.kemurixd.lurk.chat.ChatSessionFactory
 import io.github.kemurixd.lurk.chat.ChatSnapshot
 import io.github.kemurixd.lurk.chat.ConnectionState
+import io.github.kemurixd.lurk.chat.PictureReport
 import io.github.kemurixd.lurk.chat.RoomRules
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkException
@@ -55,6 +56,7 @@ internal data class Watched(
 @Suppress("LongParameterList")
 internal class ChatFeed(
     private val watched: Flow<Watched>,
+    private val pictureOf: (ChannelRef) -> Flow<PictureReport>?,
     private val platforms: List<StreamingPlatform>,
     private val accounts: SessionRepository,
     private val sessions: ChatSessionFactory,
@@ -123,6 +125,7 @@ internal class ChatFeed(
                 preferences = MutableStateFlow(ChatPreferences()),
                 selfLogin = login,
                 wanted = wanted,
+                picture = pictureOf(channel),
             )
         coroutineScope {
             launch { session.run() }

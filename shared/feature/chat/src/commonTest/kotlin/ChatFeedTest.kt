@@ -1,5 +1,7 @@
 package io.github.kemurixd.lurk.feature.chat
 
+import io.github.kemurixd.lurk.chat.Motion
+import io.github.kemurixd.lurk.chat.PictureReport
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
@@ -7,6 +9,7 @@ import io.github.kemurixd.lurk.core.model.Badge
 import io.github.kemurixd.lurk.feature.testing.testChannel
 import io.github.kemurixd.lurk.platform.api.BadgeSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -278,5 +281,31 @@ class ChatFeedTest {
             rig.wait()
             assertEquals(ChatRules(slowSeconds = 5, emotesOnly = true), rig.state.rules)
             assertNull(rig.state.pinned)
+        }
+
+    @Test
+    fun messagesWaitForThePictureAndNotForTheNextChannel() =
+        runTest {
+            val rig = ChatRig(this)
+            val picture = MutableStateFlow<PictureReport>(PictureReport.Shown(EPOCH - 8.seconds, Motion.PAUSED))
+            rig.pictures[A] = picture
+            rig.look()
+            rig.openStream(A)
+            rig.open.single().say(1)
+            rig.wait(30.seconds)
+            assertEquals(emptyList(), rig.ids)
+            picture.value = PictureReport.Shown(EPOCH, Motion.MOVING)
+            rig.wait(1.seconds)
+            assertEquals(listOf("streamer_a-1"), rig.ids)
+
+            picture.value = PictureReport.Shown(EPOCH, Motion.PAUSED)
+            rig.open.single().say(2, at = EPOCH + 30.seconds)
+            rig.wait(1.seconds)
+            rig.openStream(B)
+            rig.open.single().say(1)
+            picture.value = PictureReport.Shown(EPOCH + 60.seconds, Motion.MOVING)
+            rig.wait(10.seconds)
+            assertEquals(listOf("streamer_b-1"), rig.ids)
+            assertTrue(rig.seen.none { state -> state.rows.any { it.id == "streamer_a-2" } })
         }
 }

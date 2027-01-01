@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.feature.chat
 
 import io.github.kemurixd.lurk.auth.SessionRepository
 import io.github.kemurixd.lurk.chat.ChatChannel
+import io.github.kemurixd.lurk.chat.ChatSessionFactory
 import io.github.kemurixd.lurk.chat.chatModule
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkError
@@ -42,15 +43,18 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.test.testTimeSource
 import org.koin.core.Koin
 import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
@@ -60,6 +64,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 private const val MASTER = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nhttps://playback.example/video.m3u8\n"
 
@@ -70,6 +75,7 @@ class FeatureChatModuleTest {
     private val twitch = FakeStreamingPlatform(Platform.TWITCH)
     private var connections = 0
     private var open = 0
+    private val line = Line(A.login)
     private val requests = mutableListOf<String>()
 
     @AfterTest
@@ -125,6 +131,38 @@ class FeatureChatModuleTest {
             }
         }
 
+    @Test
+    fun messagesComeOutWithTheRealPicture() =
+        runTest {
+            withApp {
+                watch(this)
+                val model = get<ChatViewModel>()
+                backgroundScope.launch { model.state.collect {} }
+                runCurrent()
+                engine.showPlayhead(EPOCH - 8.seconds)
+                line.say(1, at = EPOCH)
+                // The engine says every second where it is, 8 s behind.
+                for (second in 1..7) {
+                    advanceTimeBy(1.seconds)
+                    engine.showPlayhead(EPOCH - 8.seconds + second.seconds)
+                }
+                runCurrent()
+                assertEquals(
+                    emptyList(),
+                    model.state.value.rows
+                        .map { it.id },
+                )
+                advanceTimeBy(1.seconds)
+                engine.showPlayhead(EPOCH)
+                advanceTimeBy(1.seconds)
+                assertEquals(
+                    listOf("${A.login}-1"),
+                    model.state.value.rows
+                        .map { it.id },
+                )
+            }
+        }
+
     private fun TestScope.watch(app: Koin) {
         app.get<NowPlaying>().open(testStream(Platform.TWITCH, login = A.login))
         runCurrent()
@@ -143,7 +181,7 @@ class FeatureChatModuleTest {
                         connections++
                         open++
                         try {
-                            awaitCancellation()
+                            emitAll(line.frames.receiveAsFlow())
                         } finally {
                             open--
                         }
@@ -162,6 +200,9 @@ class FeatureChatModuleTest {
                     playerModule,
                     emotesModule,
                     chatModule,
+                    module {
+                        single { ChatSessionFactory(get(), get(), Clock.System, get(), testTimeSource) }
+                    },
                     featureChatModule,
                 )
             }
