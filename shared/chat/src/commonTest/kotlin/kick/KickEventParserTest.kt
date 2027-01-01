@@ -164,6 +164,19 @@ class KickEventParserTest {
         assertEquals(emptyList(), m.sender?.badges)
     }
 
+    @Test
+    fun aNewPredictionIsThereBeforeAnybodyBets() {
+        val data =
+            """{\"prediction\":{\"id\":\"p1\",\"channel_id\":7,\"title\":\"Will it?\",\"state\":\"ACTIVE\",""" +
+                """\"outcomes\":[{\"id\":\"o1\",\"title\":\"Yes\",\"total_vote_amount\":0,\"vote_count\":0}],""" +
+                """\"duration\":300,\"created_at\":\"2026-11-07T18:00:00Z\"}}"""
+        val frame =
+            """{"push":{"channel":"predictions-channel-7","pub":{"data":{"event":"PredictionCreated",""" +
+                """"data":"$data"}}}}"""
+        val changed = assertIs<ChatEvent.PredictionChanged>(KickEventParser.parseFrame(frame).single())
+        assertEquals("p1" to PredictionState.OPEN, changed.prediction?.let { it.id to it.state })
+    }
+
     private fun chatFrame(innerEscaped: String): String =
         """{"push":{"channel":"chatrooms.7.v2","pub":{"data":{"event":"App\\Events\\ChatMessageEvent",""" +
             """"data":"$innerEscaped"}}}}"""

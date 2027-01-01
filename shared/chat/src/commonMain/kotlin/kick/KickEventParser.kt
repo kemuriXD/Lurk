@@ -96,7 +96,7 @@ object KickEventParser {
                 ChatEvent.Unpinned(null)
             }
 
-            "PredictionUpdated" -> {
+            "PredictionCreated", "PredictionUpdated" -> {
                 payload.obj("prediction")?.let(KickNotices::prediction)?.let(ChatEvent::PredictionChanged)
             }
 
