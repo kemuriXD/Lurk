@@ -58,6 +58,37 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// Each jump to live lands somewhere else. Chat and the next pause count on this one.
+        @Test func pausesEndAtTheDistanceFromBefore() async throws {
+            try await loadAndPlay(1)
+            let stream = try #require(player.current)
+            func distance() throws -> Double { Date().timeIntervalSince(try #require(stream.item.currentDate())) }
+            let before = try distance()
+            for _ in 1...3 {
+                player.pause()
+                try await Task.sleep(for: .seconds(1.5))
+                #expect(try distance() > before + 1)
+                player.seekBehindLive(seconds: before)
+                player.play()
+                try await until("plays") { stream.player.timeControlStatus == .playing }
+                try await aMoment()
+                #expect(abs(try distance() - before) < 0.4)
+            }
+            #expect(engine.refusals.isEmpty)
+            player.unload()
+        }
+
+        @Test func aPlaceThatIsNotThereYetIsLive() async throws {
+            try await loadAndPlay(1)
+            let stream = try #require(player.current)
+            player.pause()
+            player.seekBehindLive(seconds: -100)
+            player.play()
+            try await until("plays") { stream.player.timeControlStatus == .playing }
+            #expect(engine.refusals.isEmpty)
+            player.unload()
+        }
+
         /// Nothing of where it was paused is to be seen or heard, and it isn't a pause by the system.
         @Test func aPlayDuringAJumpWaitsUntilItIsThere() async throws {
             try await loadAndPlay(1)

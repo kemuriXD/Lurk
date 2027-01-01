@@ -27,6 +27,12 @@ interface ApplePlayer {
     /** A jump that doesn't get there is reported with [ApplePlayerEngine.onJumpRefused], unless a newer one runs. */
     fun seekToLive()
 
+    /**
+     * A jump to exactly [seconds] behind live, by the dates of the stream as the delay is. To live if that can't be
+     * had. Otherwise as [seekToLive], which lands up to 2 s nearer or further away each time.
+     */
+    fun seekBehindLive(seconds: Double)
+
     /** How many seconds before the playlist's end to play from now on; null leaves it to AVPlayer. */
     fun setBehindLive(seconds: Double?)
 

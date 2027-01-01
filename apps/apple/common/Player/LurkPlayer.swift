@@ -149,11 +149,6 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
         update(current)
     }
 
-    func seekToLive() {
-        guard let current, !current.isOver else { return }
-        current.seekToLive { [engine, id = current.id] in engine.onJumpRefused(id: id) }
-    }
-
     func setBehindLive(seconds: Double?) {
         current?.setBehindLive(seconds)
     }
@@ -341,6 +336,17 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 }
 
 // MARK: The system
+
+extension LurkPlayer {
+    func seekToLive() { jump { _ in nil } }
+
+    func seekBehindLive(seconds: Double) { jump { [now] in $0.place(behindLive: seconds, now: now()) } }
+
+    private func jump(to place: (LoadedStream) -> CMTime?) {
+        guard let current, !current.isOver else { return }
+        current.seekToLive(place: place(current)) { [engine, id = current.id] in engine.onJumpRefused(id: id) }
+    }
+}
 
 extension LurkPlayer {
     private func handle(_ event: SystemEvent) {

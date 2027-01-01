@@ -125,14 +125,15 @@ final class LoadedStream {
     /// The program date on screen. There is none while a jump runs: the picture is still the one from before.
     var dateOnScreen: Date? { seeks == 0 ? item.currentDate() : nil }
 
-    /// `refused` if AVPlayer doesn't get there. It does that after a long pause, and then with every jump.
-    func seekToLive(refused: @escaping @MainActor () -> Void) {
+    /// To `place`, or without one to live. `refused` if AVPlayer doesn't get there. It does that after a long pause,
+    /// and then with every jump.
+    func seekToLive(place: CMTime? = nil, refused: @escaping @MainActor () -> Void) {
         // AVFoundation ends the app over a seek before the item is ready. It starts at live anyway.
         guard item.status == .readyToPlay else { return }
         // It jumps anyway, and then to the distance asked for last.
         if let distance = waitingDistance { setDistance(distance) }
         seeks += 1
-        item.seek(to: .positiveInfinity) { [weak self] isThere in
+        let isThere: @Sendable (Bool) -> Void = { [weak self] isThere in
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.seeks -= 1
@@ -145,6 +146,24 @@ final class LoadedStream {
                 }
             }
         }
+        if let place {
+            item.seek(to: place, toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: isThere)
+        } else {
+            item.seek(to: .positiveInfinity, completionHandler: isThere)
+        }
+    }
+
+    /// From the jump until the picture moves, as measured.
+    private static let gettingGoing = 0.2
+
+    /// Where the picture is `seconds` behind live by the dates of the stream, or nil if that can't be told or played.
+    func place(behindLive seconds: Double, now: Date) -> CMTime? {
+        guard let date = item.currentDate() else { return nil }
+        guard let end = item.seekableTimeRanges.last?.timeRangeValue.end else { return nil }
+        let ahead = now.timeIntervalSince(date) - seconds + Self.gettingGoing
+        let place = item.currentTime() + CMTime(seconds: ahead, preferredTimescale: 600)
+        // That end is where AVPlayer itself would play. The stream goes on for as long as it keeps away from live.
+        return place.isNumeric && place < end + item.configuredTimeOffsetFromLive ? place : nil
     }
 
     /// Counts for the start and for every jump to live after this.

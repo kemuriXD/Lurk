@@ -150,6 +150,8 @@ internal class FakeApplePlayer : ApplePlayer {
 
     override fun pause() = called("pause")
 
+    override fun seekBehindLive(seconds: Double) = called("seekBehindLive $seconds")
+
     override fun seekToLive() = called("seekToLive")
 
     override fun setBehindLive(seconds: Double?) = called("setBehindLive $seconds")
