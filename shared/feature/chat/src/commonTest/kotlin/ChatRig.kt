@@ -190,7 +190,7 @@ internal class ChatRig(
             watched = watched,
             platforms = listOf(twitch, kick),
             accounts = SessionRepository(InMemorySecureStore(), emptyList(), scope),
-            sessions = ChatSessionFactory(Tokenizer(), dispatchers, clock),
+            sessions = ChatSessionFactory(Tokenizer(), dispatchers, clock, network),
             emotes = services,
             network = network,
             dispatchers = dispatchers,

@@ -1,6 +1,8 @@
 package io.github.kemurixd.lurk.chat
 
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
+import io.github.kemurixd.lurk.core.network.AlwaysOnline
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.emotes.EmoteSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +13,7 @@ class ChatSessionFactory(
     private val tokenizer: Tokenizer,
     private val dispatchers: DispatcherProvider,
     private val clock: Clock,
+    private val network: NetworkStatus = AlwaysOnline,
 ) {
     @Suppress("LongParameterList")
     fun create(
@@ -33,5 +36,6 @@ class ChatSessionFactory(
             dispatchers = dispatchers,
             clock = clock,
             wanted = wanted,
+            network = network,
         )
 }

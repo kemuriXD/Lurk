@@ -3,6 +3,8 @@ package io.github.kemurixd.lurk.chat
 import io.github.kemurixd.lurk.core.common.DefaultDispatchers
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.network.AlwaysOnline
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.emotes.EmoteSnapshot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -17,7 +19,13 @@ class ChatModuleTest {
     fun factoryBuildsASessionPerCallAndTheTokenizerIsShared() {
         val app =
             koinApplication {
-                modules(module { single<DispatcherProvider> { DefaultDispatchers } }, chatModule)
+                modules(
+                    module {
+                        single<DispatcherProvider> { DefaultDispatchers }
+                        single<NetworkStatus> { AlwaysOnline }
+                    },
+                    chatModule,
+                )
             }
         val factory = app.koin.get<ChatSessionFactory>()
         assertSame(factory, app.koin.get<ChatSessionFactory>())

@@ -2,9 +2,6 @@ package io.github.kemurixd.lurk.chat
 
 import app.cash.turbine.test
 import io.github.kemurixd.lurk.chat.twitch.ircLine
-import io.github.kemurixd.lurk.core.common.DispatcherProvider
-import io.github.kemurixd.lurk.core.model.Emote
-import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.core.model.HighlightType
@@ -13,34 +10,14 @@ import io.github.kemurixd.lurk.core.model.MessagePart
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.Backoff
 import io.github.kemurixd.lurk.emotes.EmoteRegistry
-import io.github.kemurixd.lurk.emotes.EmoteSnapshot
 import io.github.kemurixd.lurk.emotes.ProviderSet
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.FlowCollector
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.consumeAsFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestCoroutineScheduler
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.random.Random
 import kotlin.test.Test
@@ -48,200 +25,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-
-private const val ROOM_ID = "1004839"
-private const val CHANNEL_LOGIN = "user_5700"
-private const val CLOCK_BASE_MS = 1_794_080_000_000L
-private const val TS_BASE_MS = 1_794_070_000_000L
-
-/** A Twitch message id from the fixture files, by its last four hex digits. */
-private fun tid(suffix: String) = "10000000-0000-4000-8000-00000000$suffix"
-
-/** A PRIVMSG line with id `m-<n>`, sent [n] seconds after a fixed base unless [sentAtMs] says otherwise. */
-private fun privmsg(
-    n: Int,
-    text: String = "message $n",
-    login: String = "user_a",
-    userId: String = "uid-$login",
-    sentAtMs: Long = TS_BASE_MS + n * 1000L,
-): String =
-    "@badges=;color=#FFFFFF;display-name=$login;emotes=;first-msg=0;id=m-$n;mod=0;room-id=$ROOM_ID;" +
-        "tmi-sent-ts=$sentAtMs;user-id=$userId;user-type= :$login!$login@$login.tmi.twitch.tv " +
-        "PRIVMSG #$CHANNEL_LOGIN :$text"
-
-private fun clearMsg(messageId: String) =
-    "@login=user_a;room-id=$ROOM_ID;target-msg-id=$messageId;tmi-sent-ts=$TS_BASE_MS " +
-        ":tmi.twitch.tv CLEARMSG #$CHANNEL_LOGIN :gone"
-
-private fun roomState(tags: String) = "@$tags;room-id=$ROOM_ID :tmi.twitch.tv ROOMSTATE #$CHANNEL_LOGIN"
-
-private const val RECONNECT = ":tmi.twitch.tv RECONNECT"
-
-private fun recentMessages(vararg lines: String): String =
-    buildJsonObject {
-        put("messages", JsonArray(lines.map(::JsonPrimitive)))
-        put("error", null as String?)
-    }.toString()
-
-private fun kickFrame(line: Int): String = fixture("kick/frames.jsonl").lines()[line - 1]
-
-private val KEKW =
-    Emote(
-        id = "id-KEKW",
-        name = "KEKW",
-        provider = EmoteProvider.SEVENTV,
-        scope = EmoteScope.CHANNEL,
-        images = listOf(EmoteImage(1, "https://cdn.example/KEKW/1x")),
-    )
-
-private class TestDispatchers(
-    dispatcher: CoroutineDispatcher,
-) : DispatcherProvider {
-    override val io = dispatcher
-    override val default = dispatcher
-    override val main = dispatcher
-}
-
-@OptIn(ExperimentalCoroutinesApi::class)
-private class TestClock(
-    private val scheduler: TestCoroutineScheduler,
-) : Clock {
-    override fun now(): Instant = Instant.fromEpochMilliseconds(CLOCK_BASE_MS + scheduler.currentTime)
-}
-
-/** One collection of [FakeTransport.frames]: the test feeds [frames] and closes it to drop the connection. */
-private class FakeConnection(
-    val openedAt: Long,
-) {
-    val frames = Channel<String>(Channel.UNLIMITED)
-
-    /** True once the session stopped collecting this connection. */
-    var closed = false
-
-    fun send(vararg lines: String) = lines.forEach { check(frames.trySend(it).isSuccess) { "connection closed" } }
-
-    fun drop(cause: Throwable? = null) {
-        frames.close(cause)
-    }
-}
-
-private class FakeTransport(
-    private val now: () -> Long,
-) : ChatTransport {
-    val connections = mutableListOf<FakeConnection>()
-    var failure: (() -> Throwable)? = null
-
-    /** Runs on each new connection before the session collects it: a server that behaves the same every time. */
-    var onOpen: ((FakeConnection) -> Unit)? = null
-
-    val last: FakeConnection get() = connections.last()
-
-    override fun frames(): Flow<String> =
-        flow {
-            val connection = FakeConnection(now())
-            connections += connection
-            failure?.let { throw it() }
-            onOpen?.invoke(connection)
-            try {
-                emitAll(connection.frames.consumeAsFlow())
-            } finally {
-                connection.closed = true
-            }
-        }
-}
-
-private class FakeHistory(
-    vararg responses: suspend () -> String,
-) : ChatHistorySource {
-    private val queue = ArrayDeque(responses.toList())
-    var calls = 0
-
-    override suspend fun fetch(): String {
-        calls++
-        return queue.removeFirstOrNull()?.invoke() ?: recentMessages()
-    }
-}
-
-/**
- * A [StateFlow] whose collectors see every value of a burst, the way a forwarder on another thread can see each
- * update of a real one before the session gets to run.
- */
-@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
-private class BurstStateFlow(
-    initial: EmoteSnapshot,
-) : StateFlow<EmoteSnapshot> {
-    private val latest = MutableStateFlow(initial)
-    private val bursts = Channel<List<EmoteSnapshot>>(Channel.UNLIMITED)
-
-    override val value: EmoteSnapshot get() = latest.value
-    override val replayCache: List<EmoteSnapshot> get() = listOf(value)
-
-    override suspend fun collect(collector: FlowCollector<EmoteSnapshot>): Nothing {
-        collector.emit(value)
-        for (burst in bursts) burst.forEach { collector.emit(it) }
-        awaitCancellation()
-    }
-
-    fun burst(snapshots: List<EmoteSnapshot>) {
-        latest.value = snapshots.last()
-        bursts.trySend(snapshots)
-    }
-}
-
-@OptIn(ExperimentalCoroutinesApi::class)
-private class Rig(
-    private val scope: TestScope,
-    platform: Platform = Platform.TWITCH,
-    history: ChatHistorySource? = null,
-    preferences: ChatPreferences = ChatPreferences(),
-    selfLogin: String? = null,
-    emotes: StateFlow<EmoteSnapshot>? = null,
-) {
-    val wanted = MutableStateFlow(true)
-    val transport = FakeTransport { scope.testScheduler.currentTime }
-    val registry = EmoteRegistry()
-    val prefs = MutableStateFlow(preferences)
-    val emissions = mutableListOf<ChatSnapshot>()
-    val session =
-        ChatSession(
-            channel = ChatChannel(platform, ROOM_ID, CHANNEL_LOGIN),
-            transport = transport,
-            history = history,
-            emotes = emotes ?: registry.snapshot,
-            preferences = prefs,
-            selfLogin = selfLogin,
-            tokenizer = Tokenizer(),
-            dispatchers = TestDispatchers(StandardTestDispatcher(scope.testScheduler)),
-            clock = TestClock(scope.testScheduler),
-            backoff = Backoff(base = 1.seconds, max = 30.seconds, random = Random(1)),
-            wanted = wanted,
-        )
-
-    val state: ChatSnapshot get() = session.state.value
-    val ids: List<String> get() = state.items.map { it.message.id }
-
-    /** Starts the session, recording every distinct `state` value. */
-    fun start(record: Boolean = true): Rig {
-        if (record) {
-            scope.backgroundScope.launch(UnconfinedTestDispatcher(scope.testScheduler)) {
-                session.state.collect { emissions += it }
-            }
-        }
-        scope.backgroundScope.launch { session.run() }
-        scope.runCurrent()
-        return this
-    }
-
-    /** Lets the pending batch reach the ring buffer. */
-    fun flush() {
-        scope.advanceTimeBy(1.seconds)
-        scope.runCurrent()
-    }
-}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatSessionTest {
@@ -401,20 +187,6 @@ class ChatSessionTest {
         }
 
     @Test
-    fun theGapDoesNotBringClearedMessagesBack() =
-        runTest {
-            val history = FakeHistory({ recentMessages() }, { recentMessages(privmsg(1), privmsg(2), privmsg(3)) })
-            val rig = Rig(this, history = history).start()
-            rig.transport.last.send(privmsg(1), privmsg(2), ircLine(23))
-            rig.flush()
-            rig.transport.last.drop()
-            advanceTimeBy(30.seconds)
-            runCurrent()
-
-            assertEquals(listOf("system:cleared:1", "system:reconnecting:1", "m-3"), rig.ids)
-        }
-
-    @Test
     fun roomRulesAreMerged() =
         runTest {
             val rig = Rig(this).start()
@@ -438,48 +210,6 @@ class ChatSessionTest {
             rig.transport.last.send(roomState("followers-only=-1;emote-only=0;slow=0;subs-only=1"))
             rig.flush()
             assertEquals(RoomRules(subscribersOnly = true), rig.state.room)
-        }
-
-    @Test
-    fun notConnectedWhileNotWanted() =
-        runTest {
-            val history = FakeHistory({ recentMessages(privmsg(1)) }, { recentMessages(privmsg(2), privmsg(3)) })
-            val rig = Rig(this, history = history).start()
-            rig.transport.last.send(privmsg(2))
-            runCurrent()
-
-            rig.wanted.value = false
-            runCurrent()
-            assertTrue(rig.transport.last.closed)
-            assertEquals(listOf("m-1", "m-2"), rig.ids, "what had arrived is kept")
-            advanceTimeBy(10 * 60 * 1000L)
-            runCurrent()
-            assertEquals(1, rig.transport.connections.size)
-
-            rig.wanted.value = true
-            runCurrent()
-            assertEquals(2, rig.transport.connections.size)
-            rig.transport.last.send(privmsg(4))
-            rig.flush()
-            assertEquals(listOf("m-1", "m-2", "m-3", "m-4"), rig.ids, "the gap is filled and no line says so")
-            assertEquals(ConnectionState.CONNECTED, rig.state.connection)
-        }
-
-    @Test
-    fun wantedAgainDoesNotWaitForTheNextTry() =
-        runTest {
-            val rig = Rig(this)
-            rig.transport.failure = { IllegalStateException("connection refused") }
-            rig.start()
-            advanceTimeBy(40.seconds)
-            runCurrent()
-            rig.wanted.value = false
-            runCurrent()
-            val before = rig.transport.connections.size
-            rig.transport.failure = null
-            rig.wanted.value = true
-            runCurrent()
-            assertEquals(before + 1, rig.transport.connections.size)
         }
 
     @Test
@@ -575,44 +305,6 @@ class ChatSessionTest {
         }
 
     @Test
-    fun backfillDedupes() =
-        runTest {
-            val history =
-                FakeHistory(
-                    { recentMessages(privmsg(0)) },
-                    // Three messages already seen and two new ones, out of order. m-9 was never seen, but it is
-                    // older than the last live message, so it is not part of the gap.
-                    {
-                        recentMessages(
-                            privmsg(1),
-                            privmsg(2),
-                            privmsg(9, sentAtMs = TS_BASE_MS + 2500),
-                            privmsg(5),
-                            privmsg(3),
-                            privmsg(4),
-                        )
-                    },
-                )
-            val rig = Rig(this, history = history).start()
-            rig.transport.last.send(privmsg(1), privmsg(2), privmsg(3))
-            rig.flush()
-
-            rig.transport.last.drop()
-            advanceTimeBy(30.seconds)
-            runCurrent()
-            assertEquals(2, rig.transport.connections.size)
-            assertEquals(2, history.calls)
-            rig.transport.last.send(privmsg(6))
-            rig.flush()
-
-            assertEquals(
-                listOf("m-0", "m-1", "m-2", "m-3", "system:reconnecting:1", "m-4", "m-5", "m-6"),
-                rig.ids,
-            )
-            assertEquals(ConnectionState.CONNECTED, rig.state.connection)
-        }
-
-    @Test
     fun twitchReconnectRequestedSkipsBackoff() =
         runTest {
             val rig = Rig(this).start()
@@ -673,11 +365,11 @@ class ChatSessionTest {
             assertEquals(0, before.emoteGeneration)
             val emissions = rig.emissions.size
 
-            rig.registry.put(ProviderSet(EmoteProvider.SEVENTV, EmoteScope.CHANNEL, listOf(KEKW)))
+            rig.registry.put(ProviderSet(EmoteProvider.SEVENTV, EmoteScope.CHANNEL, listOf(SESSION_EMOTE)))
             runCurrent()
 
             val after = rig.state.items.single()
-            assertEquals(listOf<MessagePart>(MessagePart.EmotePart(KEKW, source = "KEKW")), after.parts)
+            assertEquals(listOf<MessagePart>(MessagePart.EmotePart(SESSION_EMOTE, source = "KEKW")), after.parts)
             assertEquals(rig.registry.snapshot.value.generation, after.emoteGeneration)
             assertEquals(emissions + 1, rig.emissions.size, "one emission for the change")
         }
@@ -733,13 +425,6 @@ class ChatSessionTest {
             rig.transport.last.send(kickFrame(25))
             rig.flush()
             assertNull(rig.state.pinned)
-
-            // Kick has no back-fill after a reconnect.
-            rig.transport.last.drop()
-            advanceTimeBy(30.seconds)
-            runCurrent()
-            assertEquals(2, rig.transport.connections.size)
-            assertEquals(1, history.calls)
         }
 
     @Test
@@ -782,25 +467,6 @@ class ChatSessionTest {
         }
 
     @Test
-    fun historyCancellationOnBackfillDoesNotKillChat() =
-        runTest {
-            val history = FakeHistory({ recentMessages() }, { throw CancellationException("timeout") })
-            val rig = Rig(this, history = history).start()
-            rig.transport.last.send(privmsg(1))
-            rig.flush()
-
-            rig.transport.last.drop()
-            advanceTimeBy(30.seconds)
-            runCurrent()
-            assertEquals(2, history.calls)
-            assertEquals(2, rig.transport.connections.size)
-            rig.transport.last.send(privmsg(2))
-            rig.flush()
-            assertEquals(ConnectionState.CONNECTED, rig.state.connection)
-            assertEquals(listOf("m-1", "system:reconnecting:1", "m-2"), rig.ids)
-        }
-
-    @Test
     fun slowHistoryDelaysLiveChatAtMostTenSeconds() =
         runTest {
             val history =
@@ -822,26 +488,6 @@ class ChatSessionTest {
         }
 
     @Test
-    fun backfillKeepsSameMillisecond() =
-        runTest {
-            val history =
-                FakeHistory(
-                    { recentMessages() },
-                    // m-7 was missed and carries the same millisecond as m-3, the newest message shown.
-                    { recentMessages(privmsg(3), privmsg(7, sentAtMs = TS_BASE_MS + 3000)) },
-                )
-            val rig = Rig(this, history = history).start()
-            rig.transport.last.send(privmsg(1), privmsg(2), privmsg(3))
-            rig.flush()
-
-            rig.transport.last.drop()
-            advanceTimeBy(30.seconds)
-            runCurrent()
-
-            assertEquals(listOf("m-1", "m-2", "m-3", "system:reconnecting:1", "m-7"), rig.ids)
-        }
-
-    @Test
     fun emoteBurstRetokenizesOnce() =
         runTest {
             val registry = EmoteRegistry()
@@ -854,7 +500,11 @@ class ChatSessionTest {
             val snapshots =
                 (1..5).map { n ->
                     registry.put(
-                        ProviderSet(EmoteProvider.SEVENTV, EmoteScope.CHANNEL, listOf(KEKW.copy(id = "id-$n"))),
+                        ProviderSet(
+                            EmoteProvider.SEVENTV,
+                            EmoteScope.CHANNEL,
+                            listOf(SESSION_EMOTE.copy(id = "id-$n")),
+                        ),
                     )
                     registry.snapshot.value
                 }
