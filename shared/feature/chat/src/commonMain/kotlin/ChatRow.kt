@@ -49,6 +49,8 @@ data class ChatAuthor(
     val badges: List<ChatBadge> = emptyList(),
     /** The pattern 7TV draws the name with, in place of [color]. */
     val paint: Paint? = null,
+    /** Where their own channel is found. On Kick it can differ from [login]. */
+    val channelLogin: String = login,
 )
 
 /** One colour for each theme, both readable on it, as 0xAARRGGBB. */

@@ -264,6 +264,7 @@ internal object KickMessages {
             displayName = username,
             color = identity?.string("color"),
             badges = (identity?.get("badges") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::badge) },
+            channelLogin = obj.string("slug"),
         )
     }
 

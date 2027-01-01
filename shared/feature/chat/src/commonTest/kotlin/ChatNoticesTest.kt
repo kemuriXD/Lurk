@@ -9,6 +9,7 @@ import io.github.kemurixd.lurk.core.model.PollChoice
 import io.github.kemurixd.lurk.core.model.Prediction
 import io.github.kemurixd.lurk.core.model.PredictionOutcome
 import io.github.kemurixd.lurk.core.model.PredictionState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -219,6 +220,6 @@ class ChatNoticesTest {
             val rig = watching()
             repeat(300) { rig.choices.dismiss("n$it") }
             rig.wait()
-            assertEquals((100..299).map { "n$it" }.toSet(), rig.choices.dismissed.value)
+            assertEquals((100..299).map { "n$it" }.toSet(), rig.choices.dismissed.first())
         }
 }

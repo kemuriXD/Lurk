@@ -154,12 +154,13 @@ class KickEventParserTest {
         assertEquals("10000000-0000-4000-8000-000000000001", messageAt(10).reply?.parentId)
         val inner =
             """{\"id\":\"m1\",\"chatroom_id\":7,\"content\":\"yo\",\"type\":\"message\",""" +
-                """\"created_at\":\"2026-11-07T18:00:01+00:00\",\"sender\":{\"id\":1,\"username\":\"u\",""" +
-                """\"slug\":\"u\",\"identity\":{\"color\":\"#fff\",\"badges\":[],\"badges_v2\":""" +
+                """\"created_at\":\"2026-11-07T18:00:01+00:00\",\"sender\":{\"id\":1,\"username\":\"U_a\",""" +
+                """\"slug\":\"u-a\",\"identity\":{\"color\":\"#fff\",\"badges\":[],\"badges_v2\":""" +
                 """[{\"name\":\"level\",\"badge_type\":\"global\",\"image_url\":\"x\"}]}},""" +
                 """\"metadata\":{\"message_ref\":\"123\"}}"""
         val m = assertIs<ChatEvent.Message>(KickEventParser.parseFrame(chatFrame(inner)).single()).message
         assertEquals("yo", m.text)
+        assertEquals(listOf("u_a", "u-a"), listOf(m.sender?.login, m.sender?.channelLogin))
         assertEquals(emptyList(), m.sender?.badges)
     }
 

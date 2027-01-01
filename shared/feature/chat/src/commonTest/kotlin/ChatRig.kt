@@ -51,6 +51,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -140,6 +141,10 @@ internal class ChatRig(
     var emoteReply: (url: String) -> String? = { null }
     val emoteRequests = mutableListOf<String>()
 
+    /** What the chat archives answer by address. */
+    var archiveReply: suspend (url: String) -> Pair<HttpStatusCode, String> = { HttpStatusCode.NotFound to "Not found" }
+    val archiveRequests = mutableListOf<String>()
+
     /** How often 7TV's live updates were connected to. */
     var updatesAsked = 0
 
@@ -182,6 +187,11 @@ internal class ChatRig(
                     dispatcher = dispatchers.io
                     addHandler { request ->
                         val url = request.url.toString()
+                        if ("//logs." in url) {
+                            archiveRequests += url
+                            val (status, body) = archiveReply(url)
+                            return@addHandler respond(body, status)
+                        }
                         emoteRequests += url
                         respond(emoteReply(url) ?: emptyReply(url), HttpStatusCode.OK)
                     }
@@ -241,6 +251,8 @@ internal class ChatRig(
             clock = clock,
             scope = scope,
         )
+    val card =
+        PersonCard(feed, listOf(twitch, kick), ChatArchive(http, config), choices, dispatchers, scope, TimeZone.UTC)
     val state: ChatUiState get() = feed.state.value
     val ids: List<String> get() = state.rows.map { it.id }
 

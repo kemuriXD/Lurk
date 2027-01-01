@@ -12,6 +12,7 @@ data class RemoteConfig(
     val twitch: TwitchConfig,
     val kick: KickConfig,
     val emotes: EmoteConfig,
+    val archives: ArchiveConfig = ArchiveConfig(),
     val killSwitches: Map<String, Boolean> = emptyMap(),
 )
 
@@ -75,4 +76,11 @@ data class SevenTvConfig(
 data class SevenTvIncident(
     val active: Boolean = false,
     val message: String? = null,
+)
+
+/** The public chat archives, one for each service. Both answer in the format of rustlog. */
+@Serializable
+data class ArchiveConfig(
+    val twitch: String = "https://logs.ivr.fi",
+    val kick: String = "https://logs.cyex.app/kick",
 )

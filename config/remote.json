@@ -44,5 +44,9 @@
       "incident": { "active": false }
     }
   },
+  "archives": {
+    "twitch": "https://logs.ivr.fi",
+    "kick": "https://logs.cyex.app/kick"
+  },
   "killSwitches": {}
 }

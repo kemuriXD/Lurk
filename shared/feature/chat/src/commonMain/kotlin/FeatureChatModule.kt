@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.feature.chat
 
 import io.github.kemurixd.lurk.chat.Motion
 import io.github.kemurixd.lurk.chat.PictureReport
+import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.emotes.EmoteLoader
 import io.github.kemurixd.lurk.emotes.EmoteRegistry
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.datetime.TimeZone
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.parameter.parametersOf
@@ -49,7 +51,11 @@ val featureChatModule: Module =
                 scope = get(named("appScope")),
             )
         }
-        viewModel { ChatViewModel(get(), get()) }
+        single { ChatArchive(get(), get<RemoteConfigRepository>().config) }
+        single {
+            PersonCard(get(), get(), get(), get(), get(), get(named("appScope")), TimeZone.currentSystemDefault())
+        }
+        viewModel { ChatViewModel(get(), get(), get()) }
     }
 
 private class KoinEmoteServices(

@@ -41,10 +41,10 @@ internal class RowBuilder(
         items: List<ChatItem>,
         pictures: ChannelPictures,
         cosmetics: Cosmetics,
-        dismissed: Set<String> = emptySet(),
+        filter: ChatFilter = ChatFilter(),
     ): List<ChatRow> {
         val wholeGifts = items.mapNotNullTo(HashSet()) { item -> item.message.takeIf(::isWholeGift)?.let(::giftOf) }
-        val next = HashMap<String, Built>(items.size * 2)
+        val next = LinkedHashMap<String, Built>(items.size * 2)
         val rows = ArrayList<ChatRow>(items.size)
         for (item in items) {
             val now =
@@ -52,12 +52,19 @@ internal class RowBuilder(
                     ?: build(item, pictures, cosmetics)
             next[item.message.id] = now
             val toldAlready = !isWholeGift(item.message) && giftOf(item.message)?.let { it in wholeGifts } == true
-            if (now.row != null && !toldAlready && now.row.id !in dismissed) rows += now.row
+            if (now.row != null && !toldAlready && filter.lets(now.row)) rows += now.row
         }
         built = next
         if (!rows.isSameAs(last)) last = rows
         return last
     }
+
+    /** What [author] wrote of the items in the last call, hidden or not, newest first. */
+    fun rowsOf(author: ChatAuthor): List<ChatRow> =
+        built.values
+            .mapNotNull { it.row }
+            .filter { it.author?.isSameAs(author) == true }
+            .asReversed()
 
     private fun List<ChatRow>.isSameAs(other: List<ChatRow>) =
         size == other.size && indices.all { this[it] === other[it] }

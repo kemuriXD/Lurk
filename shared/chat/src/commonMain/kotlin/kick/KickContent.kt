@@ -29,7 +29,7 @@ object KickContent {
         return out.toString() to spans
     }
 
-    private fun emote(
+    internal fun emote(
         id: String,
         name: String,
     ): Emote =

@@ -3,7 +3,6 @@ package io.github.kemurixd.lurk.feature.chat
 import io.github.kemurixd.lurk.chat.ChatItem
 import io.github.kemurixd.lurk.chat.Pin
 import io.github.kemurixd.lurk.chat.StandingNotices
-import io.github.kemurixd.lurk.core.model.ChatHighlight
 import io.github.kemurixd.lurk.core.model.HypeTrain
 import io.github.kemurixd.lurk.core.model.Poll
 import io.github.kemurixd.lurk.core.model.Prediction
@@ -75,8 +74,7 @@ private fun Prediction.isOver() = state == PredictionState.RESOLVED || state == 
 
 /** Those that are to be seen, in a fixed order. [rowOf] draws the message of a pin. */
 internal fun StandingNotices.toShow(
-    turnedOn: Set<ChatHighlight>,
-    dismissed: Set<String>,
+    filter: ChatFilter,
     rowOf: (ChatItem) -> ChatRow?,
 ): List<ChatNotice> {
     val all =
@@ -87,7 +85,7 @@ internal fun StandingNotices.toShow(
             prediction?.let { add(it.toNotice()) }
             train?.let { add(it.toNotice()) }
         }
-    return all.filter { it.switch in turnedOn && it.id !in dismissed }
+    return all.filter(filter::lets)
 }
 
 /** Its own kind of ID: on Kick the message it shows has the same one. */
