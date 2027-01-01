@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.core.storage
 
+import io.github.kemurixd.lurk.core.model.ChatSettings
 import kotlinx.serialization.Serializable
 
 /**
@@ -20,6 +21,7 @@ data class AppSettings(
     val defaultSpeed: Float = 1f,
     val bufferProfile: BufferProfileSetting = BufferProfileSetting.BALANCED,
     val browseFilter: PlatformFilterSetting = PlatformFilterSetting.ALL,
+    val chat: ChatSettings = ChatSettings(),
 )
 
 /** The stored platform chip. Mirrors the feature layer's `PlatformFilter`, which core can't see. */
