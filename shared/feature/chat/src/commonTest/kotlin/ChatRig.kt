@@ -16,6 +16,7 @@ import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import io.github.kemurixd.lurk.core.model.Channel
 import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.network.Backoff
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.network.createHttpClient
 import io.github.kemurixd.lurk.core.storage.CacheStore
@@ -52,6 +53,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.datetime.TimeZone
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -232,6 +234,8 @@ internal class ChatRig(
                 registry,
                 cosmetics,
                 dispatchers,
+                // A wait of nothing at all would ask again at once.
+                backoff = Backoff(base = 1.seconds, max = 30.seconds, random = Random(1)),
                 time = test.testScheduler.timeSource,
             )
         }
