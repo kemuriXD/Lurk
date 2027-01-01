@@ -34,14 +34,12 @@ class ChatSessionTest {
     @Test
     fun historyThenLive() =
         runTest {
-            val rig = Rig(this, history = FakeHistory({ fixture("twitch/recent-messages.json") })).start()
+            val rig = Rig(this, history = FakeHistory({ fixture("twitch/recent-messages.json") })).start().greet()
             val historyIds = listOf(tid("a3ee"), tid("a429"), tid("aaca"), tid("a434"), tid("a430"))
             assertEquals(historyIds, rig.ids, "history lands before any live frame")
-            assertEquals(ConnectionState.CONNECTING, rig.state.connection)
+            assertEquals(ConnectionState.CONNECTED, rig.state.connection)
 
             rig.transport.last.send(ircLine(5), ircLine(8), ircLine(10))
-            runCurrent()
-            assertEquals(ConnectionState.CONNECTED, rig.state.connection)
             rig.flush()
 
             assertEquals(historyIds + listOf(tid("a3eb"), tid("a44f"), tid("aa21")), rig.ids)
@@ -81,7 +79,7 @@ class ChatSessionTest {
     @Test
     fun duplicateIdsDropped() =
         runTest {
-            val rig = Rig(this, history = FakeHistory({ fixture("twitch/recent-messages.json") })).start()
+            val rig = Rig(this, history = FakeHistory({ fixture("twitch/recent-messages.json") })).start().greet()
             // Line 6 repeats a history message; line 5 comes twice in one batch and again in the next.
             rig.transport.last.send(ircLine(6), ircLine(5), ircLine(5))
             rig.flush()
@@ -396,7 +394,7 @@ class ChatSessionTest {
     fun historyFailureDoesNotBlock() =
         runTest {
             val history = FakeHistory({ throw IllegalStateException("history is down") })
-            val rig = Rig(this, history = history).start()
+            val rig = Rig(this, history = history).start().greet()
             assertEquals(1, history.calls)
             assertEquals(1, rig.transport.connections.size)
 
@@ -410,7 +408,7 @@ class ChatSessionTest {
     fun kickHistoryLiveAndPin() =
         runTest {
             val history = FakeHistory({ fixture("kick/history.json") })
-            val rig = Rig(this, platform = Platform.KICK, history = history).start()
+            val rig = Rig(this, platform = Platform.KICK, history = history).start().greet()
             assertEquals(5, rig.state.items.size)
             assertTrue(rig.state.items.all { it.message.historical })
 
@@ -475,16 +473,38 @@ class ChatSessionTest {
                     recentMessages(privmsg(0))
                 })
             val rig = Rig(this, history = history).start()
+            assertEquals(listOf(0L), rig.transport.connections.map { it.openedAt }, "nothing waits to connect")
+            rig.transport.last.send(privmsg(1))
             advanceTimeBy(9_999.milliseconds)
             runCurrent()
-            assertTrue(rig.transport.connections.isEmpty())
+            assertEquals(emptyList(), rig.ids)
 
             advanceTimeBy(1.milliseconds)
             runCurrent()
-            assertEquals(listOf(10_000L), rig.transport.connections.map { it.openedAt })
-            rig.transport.last.send(privmsg(1))
-            rig.flush()
             assertEquals(listOf("m-1"), rig.ids)
+        }
+
+    @Test
+    fun whatIsWrittenWhileTheHistoryLoadsComesAfterIt() =
+        runTest {
+            val history =
+                FakeHistory({
+                    delay(3.seconds)
+                    recentMessages(privmsg(1), privmsg(2), clearMsg("m-1"), privmsg(3))
+                })
+            val rig = Rig(this, history = history).start()
+            // m-3 comes both ways.
+            rig.transport.last.send(privmsg(3), privmsg(4), clearMsg("m-2"))
+            rig.flush()
+            assertEquals(ConnectionState.CONNECTED, rig.state.connection)
+            assertEquals(emptyList(), rig.ids)
+            advanceTimeBy(2.seconds)
+            runCurrent()
+            assertEquals(
+                listOf("m-1" to true, "m-2" to true, "m-3" to false, "m-4" to false),
+                rig.state.items.map { it.message.id to it.deleted },
+            )
+            assertEquals(1, history.calls)
         }
 
     @Test

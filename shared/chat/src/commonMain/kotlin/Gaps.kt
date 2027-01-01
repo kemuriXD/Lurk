@@ -4,11 +4,15 @@ import io.github.kemurixd.lurk.core.model.ChatMessage
 import kotlin.time.Instant
 
 /**
- * Keeps the place where the chat was lost until everything since then is here. What arrives on the new connection
- * before that waits, so that it comes after what was missed. Each function gives what can go on now.
+ * Keeps the place where the chat was lost until everything since then is here. At the start that is all of the
+ * history. What arrives on the new connection before that waits, so that it comes after what was missed. Each function
+ * gives what can go on now.
  */
 internal class Gaps {
     private var newest: Instant? = null
+
+    /** Nothing has come yet, so the history is taken as it is, with what was deleted in it. */
+    private var isEmpty = true
 
     /** The newest message was cleared away, so filling a gap must not bring it back. */
     private var newestIsCleared = false
@@ -34,7 +38,7 @@ internal class Gaps {
     }
 
     fun filled(history: List<ChatEvent>): List<ChatEvent> {
-        val missed = gap?.missedIn(history).orEmpty()
+        val missed = if (isEmpty) history else gap?.missedIn(history).orEmpty()
         gap = null
         return passOn(missed) + stopWaiting()
     }
@@ -48,12 +52,14 @@ internal class Gaps {
     private fun passOn(events: List<ChatEvent>): List<ChatEvent> {
         for (event in events) {
             if (event is ChatEvent.Message) {
+                isEmpty = false
                 val at = event.message.sentAt
                 if (newest.let { it == null || at > it }) {
                     newest = at
                     newestIsCleared = false
                 }
             } else if (event is ChatEvent.ChatCleared) {
+                isEmpty = false
                 newestIsCleared = true
                 if (gap != null) gap = Gap(newest, isCleared = true)
             }

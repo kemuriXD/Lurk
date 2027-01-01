@@ -10,18 +10,13 @@ internal sealed interface SessionInput {
         val events: List<ChatEvent>,
     ) : SessionInput
 
-    /** What had been written before the chat was opened. */
-    class History(
-        val events: List<ChatEvent>,
-    ) : SessionInput
-
     /** The first frame of a connection arrived at [at]. With [fillsGap], a [Missed] follows. */
     class Connected(
         val at: Instant,
         val fillsGap: Boolean,
     ) : SessionInput
 
-    /** The history asked for after a reconnect. Empty when there is none to be had. */
+    /** The history asked for once connected. Empty when there is none to be had. */
     class Missed(
         val events: List<ChatEvent>,
     ) : SessionInput

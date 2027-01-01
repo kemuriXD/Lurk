@@ -31,8 +31,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The connections of one [ChatSession], one after the other, and the history around them. Everything goes to [inputs].
  *
- * The first connection waits for the history. A later one asks for it once the server has answered, so that nothing
- * slips through between the two.
+ * The history is asked for once the server has answered, so that nothing slips through between the two.
  */
 @Suppress("LongParameterList")
 internal class Connections(
@@ -50,18 +49,15 @@ internal class Connections(
     private val historyParser = ChatParsers.history(platform)
 
     suspend fun run() {
-        fetchHistory()?.let { inputs.send(SessionInput.History(it)) }
-        var fillsGap = false
         while (true) {
             wanted.first { it }
-            if (connectOnce(fillsGap) == End.DROPPED) {
+            if (connectOnce(fillsGap = history() != null) == End.DROPPED) {
                 val retryDelay = CompletableDeferred<Duration>()
                 inputs.send(SessionInput.Dropped(retryDelay))
                 waitToRetry(retryDelay.await())
             } else {
                 inputs.send(SessionInput.Reconnecting)
             }
-            fillsGap = history() != null
         }
     }
 

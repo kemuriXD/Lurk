@@ -111,11 +111,6 @@ class ChatSession(
                     show(gaps.arrived(input.events))
                 }
 
-                is SessionInput.History -> {
-                    show(gaps.arrived(input.events))
-                    look()
-                }
-
                 is SessionInput.Missed -> {
                     show(gaps.filled(input.events))
                     look()

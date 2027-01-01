@@ -115,6 +115,7 @@ class ChatSessionGapTest {
             val recorded = fixture("kick/history.json")
             val history = FakeHistory({ "{}" }, { recorded })
             val rig = Rig(this, platform = Platform.KICK, history = history).start()
+            rig.greet()
             assertEquals(emptyList(), rig.ids)
             rig.reconnect()
             rig.transport.last.send("{}")
@@ -196,6 +197,28 @@ class ChatSessionGapTest {
                 rig.ids.filter { it.startsWith("m-") }.toSet(),
             )
             assertEquals(5, rig.ids.count { it.startsWith("m-") })
+        }
+
+    @Test
+    fun aDropWhileTheFirstHistoryLoadsLosesNothing() =
+        runTest {
+            val history =
+                FakeHistory(
+                    { awaitCancellation() },
+                    { recentMessages(privmsg(1), privmsg(2), privmsg(3), privmsg(4)) },
+                )
+            val rig = Rig(this, history = history).start()
+            rig.transport.last.send(privmsg(3))
+            rig.flush()
+            assertEquals(emptyList(), rig.ids)
+            rig.reconnect()
+            rig.transport.last.send(privmsg(5))
+            rig.flush()
+            assertEquals(2, history.calls)
+            assertEquals(
+                listOf("m-1", "m-2", "m-3", "m-4", "m-5"),
+                rig.ids.filter { it.startsWith("m-") }.sorted(),
+            )
         }
 
     /** The history tells what was deleted meanwhile, and those messages were never on screen. */

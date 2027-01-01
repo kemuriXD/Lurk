@@ -235,6 +235,13 @@ internal class Rig(
         return this
     }
 
+    /** The server answers the new connection, which has the history fetched. */
+    fun greet(): Rig {
+        transport.last.send("{}")
+        scope.runCurrent()
+        return this
+    }
+
     /** Drops the connection and waits until there is a new one. */
     fun reconnect() {
         val before = transport.connections.size
