@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.android.phone.watch
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +73,9 @@ internal fun PhoneNotices(
                 .heightIn(
                     max = maxHeight * MOST_OF_CHAT,
                 ).verticalScroll(rememberScrollState())
-                .padding(bottom = 12.dp),
+                .padding(bottom = 12.dp)
+                // Or pieces of lines show between two cards.
+                .background(Tokens.color.background, CardShape),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (trouble != null && !isPutAway) {

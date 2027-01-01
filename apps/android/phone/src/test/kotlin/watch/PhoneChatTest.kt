@@ -14,12 +14,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.recyclerview.widget.RecyclerView
@@ -176,6 +181,30 @@ class PhoneChatTest {
 
         state = state.copy(notices = listOf(poll.copy(endsAt = NOW)))
         compose.onNodeWithText("Poll").assertExists()
+    }
+
+    /** The same with and without lines behind them. */
+    @Test
+    fun noLineShowsBetweenTwoCards() {
+        val pin = ChatNotice.Pin("pin", line(1, Maple, PIN), by = "softserve", paid = false, endsAt = null)
+        show(show(1..60).copy(notices = listOf(pin, pin.copy(id = "other"))))
+        val withLines =
+            (0..30 step 6).map {
+                compose.runOnUiThread { list.scrollBy(0, -6) }
+                compose.waitForChat()
+                betweenTheCards()
+            }
+        state = state.copy(rows = emptyList())
+        compose.waitForChat()
+        val without = betweenTheCards()
+        withLines.forEach { assertEquals(without, it) }
+    }
+
+    private fun betweenTheCards(): List<Color> {
+        val picture = compose.onRoot().captureToImage().toPixelMap()
+        val (first, second) =
+            compose.onAllNodesWithText("Pinned by softserve").fetchSemanticsNodes().map { it.boundsInRoot }
+        return (first.bottom.toInt() until second.top.toInt()).flatMap { y -> (40 until 370).map { picture[it, y] } }
     }
 
     @Test
