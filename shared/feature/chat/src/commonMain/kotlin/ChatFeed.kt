@@ -129,7 +129,7 @@ internal class ChatFeed(
             )
         coroutineScope {
             launch { session.run() }
-            launch { whileWanted { loadEmotes(platform, endpoints, registry, cosmetics) } }
+            launch { loadEmotes(platform, endpoints, registry, cosmetics) }
             launch { loadPictures(platform, endpoints, pictures) }
             show(channel, session, RowBuilder(login), pictures, cosmetics)
         }
@@ -167,7 +167,7 @@ internal class ChatFeed(
     private suspend fun whileWanted(block: suspend CoroutineScope.() -> Unit): Nothing =
         wanted.collectLatest { if (it) coroutineScope(block) }
 
-    private suspend fun CoroutineScope.loadEmotes(
+    private suspend fun loadEmotes(
         platform: StreamingPlatform,
         endpoints: ChatEndpoints,
         registry: EmoteRegistry,
@@ -175,8 +175,11 @@ internal class ChatFeed(
     ) {
         val loader = emotes.loader(registry, platform.nativeEmotes)
         val channel = EmoteChannel(platform.id, endpoints.channel.channelId)
-        launch { emotes.updates(registry, cosmetics).run(channel.platform, channel.channelId, loader.sevenTvSetId) }
-        loader.load(channel, EmoteProvider.entries.toSet(), retryScope = this)
+        val updates = emotes.updates(registry, cosmetics)
+        whileWanted {
+            launch { updates.run(channel.platform, channel.channelId, loader.sevenTvSetId, loader::refreshSevenTv) }
+            loader.load(channel, EmoteProvider.entries.toSet(), retryScope = this)
+        }
     }
 
     /** Messages show without these, so they may take their time. */

@@ -97,6 +97,7 @@ class SevenTvEventClientTest {
     private class FakeConnector(
         private val scheduler: TestCoroutineScheduler,
         private val failFirst: Int = 0,
+        var offline: Boolean = false,
         private val onConnect: (FakeConnection, Int) -> Unit = { _, _ -> },
     ) : WebSocketConnector {
         val connections = mutableListOf<FakeConnection>()
@@ -109,7 +110,7 @@ class SevenTvEventClientTest {
         ): WebSocketConnection {
             urls += url
             attemptTimes += scheduler.currentTime
-            if (attemptTimes.size <= failFirst) throw LurkException(LurkError.Offline)
+            if (offline || attemptTimes.size <= failFirst) throw LurkException(LurkError.Offline)
             return FakeConnection().also {
                 connections += it
                 onConnect(it, connections.size - 1)
@@ -118,6 +119,9 @@ class SevenTvEventClientTest {
     }
 
     private val registry = EmoteRegistry()
+
+    /** How often changes to the channel's set may have been missed. */
+    private var missed = 0
     private val cosmetics = CosmeticsRegistry()
     private val channelCondition = mapOf("ctx" to "channel", "platform" to "TWITCH", "id" to CHANNEL_ID)
 
@@ -172,18 +176,28 @@ class SevenTvEventClientTest {
         connector: FakeConnector,
         setId: MutableStateFlow<String?>,
         backoff: Backoff = Backoff(base = 1.seconds, max = 30.seconds, random = Random(1)),
-    ): Job {
-        val client =
-            SevenTvEventClient(
-                connector,
-                api(),
-                registry,
-                cosmetics,
-                TestDispatchers(StandardTestDispatcher(testScheduler)),
-                backoff,
-            )
-        return backgroundScope.launch { client.run(Platform.TWITCH, CHANNEL_ID, setId) }.also { runCurrent() }
-    }
+    ): Job = start(client(connector, backoff), setId)
+
+    private fun TestScope.start(
+        client: SevenTvEventClient,
+        setId: MutableStateFlow<String?> = MutableStateFlow(CHANNEL_SET),
+    ): Job =
+        backgroundScope
+            .launch { client.run(Platform.TWITCH, CHANNEL_ID, setId) { missed++ } }
+            .also { runCurrent() }
+
+    private fun TestScope.client(
+        connector: FakeConnector,
+        backoff: Backoff = Backoff(base = 1.seconds, max = 30.seconds, random = Random(1)),
+    ) = SevenTvEventClient(
+        connector,
+        api(),
+        registry,
+        cosmetics,
+        TestDispatchers(StandardTestDispatcher(testScheduler)),
+        backoff,
+        testScheduler.timeSource,
+    )
 
     private fun emote(
         id: String,
@@ -501,5 +515,109 @@ class SevenTvEventClientTest {
             advanceTimeBy(5.minutes)
             runCurrent()
             assertEquals(1, connector.attemptTimes.size)
+        }
+
+    /** Loses the first connection of [connector], and gets the second one [after] some time. */
+    private fun TestScope.reconnect(
+        connector: FakeConnector,
+        after: Duration = 1.seconds,
+    ): FakeConnection {
+        val first = connector.connections.single()
+        first.push(hello("s1"))
+        runCurrent()
+        connector.offline = true
+        first.drop()
+        advanceTimeBy(after)
+        connector.offline = false
+        advanceTimeBy(30.seconds)
+        runCurrent()
+        return connector.connections[1].also {
+            it.push(hello("s2"))
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun aResumedSessionHasMissedNothing() =
+        runTest {
+            val connector = FakeConnector(testScheduler)
+            start(connector, MutableStateFlow(CHANNEL_SET))
+            reconnect(connector).pushFixture("ack-resume.json")
+            runCurrent()
+            assertEquals(0, missed)
+        }
+
+    @Test
+    fun aFailedResumeMayHaveMissedChanges() =
+        runTest {
+            val connector = FakeConnector(testScheduler)
+            start(connector, MutableStateFlow(CHANNEL_SET))
+            val second = reconnect(connector)
+            assertEquals(0, missed)
+            second.pushFixture("ack-resume-failed.json")
+            second.push(heartbeat)
+            runCurrent()
+            assertEquals(1, missed)
+        }
+
+    @Test
+    fun aLongGapMayHaveMissedChangesEvenWhenResumed() =
+        runTest {
+            val connector = FakeConnector(testScheduler)
+            start(connector, MutableStateFlow(CHANNEL_SET))
+            reconnect(connector, after = 61.seconds).pushFixture("ack-resume.json")
+            runCurrent()
+            assertEquals(1, missed)
+        }
+
+    /** The second session was lost before it was subscribed to anything, so resuming it brings nothing back. */
+    @Test
+    fun resumingAnEmptySessionMayHaveMissedChanges() =
+        runTest {
+            val connector = FakeConnector(testScheduler)
+            start(connector, MutableStateFlow(CHANNEL_SET))
+            reconnect(connector).drop()
+            advanceTimeBy(30.seconds)
+            runCurrent()
+            val third = connector.connections[2]
+            third.push(hello("s3"))
+            third.pushFixture("ack-resume.json")
+            runCurrent()
+            assertEquals(1, missed)
+        }
+
+    @Test
+    fun theFirstConnectionMissedChangesOnlyIfItCameLate() =
+        runTest {
+            val quick = FakeConnector(testScheduler)
+            start(quick, MutableStateFlow(CHANNEL_SET))
+            quick.connections.single().push(hello("s1"))
+            runCurrent()
+            assertEquals(0, missed)
+
+            val late = FakeConnector(testScheduler, offline = true)
+            start(late, MutableStateFlow(CHANNEL_SET))
+            advanceTimeBy(61.seconds)
+            late.offline = false
+            advanceTimeBy(30.seconds)
+            runCurrent()
+            late.connections.single().push(hello("s1"))
+            runCurrent()
+            assertEquals(1, missed)
+        }
+
+    @Test
+    fun startingAgainMayHaveMissedChanges() =
+        runTest {
+            val connector = FakeConnector(testScheduler)
+            val client = client(connector)
+            val run = start(client)
+            connector.connections.single().push(hello("s1"))
+            runCurrent()
+            run.cancel()
+            start(client)
+            connector.connections[1].push(hello("s2"))
+            runCurrent()
+            assertEquals(1, missed)
         }
 }

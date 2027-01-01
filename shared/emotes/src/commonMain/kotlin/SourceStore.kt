@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -45,6 +46,9 @@ internal class SourceStore(
 
     val sevenTvSetId: StateFlow<String?> = setId.asStateFlow()
 
+    /** What shows already. It may have changed live since it was saved, so the saved ones must not replace it. */
+    private val shown = MutableStateFlow<Set<EmoteSource>>(emptySet())
+
     private class Fetched(
         val emotes: List<Emote>,
         val setId: String? = null,
@@ -57,8 +61,10 @@ internal class SourceStore(
     ): SavedEmotes? {
         val entry = cache.get(cacheKey(source, channel))
         val emotes = entry?.let(::decode) ?: return null
-        val cachedSetId = if (source == EmoteSource.SEVENTV_CHANNEL) cache.get(setKey(channel))?.value else null
-        apply(source, channel, Fetched(emotes, cachedSetId))
+        if (source !in shown.value) {
+            val cachedSetId = if (source == EmoteSource.SEVENTV_CHANNEL) cache.get(setKey(channel))?.value else null
+            apply(source, channel, Fetched(emotes, cachedSetId))
+        }
         return SavedEmotes(emotes.size, entry.fetchedAt, isFresh(entry, clock.now()))
     }
 
@@ -140,6 +146,7 @@ internal class SourceStore(
     ) {
         val provider = if (source == EmoteSource.NATIVE) nativeProvider(channel.platform) else source.provider
         registry.put(ProviderSet(provider, source.scope, fetched.emotes))
+        shown.update { it + source }
         if (source == EmoteSource.SEVENTV_CHANNEL) setId.value = fetched.setId?.takeIf { it.isNotEmpty() }
     }
 }

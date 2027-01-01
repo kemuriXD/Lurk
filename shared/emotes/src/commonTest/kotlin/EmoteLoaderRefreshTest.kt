@@ -1,5 +1,7 @@
 package io.github.kemurixd.lurk.emotes
 
+import io.github.kemurixd.lurk.core.model.EmoteProvider
+import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.emotes.EmoteLoaderRig.Companion.user
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.delay
@@ -69,6 +71,52 @@ class EmoteLoaderRefreshTest {
             rig.network.isOnline.value = true
             rig.wait(0.seconds)
             assertEquals(listOf("New"), rig.names)
+        }
+
+    @Test
+    fun aRefreshKeepsTheOldEmotesUntilTheNewOnesCome() =
+        runTest {
+            val rig = EmoteLoaderRig(this)
+            rig.save("Old", age = 1.minutes)
+            rig.open()
+            assertEquals(0, rig.asked.size)
+            rig.channelSet = {
+                delay(5.seconds)
+                Answer(user("New"))
+            }
+            rig.loader.refreshSevenTv()
+            rig.wait(4.seconds)
+            assertEquals(1, rig.asked.size)
+            assertEquals(listOf("Old"), rig.names)
+            rig.wait(1.seconds)
+            assertEquals(listOf("New"), rig.names)
+        }
+
+    /** What is on its way may be from before the change. */
+    @Test
+    fun aRefreshDuringARequestAsksAgain() =
+        runTest {
+            val rig = EmoteLoaderRig(this)
+            rig.channelSet = {
+                delay(5.seconds)
+                Answer(user("New"))
+            }
+            rig.open()
+            rig.loader.refreshSevenTv()
+            rig.wait(20.seconds)
+            assertEquals(2, rig.asked.size)
+        }
+
+    /** The app was away for a moment. What changed live since the fetch is not in the cache. */
+    @Test
+    fun loadingAgainDoesNotBringBackWhatWasSaved() =
+        runTest {
+            val rig = EmoteLoaderRig(this)
+            rig.open()
+            rig.registry.removeEmote(EmoteProvider.SEVENTV, EmoteScope.CHANNEL, "New")
+            rig.open()
+            assertEquals(emptyList(), rig.names)
+            assertEquals(1, rig.asked.size)
         }
 
     private companion object {

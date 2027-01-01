@@ -16,8 +16,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.random.Random
@@ -56,7 +62,13 @@ class EmoteLoader(
     /** The channel's 7TV emote set id, once the channel's 7TV user has loaded (from cache or network). */
     val sevenTvSetId: StateFlow<String?> = store.sevenTvSetId
 
-    /** Returns when every source has answered or failed once. Retries go on in [retryScope]. */
+    /** How often each source was asked for anew. */
+    private val requests = MutableStateFlow<Map<EmoteSource, Int>>(emptyMap())
+
+    /**
+     * Returns when every source has answered or failed once. Retries and refreshes go on in [retryScope], one job for
+     * each source until that ends. Loading again after that shows nothing older than what is there.
+     */
     suspend fun load(
         channel: EmoteChannel,
         enabled: Set<EmoteProvider>,
@@ -67,6 +79,13 @@ class EmoteLoader(
             sources.map { source -> async { SourceResult(source, loadSource(source, channel, retryScope)) } }.awaitAll()
         }
     }
+
+    /** Fetches the channel's own 7TV set again, because changes to it may have been missed. */
+    fun refreshSevenTv() = askFor(EmoteSource.SEVENTV_CHANNEL)
+
+    private fun askFor(source: EmoteSource) = requests.update { it + (source to it.of(source) + 1) }
+
+    private fun Map<EmoteSource, Int>.of(source: EmoteSource): Int = this[source] ?: 0
 
     private fun applies(
         source: EmoteSource,
@@ -84,6 +103,7 @@ class EmoteLoader(
         channel: EmoteChannel,
         retryScope: CoroutineScope,
     ): Outcome<Int> {
+        val served = requests.value.of(source)
         var saved: SavedEmotes? = null
         // A cache that can't be read is like an empty one.
         guarded(source) {
@@ -93,7 +113,7 @@ class EmoteLoader(
         val outcome =
             saved?.takeIf { it.fresh }?.let { Outcome.Success(it.count) }
                 ?: guarded(source) { store.fetch(source, channel) }
-        if (outcome is Outcome.Failure) retryScope.launch { retry(source, channel, outcome.error) }
+        retryScope.launch { keepUp(source, channel, outcome, served) }
         return outcome
     }
 
@@ -115,18 +135,26 @@ class EmoteLoader(
             Outcome.Failure(LurkError.Unexpected)
         }
 
-    /** Tries [source] until it works. A rate limit's `Retry-After` stretches the wait before the next attempt. */
-    private suspend fun retry(
+    /**
+     * Fetches [source] whenever it is asked for anew, and again after a failure until it works. [served] is how many
+     * requests were made before the fetch that gave [first].
+     */
+    private suspend fun keepUp(
         source: EmoteSource,
         channel: EmoteChannel,
-        firstError: LurkError,
+        first: Outcome<Int>,
+        served: Int,
     ) {
-        var error: LurkError? = firstError
+        var outcome = first
+        var done = served
         var attempt = 0
-        while (error != null) {
-            val networkIsBack = networkReturnsWithin(delayBefore(attempt, error))
-            attempt = if (networkIsBack) 0 else attempt + 1
-            error = (guarded(source) { store.fetch(source, channel) } as? Outcome.Failure)?.error
+        while (true) {
+            val failed = outcome as? Outcome.Failure
+            val wait = failed?.let { delayBefore(attempt, it.error) } ?: Duration.INFINITE
+            val called = isCalledWithin(wait, source, done, failed != null)
+            attempt = if (called || failed == null) 0 else attempt + 1
+            done = requests.value.of(source)
+            outcome = guarded(source) { store.fetch(source, channel) }
         }
     }
 
@@ -139,12 +167,23 @@ class EmoteLoader(
         return maxOf(SLOW_RETRY + SLOW_SPREAD * Random.nextDouble(), asked ?: Duration.ZERO)
     }
 
-    /** Waits for [time] at most. True when the network was gone and is back. */
-    private suspend fun networkReturnsWithin(time: Duration): Boolean =
-        withTimeoutOrNull(time) {
-            network.isOnline.first { !it }
-            network.isOnline.first { it }
-        } ?: false
+    /** Waits for [time] at most. True when [source] was asked for anew, or the network is back after a failure. */
+    private suspend fun isCalledWithin(
+        time: Duration,
+        source: EmoteSource,
+        done: Int,
+        failed: Boolean,
+    ): Boolean {
+        val asked = requests.filter { it.of(source) > done }.map { }
+        val networkIsBack =
+            flow {
+                network.isOnline.first { !it }
+                network.isOnline.first { it }
+                emit(Unit)
+            }
+        val calls = if (failed) merge(asked, networkIsBack) else asked
+        return withTimeoutOrNull(time) { calls.first() } != null
+    }
 
     private companion object {
         const val QUICK_RETRIES = 5
