@@ -20,6 +20,8 @@ internal sealed interface WatchSpot {
 
     data object BackToLive : WatchSpot
 
+    data object Chat : WatchSpot
+
     data object Switch : WatchSpot
 
     /** The button of a message. */
@@ -37,6 +39,7 @@ internal val WatchSpot.tag: String
             WatchSpot.Picture -> "picture"
             WatchSpot.PlayPause -> "play or pause"
             WatchSpot.BackToLive -> "back to live"
+            WatchSpot.Chat -> "chat"
             WatchSpot.Switch -> "switch"
             WatchSpot.Answer -> "answer"
             is WatchSpot.Tile -> "tile $id"

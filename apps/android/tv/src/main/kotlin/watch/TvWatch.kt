@@ -52,6 +52,8 @@ import io.github.kemurixd.lurk.android.common.ui.R as CommonR
  * told to close by then. [hasPicture] says whether it has shown one since it was opened. [videoModifier] goes on the
  * place for the picture.
  *
+ * [chat] lies over the picture while it [hasChat], which the viewer changes with a button: [onChat].
+ *
  * Unless it [isActive] it is on the way back to the lists, and the keys are theirs. While the preview [isOnItsWay] the
  * page has nothing in the place of the video.
  *
@@ -69,9 +71,13 @@ internal fun TvWatch(
     videoModifier: Modifier = Modifier,
     isActive: Boolean = true,
     isOnItsWay: () -> Boolean = { false },
+    hasChat: Boolean = false,
+    onChat: () -> Unit = {},
+    chat: @Composable () -> Unit = {},
 ) {
     val send by rememberUpdatedState(onIntent)
-    val remote = remember { WatchRemote(state) { send(it) } }
+    val turnChat by rememberUpdatedState(onChat)
+    val remote = remember { WatchRemote(state, onChat = { turnChat() }) { send(it) } }
     SideEffect { remote.show(state) }
     val focus = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
@@ -100,13 +106,23 @@ internal fun TvWatch(
                 .semantics { contentDescription = name },
         )
         Backdrop(remote.state, hasPicture, Modifier.graphicsLayer { alpha = if (isOnItsWay()) 0f else 1f })
-        remote.state.stream?.let { OnPicture(it, remote, now) }
+        remote.state.stream?.let { OnPicture(it, remote, hasChat, now) }
+        // The message of a stream that is over takes the whole screen.
+        Fading(hasChat && !remote.state.view.isOver, CONTROLS_IN, CONTROLS_OUT) {
+            // The tiles need the room that chat is in, but not for long enough to leave it.
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = if (isOnItsWay() || remote.state.switching) 0f else 1f
+                },
+            ) { chat() }
+        }
     }
 }
 
 /** Names for tests to find parts of the page by. */
 internal object TvWatchTags {
     const val PREVIEW = "preview"
+    const val CHAT = "chat box"
 }
 
 /**
@@ -130,6 +146,7 @@ private fun BoxScope.Backdrop(
 private fun BoxScope.OnPicture(
     stream: Stream,
     remote: WatchRemote,
+    hasChat: Boolean,
     now: () -> Instant,
 ) {
     val state = remote.state
@@ -147,8 +164,11 @@ private fun BoxScope.OnPicture(
     ) {
         Box(Modifier.fillMaxSize().drawBehind(DrawScope::shades)) {
             TvWatchChannel(stream, Modifier.padding(start = 48.dp, top = 30.dp))
-            TvWatchTime(stream, state.live, now, Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 48.dp))
-            if (state.switching) SwitchTiles(remote) else TvControls(remote)
+            // Chat is in its place.
+            if (!hasChat || state.switching) {
+                TvWatchTime(stream, state.live, now, Modifier.align(Alignment.TopEnd).padding(top = 44.dp, end = 48.dp))
+            }
+            if (state.switching) SwitchTiles(remote) else TvControls(remote, hasChat)
         }
     }
 }

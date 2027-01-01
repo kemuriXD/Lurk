@@ -40,6 +40,7 @@ internal const val BUTTON_ON_PICTURE = 0.16f
 @Composable
 internal fun TvControls(
     remote: WatchRemote,
+    hasChat: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val paused = remote.state.view == WatchView.PAUSED
@@ -62,7 +63,12 @@ internal fun TvControls(
             )
         }
         NotReady(R.drawable.tv_heart, stringResource(CommonR.string.follow), Feature.FOLLOW)
-        NotReady(R.drawable.tv_chat, stringResource(CommonR.string.chat), Feature.CHAT)
+        TvButton(
+            R.drawable.tv_chat,
+            stringResource(if (hasChat) CommonR.string.chat_hide else CommonR.string.chat_show),
+            focused = remote.button == WatchSpot.Chat,
+            Modifier.watchSpot(WatchSpot.Chat, remote),
+        )
         NotReady(R.drawable.tv_sliders, stringResource(CommonR.string.player_settings), Feature.PLAYER_MENU)
         TvButton(
             R.drawable.tv_switch,

@@ -385,7 +385,7 @@ internal class RowSetter(
                     if (row.deleted) {
                         resources.getString(R.string.chat_deleted)
                     } else {
-                        row.pieces.joinToString("") { it.words }
+                        row.words
                     }
                 "${author.name}: $words"
             }
@@ -399,6 +399,9 @@ internal class RowSetter(
 
 /** Notices can have only a heading. */
 private val ChatRow.hasMessage: Boolean get() = author != null && (pieces.isNotEmpty() || deleted)
+
+/** The message as plain text, with the names of its emotes. */
+internal val ChatRow.words: String get() = pieces.joinToString("") { it.words }
 
 private val ChatPiece.words: String
     get() =

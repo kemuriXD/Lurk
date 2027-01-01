@@ -199,7 +199,7 @@ internal class ChatPictures(
             return ChatPictures(
                 { url ->
                     firstDecode.await()
-                    files.load(url)
+                    OwnPictures.source?.invoke(url) ?: files.load(url)
                 },
                 limits,
                 // Behind everything else, so that drawing and the video come first.

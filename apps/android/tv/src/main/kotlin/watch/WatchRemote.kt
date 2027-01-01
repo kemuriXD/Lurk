@@ -31,6 +31,7 @@ internal val WatchView.isOver: Boolean get() = this == WatchView.WONT_PLAY || th
 @Suppress("TooManyFunctions")
 internal class WatchRemote(
     state: WatchUiState,
+    private val onChat: () -> Unit = {},
     private val onIntent: (WatchIntent) -> Unit,
 ) {
     var state by mutableStateOf(state)
@@ -58,7 +59,13 @@ internal class WatchRemote(
     private val areHidden: Boolean get() = state.view == WatchView.PLAYING && !state.controls && !state.switching
 
     private val buttons: List<WatchSpot>
-        get() = listOfNotNull(WatchSpot.PlayPause, WatchSpot.BackToLive.takeIf { state.backToLive }, WatchSpot.Switch)
+        get() =
+            listOfNotNull(
+                WatchSpot.PlayPause,
+                WatchSpot.BackToLive.takeIf { state.backToLive },
+                WatchSpot.Chat,
+                WatchSpot.Switch,
+            )
 
     /** The button with the focus, also while the controls fade away and nothing on them has it any more. */
     val button: WatchSpot get() = lastButton.takeIf { it in buttons } ?: WatchSpot.PlayPause
@@ -140,6 +147,7 @@ internal class WatchRemote(
             WatchSpot.Picture -> stay()
             WatchSpot.PlayPause -> onIntent(WatchIntent.PlayPause)
             WatchSpot.BackToLive -> onIntent(WatchIntent.BackToLive)
+            WatchSpot.Chat -> onChat()
             WatchSpot.Switch -> onIntent(WatchIntent.ShowSwitch(true))
             WatchSpot.Answer -> onIntent(answer())
             is WatchSpot.Tile -> state.switchTo.find { it.key == spot.id }?.let { onIntent(WatchIntent.SwitchTo(it)) }

@@ -85,7 +85,8 @@ class TvWatchScreenshotTest {
     fun w16Switching() = shoot("W16_switching", watching(switching = true))
 
     @Test
-    fun theSwitchButtonHasTheFocus() = shoot("watch_switch_focused", watching(), listOf(Key.DirectionRight))
+    fun theSwitchButtonHasTheFocus() =
+        shoot("watch_switch_focused", watching(), listOf(Key.DirectionRight, Key.DirectionRight))
 
     @Test
     fun backToLiveHasTheFocus() =

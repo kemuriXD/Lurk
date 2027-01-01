@@ -13,4 +13,5 @@
     <string name="tv_sign_in_phone">Sign in with your phone</string>
     <string name="tv_switch_stream">Switch stream</string>
     <string name="tv_switch_to">Switch to</string>
+    <string name="tv_chat_from_phone">Chat from your phone</string>
 </resources>

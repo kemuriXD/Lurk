@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.android.tv.watch
 import android.app.Application
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -37,6 +38,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+private const val LINE_IN_CHAT = "a line in chat"
+
 /** What the remote does in each view of a stream, one press at a time. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -48,13 +51,28 @@ class TvWatchTest {
     private var state by mutableStateOf(watching())
     private val asked = mutableListOf<WatchIntent>()
     private var left = 0
+    private var hasChat by mutableStateOf(true)
+
+    /** Past the chat button, which comes before it. */
+    private val toSwitch = listOf(Key.DirectionRight, Key.DirectionRight)
 
     private fun open(first: WatchUiState) {
         state = first
         // Spinners never come to rest.
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            LurkTheme { TvWatch(state, asked::add, onLeave = { left++ }, hasPicture = true, now = { NOW }) }
+            LurkTheme {
+                TvWatch(
+                    state,
+                    asked::add,
+                    onLeave = { left++ },
+                    hasPicture = true,
+                    now = { NOW },
+                    hasChat = hasChat,
+                    onChat = { hasChat = !hasChat },
+                    chat = { Text(LINE_IN_CHAT) },
+                )
+            }
         }
         settle()
     }
@@ -129,7 +147,7 @@ class TvWatchTest {
         }
         settle()
         assertFocused(WatchSpot.PlayPause)
-        press(Key.DirectionRight)
+        press(toSwitch)
         assertFocused(WatchSpot.Switch)
     }
 
@@ -142,7 +160,7 @@ class TvWatchTest {
     @Test
     fun theFocusComesBackToTheButtonLastUsed() {
         open(watching())
-        press(Key.DirectionRight)
+        press(toSwitch)
         show(watching(controls = false))
         assertFocused(WatchSpot.Picture)
 
@@ -160,7 +178,7 @@ class TvWatchTest {
         assertNamed("Switch stream", shown = false)
         compose.onNodeWithContentDescription("Switch stream").assertExists()
 
-        press(Key.DirectionRight)
+        press(toSwitch)
 
         assertNamed("Pause", shown = false)
         assertNamed("Switch stream", shown = true)
@@ -194,22 +212,59 @@ class TvWatchTest {
 
         compose.onNodeWithText("Back to live").assertDoesNotExist()
         assertFocused(WatchSpot.PlayPause)
-        press(Key.DirectionRight)
+        press(toSwitch)
         assertFocused(WatchSpot.Switch)
     }
 
     @Test
     fun whatIsNotReadyIsSkipped() {
         open(watching())
-        listOf("Follow", "Chat", "Player settings").forEach {
+        listOf("Follow", "Player settings").forEach {
             compose.onNodeWithContentDescription(it).assertIsNotEnabled()
         }
+        press(Key.DirectionRight)
+        assertFocused(WatchSpot.Chat)
         press(Key.DirectionRight)
         assertFocused(WatchSpot.Switch)
         press(Key.DirectionRight)
         assertFocused(WatchSpot.Switch)
         press(listOf(Key.DirectionLeft, Key.DirectionLeft))
         assertFocused(WatchSpot.PlayPause)
+    }
+
+    @Test
+    fun theChatButtonHidesChatAndShowsItAgain() {
+        open(watching())
+        compose.onNodeWithText(LINE_IN_CHAT).assertExists()
+
+        press(listOf(Key.DirectionRight, Key.DirectionCenter))
+        compose.onNodeWithText(LINE_IN_CHAT).assertDoesNotExist()
+        compose.onNodeWithText("Show chat").assertExists()
+
+        press(Key.DirectionCenter)
+        compose.onNodeWithText(LINE_IN_CHAT).assertExists()
+        compose.onNodeWithText("Hide chat").assertExists()
+        assertFocused(WatchSpot.Chat)
+        assertEquals(emptyList<WatchIntent>(), asked())
+    }
+
+    @Test
+    fun chatStaysWithoutTheControlsAndMakesWayForAStreamThatIsOver() {
+        open(watching(controls = false))
+        compose.onNodeWithText(LINE_IN_CHAT).assertExists()
+        show(watching(WatchView.RECONNECTING))
+        compose.onNodeWithText(LINE_IN_CHAT).assertExists()
+        show(watching(WatchView.ENDED))
+        compose.onNodeWithText(LINE_IN_CHAT).assertDoesNotExist()
+    }
+
+    /** Its place is where chat begins. */
+    @Test
+    fun theRunningTimeGivesWayToChat() {
+        open(watching())
+        compose.onNodeWithText("3:46:12").assertDoesNotExist()
+        press(listOf(Key.DirectionRight, Key.DirectionCenter))
+        compose.onNodeWithText("3:46:12").assertExists()
     }
 
     @Test
@@ -285,7 +340,7 @@ class TvWatchTest {
     @Test
     fun theTilesTakeThePlaceOfTheButtons() {
         open(watching())
-        press(listOf(Key.DirectionRight, Key.DirectionCenter))
+        press(toSwitch + Key.DirectionCenter)
         assertEquals(listOf(WatchIntent.ShowSwitch(true)), asked())
 
         show(watching(switching = true))
@@ -302,7 +357,7 @@ class TvWatchTest {
     @Test
     fun closedTilesGiveTheFocusBackToTheirButtonAndOpenAtTheFirst() {
         open(watching())
-        press(Key.DirectionRight)
+        press(toSwitch)
         show(watching(switching = true))
         press(Key.DirectionRight)
         show(watching())

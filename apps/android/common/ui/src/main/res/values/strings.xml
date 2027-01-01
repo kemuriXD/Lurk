@@ -46,4 +46,18 @@
     <string name="chat_reconnecting">Reconnecting to chat</string>
     <string name="chat_quiet_title">It\'s quiet in here</string>
     <string name="chat_quiet_text">New messages show up as people write.</string>
+    <string name="chat_pinned_by">Pinned by %1$s</string>
+    <string name="chat_pinned">Pinned message</string>
+    <string name="chat_poll">Poll</string>
+    <string name="chat_poll_left">Poll, %1$s left</string>
+    <string name="chat_poll_over">Poll ended</string>
+    <string name="chat_prediction">Prediction</string>
+    <string name="chat_prediction_left">Prediction, %1$s left</string>
+    <string name="chat_prediction_locked">Prediction closed</string>
+    <string name="chat_prediction_over">Prediction ended</string>
+    <string name="chat_prediction_cancelled">Prediction cancelled</string>
+    <string name="chat_hype_train">Hype Train, level %1$d</string>
+    <string name="chat_percent">%1$d%%</string>
+    <string name="chat_hide">Hide chat</string>
+    <string name="chat_show">Show chat</string>
 </resources>
