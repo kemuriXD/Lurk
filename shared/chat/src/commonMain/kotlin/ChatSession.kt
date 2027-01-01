@@ -38,6 +38,8 @@ import kotlin.time.TimeSource
  * With a [picture], [HoldingStage] keeps messages back until that has reached them, and [state] changes only when one
  * is let go. [time] has to go on while the device sleeps.
  *
+ * [notices] are followed while there is a connection, and asked for anew with each.
+ *
  * There is no connection while [wanted] is off. What has been shown stays, and once it is on again the session connects
  * and fills the gap, as after a drop: what the history has of it comes first, then what arrived in the meantime.
  */
@@ -58,8 +60,9 @@ class ChatSession(
     private val network: NetworkStatus = AlwaysOnline,
     private val picture: Flow<PictureReport>? = null,
     private val time: TimeSource = DeviceTime,
+    private val notices: NoticeSource? = null,
 ) {
-    private val mutableState = MutableStateFlow(ChatSnapshot(emptyList(), null, ConnectionState.CONNECTING))
+    private val mutableState = MutableStateFlow(ChatSnapshot(emptyList(), StandingNotices(), ConnectionState.CONNECTING))
 
     val state: StateFlow<ChatSnapshot> = mutableState.asStateFlow()
 
@@ -83,7 +86,9 @@ class ChatSession(
                 )
             launch { connections.run() }
             picture?.let { launch { it.collect { report -> inputs.send(SessionInput.Picture(report)) } } }
-            val room = ChatRoom()
+            val joined = MutableStateFlow<Int?>(null)
+            notices?.let { launch { NoticeFollower(it, inputs, time).run(joined) } }
+            val room = ChatRoom(joined)
             while (true) {
                 val wait = room.untilNextLook()
                 val input = if (wait == null) inputs.receive() else inputs.receiveWithin(wait)
@@ -93,9 +98,14 @@ class ChatSession(
     }
 
     /** The session's mutable state. Only the coroutine that consumes the input channel touches it. */
-    private inner class ChatRoom {
+    private inner class ChatRoom(
+        /** The number of the connection; null while there is none. */
+        private val joined: MutableStateFlow<Int?>,
+    ) {
         private val list = ChatList(channel, ItemRules(emotes.value, preferences.value, selfLogin, tokenizer), clock)
         private val gaps = Gaps()
+        private val changed = ChangedNotices()
+        private var connections = 0
         private val reconnects = Reconnects(backoff, HEALTHY_AFTER)
         private var connection = ConnectionState.CONNECTING
 
@@ -108,6 +118,7 @@ class ChatSession(
             when (input) {
                 is SessionInput.Batch -> {
                     if (input.events.any { it is ChatEvent.Message }) reconnects.messageArrived()
+                    input.events.forEach(changed::note)
                     show(gaps.arrived(input.events))
                 }
 
@@ -123,6 +134,7 @@ class ChatSession(
                 is SessionInput.Connected -> {
                     reconnects.connected(input.at)
                     gaps.connected(input.fillsGap)
+                    joined.value = ++connections
                     setConnection(ConnectionState.CONNECTED)
                 }
 
@@ -136,6 +148,14 @@ class ChatSession(
                     setConnection(ConnectionState.RECONNECTING)
                 }
 
+                SessionInput.AskingForNotices -> {
+                    changed.forget()
+                }
+
+                is SessionInput.Notices -> {
+                    show(changed.stillTrue(input.update))
+                }
+
                 SessionInput.EmotesChanged -> {
                     if (list.changeEmotes(emotes.value)) publish()
                 }
@@ -147,6 +167,7 @@ class ChatSession(
         }
 
         private fun connectionEnded() {
+            joined.value = null
             reconnects.ended(clock.now())
             show(gaps.lost())
         }

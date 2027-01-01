@@ -416,13 +416,13 @@ class ChatSessionTest {
             rig.transport.last.send(kickFrame(5), kickFrame(6), kickFrame(24))
             rig.flush()
             assertEquals(7, rig.state.items.size)
-            val pinned = assertNotNull(rig.state.pinned)
+            val pinned = assertNotNull(rig.state.notices.pin).item
             assertEquals("pinned text", pinned.message.text)
             assertEquals(HighlightType.KICK_PINNED, pinned.highlight?.type)
 
             rig.transport.last.send(kickFrame(25))
             rig.flush()
-            assertNull(rig.state.pinned)
+            assertNull(rig.state.notices.pin)
         }
 
     @Test

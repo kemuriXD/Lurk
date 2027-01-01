@@ -20,12 +20,12 @@ internal class ChatList(
 
     /** Ids of the buffered items; evicted and removed ids leave it, so it never outgrows the buffer. */
     private val seen = HashSet<String>()
-    private var pinned: ChatItem? = null
+    private val notices = NoticeBoard(clock)
     private var room = RoomRules()
     private var outageLines = 0
     private var clearedLines = 0
 
-    fun snapshot(connection: ConnectionState) = ChatSnapshot(buffer.toList(), pinned, connection, room)
+    fun snapshot(connection: ConnectionState) = ChatSnapshot(buffer.toList(), notices.standing, connection, room)
 
     /** Says in the chat that the connection was lost. */
     fun addOutage() = append(listOf(line(RECONNECTING, ++outageLines)))
@@ -33,7 +33,7 @@ internal class ChatList(
     /** Applies events in order. Returns true when anything visible changed. */
     fun apply(events: List<ChatEvent>): Boolean {
         val batch = Batch()
-        var pinChanged = false
+        var noticesChanged = false
         val roomBefore = room
         for (event in events) {
             when (event) {
@@ -47,15 +47,7 @@ internal class ChatList(
 
                 is ChatEvent.UserCleared -> {
                     batch.clearUser(event.userId)
-                }
-
-                is ChatEvent.Pinned -> {
-                    pinned = rules.pinned(event.message)
-                    pinChanged = true
-                }
-
-                is ChatEvent.Unpinned -> {
-                    pinChanged = unpin(event.messageId) || pinChanged
+                    noticesChanged = notices.removePaid { it.message.sender?.id == event.userId } || noticesChanged
                 }
 
                 ChatEvent.ChatCleared -> {
@@ -69,25 +61,22 @@ internal class ChatList(
                 ChatEvent.ReconnectRequested -> {
                     // History may carry one too. Connections acts on those of the live connection.
                 }
+
+                is ChatEvent.Notice -> {
+                    noticesChanged = notices.apply(event, rules) || noticesChanged
+                }
             }
         }
         val marked = batch.markBuffered()
         append(batch.added)
-        return batch.added.isNotEmpty() || marked || pinChanged || room != roomBefore
+        noticesChanged = notices.add(batch.added.filterNot { it.deleted }) || noticesChanged
+        return batch.added.isNotEmpty() || marked || noticesChanged || room != roomBefore
     }
 
     private fun append(items: List<ChatItem>) {
         if (items.isEmpty()) return
         items.forEach { seen += it.message.id }
         buffer.addAll(items).forEach { seen -= it.message.id }
-    }
-
-    /** Clears the pin when [messageId] is null (the platform did not name one) or names the pinned message. */
-    private fun unpin(messageId: String?): Boolean {
-        val current = pinned
-        val matches = current != null && (messageId == null || messageId == current.message.id)
-        if (matches) pinned = null
-        return matches
     }
 
     /** Builds the items again whose emotes are others now. Returns true when one was. */
@@ -105,11 +94,7 @@ internal class ChatList(
                 rules.retokenized(item)
             }
         }
-        pinned?.takeIf { it.emoteGeneration != snapshot.generation }?.let {
-            pinned = rules.pinned(it.message)
-            changed = true
-        }
-        return changed
+        return notices.rebuild(rules) || changed
     }
 
     fun changePreferences(next: ChatPreferences): Boolean {
@@ -134,11 +119,7 @@ internal class ChatList(
                 changed = changed || now !== item
                 now
             }
-            val pin = pinned?.let { rules.pinned(it.message) }
-            if (pin != pinned) {
-                pinned = pin
-                changed = true
-            }
+            changed = notices.rebuild(rules) || changed
         }
         return changed
     }

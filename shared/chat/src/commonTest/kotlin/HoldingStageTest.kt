@@ -3,6 +3,9 @@ package io.github.kemurixd.lurk.chat
 import io.github.kemurixd.lurk.core.model.ChatMessage
 import io.github.kemurixd.lurk.core.model.ChatUser
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.model.Prediction
+import io.github.kemurixd.lurk.core.model.PredictionOutcome
+import io.github.kemurixd.lurk.core.model.PredictionState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -161,6 +164,50 @@ class HoldingStageTest {
         val out = stage.come(0.1, message("a", 0.0), pinned, slow, ChatEvent.Unpinned(null))
         assertEquals(listOf(pinned, slow, ChatEvent.Unpinned(null)), out)
         assertEquals(emptyList(), stage.ids(0.1))
+    }
+
+    /** What is known of a poll goes on at once, but how it stands would give away what comes. */
+    @Test
+    fun onlyTheResultsOfAPollWaitForThePicture() {
+        stage.plays(0.0)
+        stage.come(0.1, message("a", 0.0))
+        assertEquals(listOf(ChatEvent.PollChanged(poll(null))), stage.come(0.2, ChatEvent.PollChanged(poll(1))))
+        assertEquals(emptyList(), stage.come(1.0, ChatEvent.PollChanged(poll(2))))
+        stage.plays(7.5)
+        assertEquals(emptyList(), stage.due(7.6.seconds))
+        stage.plays(8.5)
+        assertEquals(listOf(ChatEvent.PollChanged(poll(1))), stage.due(8.5.seconds).filter { it !is ChatEvent.Message })
+        stage.plays(9.5)
+        assertEquals(listOf(ChatEvent.PollChanged(poll(2))), stage.due(9.5.seconds))
+    }
+
+    @Test
+    fun aPollIsGoneOnlyAfterItsResultsWereThere() {
+        stage.plays(0.0)
+        stage.come(0.1, ChatEvent.PollChanged(poll(1)))
+        assertEquals(emptyList(), stage.come(0.2, ChatEvent.PollChanged(null)))
+        stage.plays(20.0)
+        val out = stage.due(20.0.seconds)
+        assertEquals(listOf<ChatEvent>(ChatEvent.PollChanged(poll(1)), ChatEvent.PollChanged(null)), out)
+        // Nothing to wait for.
+        assertEquals(listOf(ChatEvent.PollChanged(null)), stage.come(20.05, ChatEvent.PollChanged(null)))
+        // The next one is a new poll.
+        assertEquals(1, stage.come(20.1, ChatEvent.PollChanged(poll(1, id = "poll-2"))).size)
+    }
+
+    @Test
+    fun theBetsOfAPredictionWaitLikeVotes() {
+        stage.plays(0.0)
+        val open = Prediction("bet", "Will it?", listOf(PredictionOutcome("y", "Yes", 10, 1)), endsAt = null)
+        val known = open.copy(state = PredictionState.RESOLVED, winner = "y")
+        assertEquals(
+            listOf(ChatEvent.PredictionChanged(open.withoutResults())),
+            stage.come(0.1, ChatEvent.PredictionChanged(open)),
+        )
+        assertEquals(emptyList(), stage.come(3.0, ChatEvent.PredictionChanged(known)))
+        stage.plays(20.0)
+        val out = stage.due(20.0.seconds)
+        assertEquals(listOf<ChatEvent>(ChatEvent.PredictionChanged(open), ChatEvent.PredictionChanged(known)), out)
     }
 
     @Test

@@ -194,6 +194,7 @@ internal class Rig(
     selfLogin: String? = null,
     emotes: StateFlow<EmoteSnapshot>? = null,
     picture: Flow<PictureReport>? = null,
+    notices: NoticeSource? = null,
 ) {
     val wanted = MutableStateFlow(true)
     val network = OnOffNetwork()
@@ -217,6 +218,7 @@ internal class Rig(
             network = network,
             picture = picture,
             time = scope.testScheduler.timeSource,
+            notices = notices,
             batchInterval = if (picture == null) 1.seconds else 250.milliseconds,
         )
 

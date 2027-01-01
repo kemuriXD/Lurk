@@ -6,14 +6,18 @@ import io.github.kemurixd.lurk.core.model.Badge
 import io.github.kemurixd.lurk.core.model.ChatMessage
 import io.github.kemurixd.lurk.core.model.MessageKind
 import io.github.kemurixd.lurk.core.model.Platform
-import kotlinx.serialization.json.Json
+import io.github.kemurixd.lurk.core.model.Prediction
+import io.github.kemurixd.lurk.core.model.PredictionOutcome
+import io.github.kemurixd.lurk.core.model.PredictionState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.serialization.json.Json
 
 class KickEventParserTest {
     private val frames: List<String> =
@@ -26,8 +30,8 @@ class KickEventParserTest {
     private fun messageAt(line: Int): ChatMessage = assertIs<ChatEvent.Message>(parseLine(line).single()).message
 
     @Test
-    fun fixtureHas28Lines() {
-        assertEquals(28, frames.size)
+    fun fixtureHas32Lines() {
+        assertEquals(32, frames.size)
     }
 
     @Test
@@ -64,6 +68,10 @@ class KickEventParserTest {
                 26 to listOf("Message:KICK_HOST"),
                 27 to listOf("ChatCleared"),
                 28 to none,
+                29 to listOf("Message:KICKS_GIFT"),
+                30 to listOf("Prediction"),
+                31 to listOf("Prediction"),
+                32 to listOf("Rules"),
             )
         var total = 0
         for ((line, want) in expected) {
@@ -71,7 +79,7 @@ class KickEventParserTest {
             assertEquals(want, got, "line $line")
             total += got.size
         }
-        assertEquals(22, total)
+        assertEquals(26, total)
     }
 
     private fun describe(event: ChatEvent): String =
@@ -82,6 +90,8 @@ class KickEventParserTest {
             is ChatEvent.Removed -> "Removed"
             is ChatEvent.UserCleared -> "UserCleared"
             ChatEvent.ChatCleared -> "ChatCleared"
+            is ChatEvent.PredictionChanged -> "Prediction"
+            is ChatEvent.RoomState -> "Rules"
             else -> event.toString()
         }
 
@@ -205,7 +215,29 @@ class KickEventParserTest {
         val pinned = assertIs<ChatEvent.Pinned>(parseLine(24).single())
         assertEquals("pinned text", pinned.message.text)
         assertEquals("1000100", pinned.message.channelId)
+        assertEquals(listOf("user_0299", 20.minutes), listOf(pinned.by, pinned.lasts))
         assertEquals(ChatEvent.Unpinned(null), parseLine(25).single())
+    }
+
+    @Test
+    fun predictions() {
+        val open = assertIs<ChatEvent.PredictionChanged>(parseLine(30).single()).prediction
+        val outcomes =
+            listOf(
+                PredictionOutcome("01KICKOUTCOME0000000000001", "Yes", 300, 4),
+                PredictionOutcome("01KICKOUTCOME0000000000002", "No", 100, 2),
+            )
+        val expected =
+            Prediction("01KICKPREDICTION000000000A", "Will they win?", outcomes, Instant.parse("2026-11-07T18:05:00Z"))
+        assertEquals(expected, open)
+        val over = assertIs<ChatEvent.PredictionChanged>(parseLine(31).single()).prediction
+        assertEquals(expected.copy(state = PredictionState.RESOLVED, winner = outcomes[0].id), over)
+    }
+
+    @Test
+    fun theRulesOfTheRoomReadLikeTwitchs() {
+        val rules = mapOf("slow" to "6", "followers-only" to "10", "subs-only" to "1", "emote-only" to "0")
+        assertEquals(ChatEvent.RoomState(rules), parseLine(32).single())
     }
 
     @Test

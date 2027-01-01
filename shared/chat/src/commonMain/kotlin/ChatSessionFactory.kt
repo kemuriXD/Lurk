@@ -31,6 +31,7 @@ class ChatSessionFactory(
         selfLogin: String?,
         wanted: StateFlow<Boolean> = MutableStateFlow(true),
         picture: Flow<PictureReport>? = null,
+        notices: NoticeSource? = null,
     ): ChatSession =
         ChatSession(
             channel = channel,
@@ -46,6 +47,7 @@ class ChatSessionFactory(
             network = network,
             picture = picture,
             time = time,
+            notices = notices,
             // Kick's messages say only their second. When they came tells the rest, so they can't lie about first.
             batchInterval = if (picture == null) 1.seconds else 250.milliseconds,
         )

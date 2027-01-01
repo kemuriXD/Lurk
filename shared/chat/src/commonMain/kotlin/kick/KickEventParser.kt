@@ -89,11 +89,19 @@ object KickEventParser {
             }
 
             "PinnedMessageCreatedEvent" -> {
-                payload.obj("message")?.let { KickMessages.chat(it, room) }?.let(ChatEvent::Pinned)
+                KickNotices.pin(payload, room)
             }
 
             "PinnedMessageDeletedEvent" -> {
                 ChatEvent.Unpinned(null)
+            }
+
+            "PredictionUpdated" -> {
+                payload.obj("prediction")?.let(KickNotices::prediction)?.let(ChatEvent::PredictionChanged)
+            }
+
+            "ChatroomUpdatedEvent" -> {
+                KickNotices.rules(payload)
             }
 
             else -> {

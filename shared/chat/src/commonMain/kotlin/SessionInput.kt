@@ -33,6 +33,13 @@ internal sealed interface SessionInput {
         val report: PictureReport,
     ) : SessionInput
 
+    /** The notices are being asked for. What the chat or the source has said before doesn't count against them. */
+    data object AskingForNotices : SessionInput
+
+    class Notices(
+        val update: NoticeUpdate,
+    ) : SessionInput
+
     /** The emotes changed; the session reads their current value. */
     data object EmotesChanged : SessionInput
 
