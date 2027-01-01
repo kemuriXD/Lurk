@@ -57,10 +57,14 @@ class EmoteLoader(
     private val network: NetworkStatus = AlwaysOnline,
 ) {
     private val log = Logger.withTag("EmoteLoader")
+    private val progress = SourceStates(clock)
     private val store = SourceStore(api, cache, registry, config, clock, native)
 
     /** The channel's 7TV emote set id, once the channel's 7TV user has loaded (from cache or network). */
     val sevenTvSetId: StateFlow<String?> = store.sevenTvSetId
+
+    /** Every source this channel has, and how it stands. Empty until [load]. */
+    val states: StateFlow<Map<EmoteSource, EmoteState>> = progress.all
 
     /** How often each source was asked for anew. */
     private val requests = MutableStateFlow<Map<EmoteSource, Int>>(emptyMap())
@@ -80,12 +84,13 @@ class EmoteLoader(
         }
     }
 
+    /** Fetches every source again, however new it is. The old emotes stay until the new ones are there. */
+    fun reload() = states.value.keys.forEach(::askFor)
+
     /** Fetches the channel's own 7TV set again, because changes to it may have been missed. */
     fun refreshSevenTv() = askFor(EmoteSource.SEVENTV_CHANNEL)
 
     private fun askFor(source: EmoteSource) = requests.update { it + (source to it.of(source) + 1) }
-
-    private fun Map<EmoteSource, Int>.of(source: EmoteSource): Int = this[source] ?: 0
 
     private fun applies(
         source: EmoteSource,
@@ -110,11 +115,18 @@ class EmoteLoader(
             saved = store.showSaved(source, channel)
             0
         }
-        val outcome =
-            saved?.takeIf { it.fresh }?.let { Outcome.Success(it.count) }
-                ?: guarded(source) { store.fetch(source, channel) }
+        saved?.let { progress.saved(source, it) }
+        val outcome = saved?.takeIf { it.fresh }?.let { Outcome.Success(it.count) } ?: fetch(source, channel)
         retryScope.launch { keepUp(source, channel, outcome, served) }
         return outcome
+    }
+
+    private suspend fun fetch(
+        source: EmoteSource,
+        channel: EmoteChannel,
+    ): Outcome<Int> {
+        progress.loading(source)
+        return guarded(source) { store.fetch(source, channel).also { progress.fetched(source, it) } }
     }
 
     /** Runs [block]; any failure, expected or not, is logged and returned. Cancellation propagates. */
@@ -151,10 +163,11 @@ class EmoteLoader(
         while (true) {
             val failed = outcome as? Outcome.Failure
             val wait = failed?.let { delayBefore(attempt, it.error) } ?: Duration.INFINITE
+            if (failed != null) progress.failed(source, failed.error, retryIn = wait)
             val called = isCalledWithin(wait, source, done, failed != null)
             attempt = if (called || failed == null) 0 else attempt + 1
             done = requests.value.of(source)
-            outcome = guarded(source) { store.fetch(source, channel) }
+            outcome = fetch(source, channel)
         }
     }
 
@@ -191,3 +204,5 @@ class EmoteLoader(
         val SLOW_SPREAD = 3.minutes
     }
 }
+
+private fun Map<EmoteSource, Int>.of(source: EmoteSource): Int = this[source] ?: 0

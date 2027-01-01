@@ -18,6 +18,7 @@ class ChatViewModel internal constructor(
         when (intent) {
             ChatIntent.AppLeft -> feed.appLeft()
             ChatIntent.AppReturned -> feed.appReturned()
+            ChatIntent.ReloadEmotes -> feed.reloadEmotes()
         }
     }
 }
@@ -30,4 +31,10 @@ sealed interface ChatIntent {
     data object AppLeft : ChatIntent
 
     data object AppReturned : ChatIntent
+
+    /**
+     * Asks every emote source again. The old emotes stay until the new ones are there, and [ChatUiState.emotes] says
+     * how it goes.
+     */
+    data object ReloadEmotes : ChatIntent
 }

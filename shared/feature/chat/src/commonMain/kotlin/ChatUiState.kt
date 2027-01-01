@@ -6,7 +6,8 @@ import io.github.kemurixd.lurk.core.model.ChannelRef
  * The chat of the open stream, ready to draw.
  *
  * [rows] are oldest first, at most 1,000. A row that hasn't changed is the same object as before, and a row keeps its
- * [ChatRow.id] for as long as it is in the list, also when emotes arrive late and its pieces change.
+ * [ChatRow.id] for as long as it is in the list, also when emotes arrive late and its pieces change. The list itself
+ * is the same object too when only something beside it has changed.
  */
 data class ChatUiState(
     /** Whose chat this is. Null while no stream is open. */
@@ -17,6 +18,7 @@ data class ChatUiState(
     val rules: ChatRules = ChatRules(),
     /** The picture plays at live. While it is paused or behind, others have already written more than this shows. */
     val atLive: Boolean = false,
+    val emotes: ChatEmotes = ChatEmotes(),
 )
 
 enum class ChatConnection {

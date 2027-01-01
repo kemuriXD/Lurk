@@ -18,8 +18,10 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.Backoff
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.emotes.EmoteChannel
+import io.github.kemurixd.lurk.emotes.EmoteLoader
 import io.github.kemurixd.lurk.emotes.EmoteRegistry
 import io.github.kemurixd.lurk.emotes.seventv.CosmeticsRegistry
+import io.github.kemurixd.lurk.emotes.seventv.SevenTvEventClient
 import io.github.kemurixd.lurk.platform.api.ChatEndpoints
 import io.github.kemurixd.lurk.platform.api.StreamingPlatform
 import kotlinx.coroutines.CoroutineScope
@@ -74,10 +76,14 @@ internal class ChatFeed(
     private val wanted = MutableStateFlow(false)
     private val retrying = Retrying(wanted, network)
 
+    /** Loads the emotes of the open channel. */
+    private val loader = MutableStateFlow<EmoteLoader?>(null)
+
     init {
         scope.launch(dispatchers.default) { noticeWhoLooks() }
         scope.launch(dispatchers.default) {
             watched.map { it.channel }.distinctUntilChanged().collectLatest { channel ->
+                loader.value = null
                 shown.value = if (channel == null) ChatUiState() else ChatUiState(channel, connection = JOINING)
                 if (channel != null) {
                     retrying.untilItWorks("Chat", lookUpBackoff(), ::sayCantConnect) { follow(channel) }
@@ -94,6 +100,11 @@ internal class ChatFeed(
 
     fun appReturned() {
         away.value = false
+    }
+
+    /** Does nothing while no chat is open. */
+    fun reloadEmotes() {
+        loader.value?.reload()
     }
 
     private fun sayCantConnect() = shown.update { it.copy(connection = ChatConnection.CANT_CONNECT) }
@@ -127,11 +138,14 @@ internal class ChatFeed(
                 wanted = wanted,
                 picture = pictureOf(channel),
             )
+        val emoteLoader = emotes.loader(registry, platform.nativeEmotes)
+        loader.value = emoteLoader
         coroutineScope {
             launch { session.run() }
-            launch { loadEmotes(platform, endpoints, registry, cosmetics) }
+            launch { loadEmotes(platform, endpoints, emoteLoader, emotes.updates(registry, cosmetics)) }
             launch { loadPictures(platform, endpoints, pictures) }
-            show(channel, session, RowBuilder(login), pictures, cosmetics)
+            val emoteStates = emoteLoader.states.map { it.toChatEmotes(platform.id) }
+            show(channel, session, RowBuilder(login), pictures, cosmetics, emoteStates)
         }
     }
 
@@ -150,9 +164,10 @@ internal class ChatFeed(
         builder: RowBuilder,
         pictures: Flow<ChannelPictures>,
         cosmetics: CosmeticsRegistry,
+        emotes: Flow<ChatEmotes>,
     ) {
         val atLive = watched.map { it.atLive }.distinctUntilChanged()
-        combine(session.state, pictures, cosmetics.state, atLive) { chat, known, sevenTv, live ->
+        combine(session.state, pictures, cosmetics.state, atLive, emotes) { chat, known, sevenTv, live, loading ->
             ChatUiState(
                 channel = channel,
                 rows = builder.rows(chat.items, known, sevenTv),
@@ -160,6 +175,7 @@ internal class ChatFeed(
                 connection = chat.connectionShown(),
                 rules = chat.room.toRules(),
                 atLive = live,
+                emotes = loading,
             )
         }.collect { shown.value = it }
     }
@@ -170,12 +186,10 @@ internal class ChatFeed(
     private suspend fun loadEmotes(
         platform: StreamingPlatform,
         endpoints: ChatEndpoints,
-        registry: EmoteRegistry,
-        cosmetics: CosmeticsRegistry,
+        loader: EmoteLoader,
+        updates: SevenTvEventClient,
     ) {
-        val loader = emotes.loader(registry, platform.nativeEmotes)
         val channel = EmoteChannel(platform.id, endpoints.channel.channelId)
-        val updates = emotes.updates(registry, cosmetics)
         whileWanted {
             launch { updates.run(channel.platform, channel.channelId, loader.sevenTvSetId, loader::refreshSevenTv) }
             loader.load(channel, EmoteProvider.entries.toSet(), retryScope = this)

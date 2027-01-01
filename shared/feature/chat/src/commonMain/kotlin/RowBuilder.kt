@@ -18,7 +18,7 @@ internal class ChannelPictures(
 
 /**
  * Turns the session's items into rows. It keeps the rows of the last call, and gives the same one again as long as
- * nothing in it has changed. Not for use from two coroutines at once.
+ * nothing in it has changed, and the same list when that is true for all. Not for use from two coroutines at once.
  */
 internal class RowBuilder(
     selfLogin: String?,
@@ -35,6 +35,7 @@ internal class RowBuilder(
     )
 
     private var built: Map<String, Built> = emptyMap()
+    private var last: List<ChatRow> = emptyList()
 
     fun rows(
         items: List<ChatItem>,
@@ -53,8 +54,12 @@ internal class RowBuilder(
             if (now.row != null && !toldAlready) rows += now.row
         }
         built = next
-        return rows
+        if (!rows.isSameAs(last)) last = rows
+        return last
     }
+
+    private fun List<ChatRow>.isSameAs(other: List<ChatRow>) =
+        size == other.size && indices.all { this[it] === other[it] }
 
     /** One row on its own, such as the pinned message. */
     fun row(

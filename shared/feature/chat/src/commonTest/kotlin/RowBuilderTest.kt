@@ -283,9 +283,12 @@ class RowBuilderTest {
         val a = item("m-1")
         val b = item("m-2", sender = user("Wren"))
         val first = rows(a, b)
-        val second = rows(a, b.copy(deleted = true), item("m-3"))
+        val deleted = b.copy(deleted = true)
+        val c = item("m-3")
+        val second = rows(a, deleted, c)
         assertSame(first[0], second[0])
         assertNotSame(first[1], second[1])
+        assertSame(second, rows(a, deleted, c), "the list as well")
         assertEquals(listOf("m-1", "m-2", "m-3"), second.map { it.id })
 
         val paint = Paint("p", "Gold", PaintFunction.LINEAR_GRADIENT)

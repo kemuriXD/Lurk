@@ -75,17 +75,29 @@ internal class EmoteLoaderRig(
     /** When each request for the channel's own set came. */
     val asked = mutableListOf<Duration>()
 
+    /** Every other request. */
+    val others = mutableListOf<String>()
+
+    private fun emptyAnswer(url: String) =
+        when {
+            "cached/emotes/global" in url -> "[]"
+            "betterttv" in url -> """{"channelEmotes":[],"sharedEmotes":[]}"""
+            "frankerfacez" in url -> """{"sets":{},"default_sets":[]}"""
+            else -> """{"id":"global","emotes":[]}"""
+        }
+
     private val engine =
         MockEngine(
             MockEngineConfig().apply {
                 dispatcher = io
                 addHandler { request ->
                     val answer =
-                        if ("/users/" in request.url.toString()) {
+                        if (request.url.host == "7tv.io" && "/users/" in request.url.toString()) {
                             asked += test.testScheduler.currentTime.milliseconds
                             channelSet()
                         } else {
-                            Answer("""{"id":"global","emotes":[]}""")
+                            others += request.url.toString()
+                            Answer(emptyAnswer(request.url.toString()))
                         }
                     respond(answer.body, answer.status)
                 }

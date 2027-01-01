@@ -6,6 +6,7 @@ import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Badge
+import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.feature.testing.testChannel
 import io.github.kemurixd.lurk.platform.api.BadgeSource
 import kotlinx.coroutines.delay
@@ -23,6 +24,7 @@ import kotlin.time.Duration.Companion.seconds
 private const val EMOTE_SET =
     """{"emotes":[{"id":"e1","name":"Wave","data":{"id":"e1","host":{"url":"//cdn.example/e1",""" +
         """"files":[{"name":"1x.webp","format":"WEBP","width":64,"height":32}]}}}]}"""
+private val SEVEN_TV_USER = """{"emote_set":{"id":"s1",${EMOTE_SET.drop(1)}}"""
 
 class ChatFeedTest {
     @Test
@@ -176,7 +178,9 @@ class ChatFeedTest {
             (2..500).forEach { line.say(it, at = EPOCH + 30.minutes) }
             rig.wait(5.seconds)
             assertEquals(500, rig.ids.size)
-            assertTrue(rig.seen.size - shownBefore <= 4, "one change, not one per message")
+            val lists = rig.seen.drop(shownBefore).map { it.rows }
+            val changes = lists.zipWithNext().count { (before, after) -> before !== after }
+            assertTrue(changes <= 3, "one change, not one per message: $changes")
             assertEquals(ChatConnection.CONNECTED, rig.state.connection)
             assertTrue(rig.emoteRequests.size >= requests)
         }
@@ -219,7 +223,7 @@ class ChatFeedTest {
         runTest {
             val rig = ChatRig(this)
             rig.emoteReply =
-                { url -> if ("users/twitch" in url) """{"emote_set":{"id":"s1",${EMOTE_SET.drop(1)}}""" else null }
+                { url -> if ("7tv.io/v3/users" in url) SEVEN_TV_USER else null }
             rig.twitch.badges =
                 BadgeSource {
                     delay(3.seconds)
@@ -307,5 +311,46 @@ class ChatFeedTest {
             rig.wait(10.seconds)
             assertEquals(listOf("streamer_b-1"), rig.ids)
             assertTrue(rig.seen.none { state -> state.rows.any { it.id == "streamer_a-2" } })
+        }
+
+    @Test
+    fun saysHowTheEmotesStandAndReloadsThem() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.feed.reloadEmotes()
+            rig.look()
+            rig.openStream(A)
+            rig.wait(1.seconds)
+            assertEquals(
+                listOf(
+                    EmoteProvider.SEVENTV to false,
+                    EmoteProvider.SEVENTV to true,
+                    EmoteProvider.BTTV to false,
+                    EmoteProvider.BTTV to true,
+                    EmoteProvider.FFZ to false,
+                    EmoteProvider.FFZ to true,
+                    EmoteProvider.TWITCH to true,
+                ),
+                rig.state.emotes.sources
+                    .map { it.provider to it.ofChannel },
+            )
+            assertTrue(
+                rig.state.emotes.sources
+                    .all { it.state == ChatEmoteState.None },
+            )
+
+            rig.emoteReply = { url -> if ("7tv.io/v3/users" in url) SEVEN_TV_USER else null }
+            val asked = rig.emoteRequests.size
+            rig.feed.reloadEmotes()
+            rig.wait(1.seconds)
+            assertEquals(asked + 6, rig.emoteRequests.size)
+            assertEquals(
+                1,
+                rig.state.emotes.sources[1]
+                    .state.shown,
+            )
+
+            rig.openStream(null)
+            assertEquals(ChatEmotes(), rig.state.emotes)
         }
 }
