@@ -34,6 +34,18 @@ internal fun assertLogos(
     expected.forEach { (color, height) -> assertEquals("$color", height, seen.getValue(color), TIP) }
 }
 
+/** The room in dp between what is seen of two logos beside each other. */
+internal fun ImageBitmap.between(
+    left: Color,
+    right: Color,
+    density: Float,
+): Float {
+    val picture = toPixelMap()
+
+    fun columns(color: Color) = (0 until width).filter { x -> (0 until height).any { picture[x, it].isAlmost(color) } }
+    return (columns(right).first() - columns(left).last() - 1) / density
+}
+
 /** Finds the row of each pixel in a colour, from the top down. */
 private fun ImageBitmap.rowsIn(): (Color) -> List<Int> {
     val picture = toPixelMap()

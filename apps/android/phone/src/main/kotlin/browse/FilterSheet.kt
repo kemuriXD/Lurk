@@ -43,6 +43,7 @@ import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
 private const val HANDLE_ALPHA = 0.5f
 private val BELOW_CHOICES = 36.dp
+private val LOGO = 25.dp
 
 /** The sheet that chooses which services the list shows. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,14 +79,14 @@ internal fun FilterSheet(
             )
             val both = stringResource(CommonR.string.filter_both)
             Choice(both, selected == PlatformFilter.ALL, { onSelect(PlatformFilter.ALL) }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Platform.entries.forEach { PlatformLogo(it, size = 22.dp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Platform.entries.forEach { PlatformLogo(it, size = LOGO) }
                 }
             }
             Platform.entries.forEach { platform ->
                 val filter = platform.filter
                 Choice(platform.label, selected == filter, { onSelect(filter) }) {
-                    PlatformLogo(platform, size = 25.dp)
+                    PlatformLogo(platform, size = LOGO)
                 }
             }
         }
