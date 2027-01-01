@@ -15,12 +15,18 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,6 +46,9 @@ import kotlin.time.Instant
  * timestamp) and is the only writer of [state]. Nothing is shared, so nothing needs a lock.
  *
  * Messages change [state] at most once per batch; connection changes are published at once.
+ *
+ * There is no connection while [wanted] is off. What has been shown stays, and once it is on again the session connects
+ * and fills the gap, as after a drop.
  */
 @Suppress("LongParameterList")
 class ChatSession(
@@ -54,6 +63,7 @@ class ChatSession(
     private val clock: Clock,
     private val backoff: Backoff = Backoff(base = 1.seconds, max = 30.seconds),
     private val batchInterval: Duration = 1.seconds,
+    private val wanted: StateFlow<Boolean> = MutableStateFlow(true),
 ) {
     private val log = Logger.withTag("ChatSession")
     private val frameParser = ChatParsers.frames(channel.platform)
@@ -78,44 +88,53 @@ class ChatSession(
     private suspend fun connectLoop(inputs: SendChannel<Input>) {
         if (wantsHistory()) fetchHistory()?.let { inputs.send(Input.History(it, backfill = false)) }
         while (true) {
-            if (collectConnection(inputs)) {
-                inputs.send(Input.ReconnectRequested)
-            } else {
-                val retryDelay = CompletableDeferred<Duration>()
-                inputs.send(Input.Dropped(retryDelay))
-                delay(retryDelay.await())
+            wanted.first { it }
+            when (collectConnection(inputs)) {
+                End.ASKED_TO_RECONNECT, End.NOT_WANTED -> {
+                    inputs.send(Input.Reconnecting)
+                }
+
+                End.DROPPED -> {
+                    val retryDelay = CompletableDeferred<Duration>()
+                    inputs.send(Input.Dropped(retryDelay))
+                    waitToRetry(retryDelay.await())
+                }
             }
+            wanted.first { it }
             if (channel.platform == Platform.TWITCH && wantsHistory()) {
                 fetchHistory()?.let { inputs.send(Input.History(it, backfill = true)) }
             }
         }
     }
 
+    /** Waits [retryDelay], or until the chat is wanted again after it wasn't. */
+    private suspend fun waitToRetry(retryDelay: Duration) {
+        withTimeoutOrNull(retryDelay) {
+            wanted.first { !it }
+            wanted.first { it }
+        }
+    }
+
+    private enum class End { DROPPED, ASKED_TO_RECONNECT, NOT_WANTED }
+
     /**
-     * Collects one connection until it drops. Returns true when the server asked for a reconnect. Pending events are
-     * always sent before this returns, so nothing from the old connection is lost or reordered.
+     * Collects one connection until it ends. Pending events are always sent before this returns, so nothing from the
+     * old connection is lost or reordered.
      */
-    private suspend fun collectConnection(inputs: SendChannel<Input>): Boolean {
-        var reconnectRequested = false
+    private suspend fun collectConnection(inputs: SendChannel<Input>): End {
+        var end = End.DROPPED
         try {
-            flow {
-                var first = true
-                transport.frames().collect { frame ->
-                    if (first) {
-                        first = false
-                        inputs.send(Input.Connected(clock.now()))
-                    }
-                    emit(frame)
-                }
-            }.transformWhile { frame ->
-                val events = frameParser.parse(frame)
-                val reconnectAt = events.indexOfFirst { it is ChatEvent.ReconnectRequested }
-                val kept = if (reconnectAt < 0) events else events.subList(0, reconnectAt + 1)
-                kept.forEach { emit(it) }
-                reconnectAt < 0
-            }.batched(batchInterval)
+            framesWhileWanted { end = End.NOT_WANTED }
+                .withFirst { inputs.send(Input.Connected(clock.now())) }
+                .transformWhile { frame ->
+                    val events = frameParser.parse(frame)
+                    val reconnectAt = events.indexOfFirst { it is ChatEvent.ReconnectRequested }
+                    val kept = if (reconnectAt < 0) events else events.subList(0, reconnectAt + 1)
+                    kept.forEach { emit(it) }
+                    reconnectAt < 0
+                }.batched(batchInterval)
                 .collect { batch ->
-                    if (batch.any { it is ChatEvent.ReconnectRequested }) reconnectRequested = true
+                    if (batch.any { it is ChatEvent.ReconnectRequested }) end = End.ASKED_TO_RECONNECT
                     inputs.send(Input.Batch(batch))
                 }
         } catch (e: CancellationException) {
@@ -128,7 +147,41 @@ class ChatSession(
         ) {
             log.w(e) { "Chat connection dropped unexpectedly" }
         }
-        return reconnectRequested
+        return end
+    }
+
+    /**
+     * The frames of one connection. It ends like the connection does, or after [onUnwanted] once nobody wants the chat
+     * any more. Ending it rather than cancelling the collector lets what has already arrived through.
+     */
+    private fun framesWhileWanted(onUnwanted: () -> Unit): Flow<String> {
+        val frames =
+            transport
+                .frames()
+                .map<String, Signal> { Signal.Frame(it) }
+                .onCompletion { cause -> if (cause == null) emit(Signal.Over(null)) }
+                .catch { emit(Signal.Over(it)) }
+        val unwanted = wanted.filter { !it }.map { Signal.Unwanted }
+        return merge(frames, unwanted).transformWhile { signal ->
+            when (signal) {
+                is Signal.Frame -> emit(signal.text)
+                is Signal.Over -> signal.cause?.let { throw it }
+                Signal.Unwanted -> onUnwanted()
+            }
+            signal is Signal.Frame
+        }
+    }
+
+    private sealed interface Signal {
+        class Frame(
+            val text: String,
+        ) : Signal
+
+        class Over(
+            val cause: Throwable?,
+        ) : Signal
+
+        data object Unwanted : Signal
     }
 
     private fun wantsHistory(): Boolean = history != null && preferences.value.recentMessages
@@ -179,8 +232,8 @@ class ChatSession(
             val retryDelay: CompletableDeferred<Duration>,
         ) : Input
 
-        /** The server asked for a reconnect, which happens at once and is not a failure. */
-        data object ReconnectRequested : Input
+        /** The connection ended without a failure: the server asked for a new one, or nobody wants the chat for now. */
+        data object Reconnecting : Input
 
         /** [emotes] changed; the room reads its current value. */
         data object EmotesChanged : Input
@@ -202,7 +255,12 @@ class ChatSession(
         private var connection = ConnectionState.CONNECTING
         private val reconnects = Reconnects(backoff, HEALTHY_AFTER)
         private var newestSentAt: Instant? = null
-        private var systemLines = 0
+
+        /** The newest message shown was cleared away, so a back-fill must not bring it back. */
+        private var newestIsCleared = false
+        private var room = RoomRules()
+        private var outageLines = 0
+        private var clearedLines = 0
 
         fun handle(input: Input) {
             when (input) {
@@ -225,7 +283,7 @@ class ChatSession(
                     onDropped(input.retryDelay)
                 }
 
-                Input.ReconnectRequested -> {
+                Input.Reconnecting -> {
                     reconnects.ended(clock.now())
                     setConnection(ConnectionState.RECONNECTING)
                 }
@@ -244,7 +302,7 @@ class ChatSession(
             reconnects.ended(clock.now())
             // One line per outage: failed retries inside it add nothing and publish nothing.
             val announce = reconnects.startOutage()
-            if (announce) append(listOf(reconnectingLine()))
+            if (announce) append(listOf(systemLine(RECONNECTING, ++outageLines)))
             if (announce || connection != ConnectionState.RECONNECTING) {
                 connection = ConnectionState.RECONNECTING
                 publish()
@@ -253,7 +311,7 @@ class ChatSession(
         }
 
         private fun publish() {
-            mutableState.value = ChatSnapshot(buffer.toList(), pinned, connection)
+            mutableState.value = ChatSnapshot(buffer.toList(), pinned, connection, room)
         }
 
         private fun setConnection(next: ConnectionState) {
@@ -266,6 +324,7 @@ class ChatSession(
         private fun apply(events: List<ChatEvent>): Boolean {
             val batch = Batch()
             var pinChanged = false
+            val roomBefore = room
             for (event in events) {
                 when (event) {
                     is ChatEvent.Message -> {
@@ -289,15 +348,23 @@ class ChatSession(
                         pinChanged = unpin(event.messageId) || pinChanged
                     }
 
-                    ChatEvent.ChatCleared, is ChatEvent.RoomState, ChatEvent.ReconnectRequested -> {
-                        // No change in v1. History may carry a RECONNECT line; only the live connection acts on
-                        // one, in collectConnection.
+                    ChatEvent.ChatCleared -> {
+                        batch.clear()
+                    }
+
+                    is ChatEvent.RoomState -> {
+                        room = room.with(event.values)
+                    }
+
+                    ChatEvent.ReconnectRequested -> {
+                        // History may carry a RECONNECT line; only the live connection acts on one, in
+                        // collectConnection.
                     }
                 }
             }
             val marked = batch.markBuffered()
             append(batch.added)
-            return batch.added.isNotEmpty() || marked || pinChanged
+            return batch.added.isNotEmpty() || marked || pinChanged || room != roomBefore
         }
 
         private fun append(items: List<ChatItem>) {
@@ -314,7 +381,7 @@ class ChatSession(
             val since = newestSentAt
             return events
                 .filterIsInstance<ChatEvent.Message>()
-                .filter { since == null || it.message.sentAt >= since }
+                .filter { since == null || it.message.sentAt > since || (it.message.sentAt == since && !newestIsCleared) }
                 .sortedBy { it.message.sentAt }
         }
 
@@ -371,18 +438,21 @@ class ChatSession(
             if (changed) publish()
         }
 
-        private fun reconnectingLine(): ChatItem {
-            systemLines++
+        /** A line of the session's own. [number] sets it apart from the others of its [name]. */
+        private fun systemLine(
+            name: String,
+            number: Int,
+        ): ChatItem {
             val message =
                 ChatMessage(
-                    id = "system:reconnecting:$systemLines",
+                    id = "$SYSTEM_TAG:$name:$number",
                     platform = channel.platform,
                     channelId = channel.channelId,
                     sender = null,
                     text = "",
                     sentAt = clock.now(),
                     kind = MessageKind.SYSTEM,
-                    tags = mapOf(SYSTEM_TAG to RECONNECTING),
+                    tags = mapOf(SYSTEM_TAG to name),
                 )
             return ChatItem(message, emptyList(), highlight = null, emoteGeneration = rules.emotes.generation)
         }
@@ -398,7 +468,18 @@ class ChatSession(
                 if (message.id in seen || message.id in addedAt || rules.isBlocked(message)) return
                 addedAt[message.id] = added.size
                 added += rules.item(message)
+                if (newestSentAt.let { it == null || message.sentAt > it }) newestIsCleared = false
                 newestSentAt = newestSentAt?.let { maxOf(it, message.sentAt) } ?: message.sentAt
+            }
+
+            /** Empties the chat, this batch so far included, and leaves one line that says so. */
+            fun clear() {
+                buffer.removeIf { true }
+                seen.clear()
+                added.clear()
+                addedAt.clear()
+                newestIsCleared = true
+                added += systemLine(CLEARED, ++clearedLines)
             }
 
             fun remove(messageId: String) {
@@ -438,8 +519,31 @@ class ChatSession(
         val HEALTHY_AFTER = 30.seconds
         const val SYSTEM_TAG = "system"
         const val RECONNECTING = "reconnecting"
+        const val CLEARED = "cleared"
     }
 }
+
+/** Calls [onFirst] before the first item goes on. */
+private fun <T> Flow<T>.withFirst(onFirst: suspend () -> Unit): Flow<T> =
+    flow {
+        var first = true
+        collect {
+            if (first) onFirst()
+            first = false
+            emit(it)
+        }
+    }
+
+/** Twitch's room tags on top of what is known: an update names only what changed. */
+private fun RoomRules.with(values: Map<String, String>): RoomRules =
+    RoomRules(
+        slowSeconds = values["slow"]?.toIntOrNull() ?: slowSeconds,
+        followersOnlyMinutes =
+            values["followers-only"]?.toIntOrNull()?.let { minutes -> minutes.takeIf { it >= 0 } }
+                ?: followersOnlyMinutes.takeIf { "followers-only" !in values },
+        emotesOnly = values["emote-only"]?.let { it == "1" } ?: emotesOnly,
+        subscribersOnly = values["subs-only"]?.let { it == "1" } ?: subscribersOnly,
+    )
 
 /**
  * The reconnect attempt and the outage of one session. A connection counts as healthy once it delivers a chat message

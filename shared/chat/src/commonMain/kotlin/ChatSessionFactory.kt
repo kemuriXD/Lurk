@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.chat
 
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.emotes.EmoteSnapshot
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.Clock
 
@@ -19,6 +20,7 @@ class ChatSessionFactory(
         emotes: StateFlow<EmoteSnapshot>,
         preferences: StateFlow<ChatPreferences>,
         selfLogin: String?,
+        wanted: StateFlow<Boolean> = MutableStateFlow(true),
     ): ChatSession =
         ChatSession(
             channel = channel,
@@ -30,5 +32,6 @@ class ChatSessionFactory(
             tokenizer = tokenizer,
             dispatchers = dispatchers,
             clock = clock,
+            wanted = wanted,
         )
 }

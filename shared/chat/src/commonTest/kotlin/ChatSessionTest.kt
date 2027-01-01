@@ -77,6 +77,8 @@ private fun clearMsg(messageId: String) =
     "@login=user_a;room-id=$ROOM_ID;target-msg-id=$messageId;tmi-sent-ts=$TS_BASE_MS " +
         ":tmi.twitch.tv CLEARMSG #$CHANNEL_LOGIN :gone"
 
+private fun roomState(tags: String) = "@$tags;room-id=$ROOM_ID :tmi.twitch.tv ROOMSTATE #$CHANNEL_LOGIN"
+
 private const val RECONNECT = ":tmi.twitch.tv RECONNECT"
 
 private fun recentMessages(vararg lines: String): String =
@@ -199,6 +201,7 @@ private class Rig(
     selfLogin: String? = null,
     emotes: StateFlow<EmoteSnapshot>? = null,
 ) {
+    val wanted = MutableStateFlow(true)
     val transport = FakeTransport { scope.testScheduler.currentTime }
     val registry = EmoteRegistry()
     val prefs = MutableStateFlow(preferences)
@@ -215,6 +218,7 @@ private class Rig(
             dispatchers = TestDispatchers(StandardTestDispatcher(scope.testScheduler)),
             clock = TestClock(scope.testScheduler),
             backoff = Backoff(base = 1.seconds, max = 30.seconds, random = Random(1)),
+            wanted = wanted,
         )
 
     val state: ChatSnapshot get() = session.state.value
@@ -373,14 +377,109 @@ class ChatSessionTest {
             rig.flush()
             rig.transport.last.send(ircLine(21))
             rig.flush()
-            // A whole-chat clear changes nothing in v1.
-            rig.transport.last.send(ircLine(23))
-            rig.flush()
 
             assertEquals(
                 listOf(tid("a3eb") to true, "m-2" to true, tid("a44f") to false),
                 rig.state.items.map { it.message.id to it.deleted },
             )
+        }
+
+    @Test
+    fun aClearedChatLeavesOneLine() =
+        runTest {
+            val rig = Rig(this).start()
+            rig.transport.last.send(privmsg(1))
+            rig.flush()
+            // Line 23 clears the whole chat: what is in the same batch before it goes too, what follows stays.
+            rig.transport.last.send(privmsg(2), ircLine(23), privmsg(3))
+            rig.flush()
+
+            assertEquals(listOf("system:cleared:1", "m-3"), rig.ids)
+            val line = rig.state.items.first()
+            assertEquals(MessageKind.SYSTEM, line.message.kind)
+            assertEquals("cleared", line.message.tags["system"])
+        }
+
+    @Test
+    fun theGapDoesNotBringClearedMessagesBack() =
+        runTest {
+            val history = FakeHistory({ recentMessages() }, { recentMessages(privmsg(1), privmsg(2), privmsg(3)) })
+            val rig = Rig(this, history = history).start()
+            rig.transport.last.send(privmsg(1), privmsg(2), ircLine(23))
+            rig.flush()
+            rig.transport.last.drop()
+            advanceTimeBy(30.seconds)
+            runCurrent()
+
+            assertEquals(listOf("system:cleared:1", "system:reconnecting:1", "m-3"), rig.ids)
+        }
+
+    @Test
+    fun roomRulesAreMerged() =
+        runTest {
+            val rig = Rig(this).start()
+            assertEquals(RoomRules(), rig.state.room)
+            rig.transport.last.send(roomState("emote-only=0;followers-only=1440;slow=0;subs-only=0"))
+            rig.flush()
+            assertEquals(RoomRules(followersOnlyMinutes = 1440), rig.state.room)
+
+            // An update carries only what changed.
+            rig.transport.last.send(roomState("slow=5"), roomState("emote-only=1"))
+            rig.flush()
+            assertEquals(
+                RoomRules(slowSeconds = 5, followersOnlyMinutes = 1440, emotesOnly = true),
+                rig.state.room,
+            )
+
+            // 0 is every follower, and -1 is off.
+            rig.transport.last.send(roomState("followers-only=0"))
+            rig.flush()
+            assertEquals(0, rig.state.room.followersOnlyMinutes)
+            rig.transport.last.send(roomState("followers-only=-1;emote-only=0;slow=0;subs-only=1"))
+            rig.flush()
+            assertEquals(RoomRules(subscribersOnly = true), rig.state.room)
+        }
+
+    @Test
+    fun notConnectedWhileNotWanted() =
+        runTest {
+            val history = FakeHistory({ recentMessages(privmsg(1)) }, { recentMessages(privmsg(2), privmsg(3)) })
+            val rig = Rig(this, history = history).start()
+            rig.transport.last.send(privmsg(2))
+            runCurrent()
+
+            rig.wanted.value = false
+            runCurrent()
+            assertTrue(rig.transport.last.closed)
+            assertEquals(listOf("m-1", "m-2"), rig.ids, "what had arrived is kept")
+            advanceTimeBy(10 * 60 * 1000L)
+            runCurrent()
+            assertEquals(1, rig.transport.connections.size)
+
+            rig.wanted.value = true
+            runCurrent()
+            assertEquals(2, rig.transport.connections.size)
+            rig.transport.last.send(privmsg(4))
+            rig.flush()
+            assertEquals(listOf("m-1", "m-2", "m-3", "m-4"), rig.ids, "the gap is filled and no line says so")
+            assertEquals(ConnectionState.CONNECTED, rig.state.connection)
+        }
+
+    @Test
+    fun wantedAgainDoesNotWaitForTheNextTry() =
+        runTest {
+            val rig = Rig(this)
+            rig.transport.failure = { IllegalStateException("connection refused") }
+            rig.start()
+            advanceTimeBy(40.seconds)
+            runCurrent()
+            rig.wanted.value = false
+            runCurrent()
+            val before = rig.transport.connections.size
+            rig.transport.failure = null
+            rig.wanted.value = true
+            runCurrent()
+            assertEquals(before + 1, rig.transport.connections.size)
         }
 
     @Test
