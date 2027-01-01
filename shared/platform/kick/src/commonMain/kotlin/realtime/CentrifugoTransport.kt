@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.platform.kick.realtime
 
 import io.github.kemurixd.lurk.auth.SessionRepository
 import io.github.kemurixd.lurk.chat.ChatTransport
+import io.github.kemurixd.lurk.chat.Heartbeat
 import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.Platform
@@ -23,16 +24,20 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import kotlin.time.Duration.Companion.seconds
 
 /** Centrifugo's ping is an empty reply, and the pong an empty command. */
 private const val EMPTY = "{}"
 private const val CONNECT_ID = 1
 
+/** Kick sends a ping every 25 seconds. */
+private val QUIET = 35.seconds
+
 /**
  * Kick chat over Centrifugo. Each collection runs the whole [RealtimeBootstrap] (so a reconnect gets a fresh
  * connection token, never a cached one), opens the socket, sends the connect command and one subscribe per public
  * channel, then emits every frame as received and answers each ping. The flow completes when the server sends a
- * disconnect, rejects the connect command or closes the socket, and P4's chat session then reconnects.
+ * disconnect, rejects the connect command, closes the socket or falls silent, and the chat session then reconnects.
  *
  * The bootstrap runs with the session token when signed in. A 401 is reported to [sessions] once and the bootstrap
  * runs again signed out, which is enough to read chat. Any other bootstrap failure throws [LurkException]. The
@@ -44,6 +49,7 @@ class CentrifugoTransport(
     private val channelId: String,
     private val chatroomId: String,
     private val sessions: SessionRepository,
+    private val heartbeat: Heartbeat = Heartbeat(quietFor = QUIET),
 ) : ChatTransport {
     override fun frames(): Flow<String> =
         flow {
@@ -56,7 +62,7 @@ class CentrifugoTransport(
             try {
                 handshake(connection, ticket)
                 emitAll(
-                    connection.incoming.transformWhile { frame ->
+                    heartbeat.watch(connection.incoming).transformWhile { frame ->
                         answerPings(connection, frame)
                         emit(frame)
                         !isDisconnect(frame) && !isConnectError(frame)

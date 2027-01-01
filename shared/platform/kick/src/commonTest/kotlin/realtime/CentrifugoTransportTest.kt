@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.platform.kick.realtime
 import io.github.kemurixd.lurk.auth.SessionRepository
 import io.github.kemurixd.lurk.chat.ChatEvent
 import io.github.kemurixd.lurk.chat.ChatParsers
+import io.github.kemurixd.lurk.chat.Heartbeat
 import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.platform.kick.RIG_TOKEN
 import io.github.kemurixd.lurk.platform.kick.api.json
@@ -11,10 +12,15 @@ import io.github.kemurixd.lurk.platform.kick.rigSessions
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,11 +28,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 private const val CONNECT_ERROR = """{"id":1,"error":{"code":109,"message":"token expired"}}"""
 private const val SETTLE_MS = 10_000L
 private const val DISCONNECT_PUSH = """{"push":{"disconnect":{"code":3005,"reason":"expired","reconnect":true}}}"""
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CentrifugoTransportTest {
     private val recordedFrames = fixture("realtime/centrifugo-frames.txt").lines().filter { it.isNotBlank() }
 
@@ -267,5 +275,37 @@ class CentrifugoTransportTest {
             val transport = transport(bootstrapRig(mutableListOf()), FakeSocketConnector())
 
             assertFalse(FIXTURE_TOKEN in transport.toString())
+        }
+
+    @Test
+    fun aConnectionWithoutPingsIsDead() =
+        runTest {
+            val socket = FakeSocket()
+            val heartbeat = Heartbeat(quietFor = 35.seconds, time = testTimeSource)
+            val transport =
+                CentrifugoTransport(
+                    bootstrapRig(mutableListOf()),
+                    FakeSocketConnector { socket },
+                    CHANNEL_ID,
+                    CHATROOM_ID,
+                    rigSessions(),
+                    heartbeat,
+                )
+            var over = false
+            backgroundScope.launch {
+                transport.frames().collect {}
+                over = true
+            }
+            runCurrent()
+            repeat(4) {
+                socket.inbound.send("{}")
+                advanceTimeBy(25.seconds)
+                runCurrent()
+            }
+            assertFalse(over)
+            advanceTimeBy(10.seconds)
+            runCurrent()
+            assertTrue(over)
+            assertTrue(socket.closed)
         }
 }
