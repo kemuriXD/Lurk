@@ -27,6 +27,7 @@ final class LoadedStream {
     private var hasBrokenOff = false
     private var breakOffError: NSError?
     private var seeks = 0
+    private var standsStill = false
     private var ownOffset: CMTime?
     /// A distance from live that waits until the picture moves again. The inner nil: AVPlayer's own.
     private var waitingDistance: Double??
@@ -84,7 +85,15 @@ final class LoadedStream {
         player.replaceCurrentItem(with: item)
     }
 
+    /// Its picture stays until the load after it has one. If it was paused as that one was told to play, it is `still`:
+    /// another play is not for it.
+    func kept(still: Bool) -> LoadedStream {
+        standsStill = still
+        return self
+    }
+
     func play() {
+        guard !standsStill else { return }
         isStarted = true
         player.play()
     }
@@ -108,14 +117,20 @@ final class LoadedStream {
     /// The program date on screen. There is none while a jump runs: the picture is still the one from before.
     var dateOnScreen: Date? { seeks == 0 ? item.currentDate() : nil }
 
-    func seekToLive() {
+    /// `refused` if AVPlayer doesn't get there. It does that after a long pause, and then with every jump.
+    func seekToLive(refused: @escaping @MainActor () -> Void) {
         // AVFoundation ends the app over a seek before the item is ready. It starts at live anyway.
         guard item.status == .readyToPlay else { return }
         // It jumps anyway, and then to the distance asked for last.
         if let distance = waitingDistance { setDistance(distance) }
         seeks += 1
-        item.seek(to: .positiveInfinity) { [weak self] _ in
-            DispatchQueue.main.async { self?.seeks -= 1 }
+        item.seek(to: .positiveInfinity) { [weak self] isThere in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.seeks -= 1
+                // One that a newer jump has replaced isn't there either.
+                if !isThere, self.seeks == 0 { refused() }
+            }
         }
     }
 

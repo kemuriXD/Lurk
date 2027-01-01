@@ -45,6 +45,19 @@ extension LurkPlayerTests {
             player.unload()
         }
 
+        /// Of two in a row AVPlayer breaks the first one off, which is no refusal.
+        @Test(arguments: [1, 2]) func jumpsToLiveThatGetThereAreNotRefused(times: Int) async throws {
+            try await loadAndPlay(1)
+            player.pause()
+            try await Task.sleep(for: .seconds(3))
+            for _ in 0..<times { player.seekToLive() }
+            let stream = try #require(player.current)
+            try await until("there") { stream.dateOnScreen != nil }
+            try await aMoment()
+            #expect(engine.refusals.isEmpty)
+            player.unload()
+        }
+
         /// The core asks for more distance at each stall. AVPlayer took that for a jump back into what it had shown
         /// already, and on tvOS and iOS 18 it then said that it plays with nothing left to show, for good.
         @Test func aStallKeepsItsPlaceAndGetsMoreDistanceOnceItPlaysOn() async throws {

@@ -1,7 +1,9 @@
 package io.github.kemurixd.lurk.apple
 
+import io.github.kemurixd.lurk.core.common.DeviceTime
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
-import io.github.kemurixd.lurk.core.common.getOrNull
+import io.github.kemurixd.lurk.core.common.LurkError
+import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.feature.player.EngineError
 import io.github.kemurixd.lurk.feature.player.EngineState
 import io.github.kemurixd.lurk.feature.player.PlaybackStats
@@ -13,6 +15,7 @@ import io.github.kemurixd.lurk.playback.ResolvedStream
 import io.github.kemurixd.lurk.playback.Variant
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -29,6 +32,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 import kotlin.time.Instant
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** AVPlayer never plays nearer to the playlist's end than this many pieces. */
 private const val PIECES_KEPT = 3
@@ -45,6 +50,14 @@ private const val ENDS_KEPT = 6
 /** The pieces of both services, until the stream's own playlist has been read. */
 private val USUAL_PIECE = 2.seconds
 
+/** After about 50 s of pause, AVPlayer on Apple TV stops reading the playlist and loses its place in the stream. */
+internal val TV_KEEPS_ITS_PLACE = 45.seconds
+
+/** How long a refused master waits for a new address. The shared controller waits 10 s for a picture. */
+private val NEW_ADDRESS = 8.seconds
+
+private val REFUSED = LurkError.Http(403)
+
 /**
  * The [PlayerEngine] over an [ApplePlayer]. The app attaches its player once and reports what it does; the shared
  * controller gives the orders. Everything but [playlist] is used on the main thread only.
@@ -54,6 +67,8 @@ private val USUAL_PIECE = 2.seconds
  *   the place of another takes its stream over.
  * - Whether a stream should play is decided here, by the last order or by the system's own controls. So a paused stream
  *   that is still loading is [EngineState.Paused], whatever the player calls it.
+ * - A stream that was paused for longer than [keepsItsPlace] is loaded again when it plays, and so is one whose player
+ *   refuses a jump to live. A load starts at live, and the last picture stays until it is there.
  * - Choosing a quality, a speed or audio only does nothing yet: AVPlayer picks the quality by itself and plays at
  *   normal speed, with the picture.
  *
@@ -63,6 +78,9 @@ private val USUAL_PIECE = 2.seconds
 class ApplePlayerEngine internal constructor(
     private val dispatchers: DispatcherProvider,
     private val clock: Clock = Clock.System,
+    private val keepsItsPlace: Duration = Duration.INFINITE,
+    // Has to go on while the device sleeps.
+    private val timeSource: TimeSource = DeviceTime,
 ) : PlayerEngine {
     /** [firstId] is the first load of the same [session]: a renewed grant loads again within one session. */
     private class Load(
@@ -74,7 +92,12 @@ class ApplePlayerEngine internal constructor(
         var target: Duration?,
         var piece: Duration?,
         val ends: ArrayDeque<NewestEnd>,
+        /** Loaded again at the same address, which may have run out by now. */
+        val isRepeat: Boolean,
     ) {
+        /** Since when it is paused, or null. */
+        var pausedAt: TimeMark? = null
+
         /** Null while AVPlayer's own distance is far enough, which is the one that was measured to play smoothly. */
         val behindLive: Double?
             get() = target?.takeIf { it > (piece ?: USUAL_PIECE) * PIECES_KEPT }?.toDouble(DurationUnit.SECONDS)
@@ -128,14 +151,28 @@ class ApplePlayerEngine internal constructor(
         val real = realAddress(address)
         val load = withContext(dispatchers.main) { loadFor(id) }
         if (real == null || load == null) return null
-        return load.session.fetch(real).getOrNull()?.let { text ->
-            val now = clock.now()
-            typicalPiece(text)?.let { piece ->
-                val end = newestEnd(text)?.let { NewestEnd(it, now - it) }
-                withContext(dispatchers.main) { onPieces(id, piece, end) }
+        return when (val answer = load.session.fetch(real)) {
+            is Outcome.Success -> {
+                read(id, answer.value)
+                applePlaylist(answer.value, real)
             }
-            applePlaylist(text, real)
+
+            is Outcome.Failure -> {
+                // The session has asked for a new address, and the load that comes with it takes this one's place.
+                if (load.isRepeat && address == load.address && answer.error == REFUSED) delay(NEW_ADDRESS)
+                null
+            }
         }
+    }
+
+    private suspend fun read(
+        id: Int,
+        text: String,
+    ) {
+        val now = clock.now()
+        val piece = typicalPiece(text) ?: return
+        val end = newestEnd(text)?.let { NewestEnd(it, now - it) }
+        withContext(dispatchers.main) { onPieces(id, piece, end) }
     }
 
     /** What the player is doing now with the stream of load [id]. */
@@ -150,7 +187,10 @@ class ApplePlayerEngine internal constructor(
             }
 
             ApplePlayerState.PLAYING -> {
+                // Without an order: from the system's own controls, or after an interruption.
+                if (load.hasLostItsPlace) return loadAgain(load, play = true)
                 load.play = true
+                load.pausedAt = null
                 mutableState.value = EngineState.Playing
             }
 
@@ -175,6 +215,12 @@ class ApplePlayerEngine internal constructor(
     /** The picture of load [id] stopped to wait for more, after it had played. */
     fun onStall(id: Int) {
         if (current?.id == id) mutableStalls.tryEmit(Unit)
+    }
+
+    /** The player didn't go to live when it was told to with load [id]. */
+    fun onJumpRefused(id: Int) {
+        val load = current?.takeIf { it.id == id && !isOver } ?: return
+        loadAgain(load, load.play)
     }
 
     /** The program date on screen for load [id]. */
@@ -205,7 +251,9 @@ class ApplePlayerEngine internal constructor(
 
     override fun play() {
         val load = current?.takeUnless { isOver } ?: return
+        if (load.hasLostItsPlace) return loadAgain(load, play = true)
         load.play = true
+        load.pausedAt = null
         if (mutableState.value == EngineState.Paused) mutableState.value = EngineState.Buffering
         player?.play()
     }
@@ -267,6 +315,7 @@ class ApplePlayerEngine internal constructor(
         address: String,
         play: Boolean,
         target: Duration?,
+        isRepeat: Boolean = false,
     ) {
         val before = current?.takeIf { it.session === session }
         val id = ++lastId
@@ -280,7 +329,9 @@ class ApplePlayerEngine internal constructor(
                 target,
                 before?.piece,
                 before?.ends ?: ArrayDeque(),
+                isRepeat,
             )
+        if (!play) load.pausedAt = timeSource.markNow()
         // All of it first: a player may report from inside the call.
         current = load
         mutableState.value = if (play) EngineState.Buffering else EngineState.Paused
@@ -289,8 +340,17 @@ class ApplePlayerEngine internal constructor(
         player?.load(id, address, play, load.behindLive)
     }
 
+    private val Load.hasLostItsPlace: Boolean
+        get() = pausedAt?.let { it.elapsedNow() > keepsItsPlace } == true
+
+    private fun loadAgain(
+        load: Load,
+        play: Boolean,
+    ) = start(load.session, load.address, play, load.target, isRepeat = true)
+
     private fun hold(load: Load) {
         load.play = false
+        if (load.pausedAt == null) load.pausedAt = timeSource.markNow()
         mutableState.value = EngineState.Paused
         setDelay(null)
     }

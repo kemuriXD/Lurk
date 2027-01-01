@@ -9,6 +9,7 @@ protocol PlaybackEngine: AnyObject {
     func playlist(id: Int32, address: String) async throws -> String?
     func onState(id: Int32, state: apple.ApplePlayerState)
     func onStall(id: Int32)
+    func onJumpRefused(id: Int32)
     func onPlayhead(id: Int32, epochMillis: Int64)
     func onDelay(id: Int32, seconds: Double)
 }
@@ -94,7 +95,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     func load(id: Int32, address: String, play: Bool, behindLive: Double?) {
         log("load \(id)")
         isChanging = false
-        keepPicture()
+        keepPicture(standsStill: play && !shouldPlay)
         shouldPlay = play
         recentPlays = 0
         wasPausedBySystem = false
@@ -148,7 +149,7 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
 
     func seekToLive() {
         guard let current, !current.isOver else { return }
-        current.seekToLive()
+        current.seekToLive { [engine, id = current.id] in engine.onJumpRefused(id: id) }
     }
 
     func setBehindLive(seconds: Double?) {
@@ -201,11 +202,11 @@ final class LurkPlayer: KotlinBase, @MainActor apple.ApplePlayer, @unchecked Sen
     // MARK: Reports
 
     /// Makes room for a new load. Only a picture that is really there is worth keeping.
-    private func keepPicture() {
+    private func keepPicture(standsStill: Bool) {
         guard let last = current else { return }
         current = nil
         if previous == nil, !last.isOver, last.hasPicture {
-            previous = last
+            previous = last.kept(still: standsStill)
         } else {
             last.close()
         }
