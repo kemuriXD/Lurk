@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -167,6 +168,25 @@ class WatchingTest {
         // With the few frames it takes to set off.
         assertTrue("$there", there in 240L..240L + 4 * FRAME)
         assertTrue("$back", back in 240L..240L + 4 * FRAME)
+    }
+
+    @Test
+    fun chatStaysConnectedAsThePhoneIsTurnedAndNoLongerThanTheStreamIsOpen() {
+        show()
+        assertEquals(0, app.chat.subscriptionCount.value)
+        watch()
+        assertEquals(1, app.chat.subscriptionCount.value)
+        compose.onNodeWithText("Sign in to chat").assertExists()
+
+        compose.runOnUiThread { size = SIDEWAYS }
+        settle()
+        compose.onNodeWithText("Sign in to chat").assertDoesNotExist()
+        assertEquals(1, app.chat.subscriptionCount.value)
+
+        compose.runOnUiThread { size = UPRIGHT }
+        settle()
+        back()
+        assertEquals(0, app.chat.subscriptionCount.value)
     }
 
     @Test

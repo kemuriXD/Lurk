@@ -49,6 +49,7 @@ internal class ChatListView(
         PictureClock(ChoreographerTicks(), if (isSlowDevice(context)) LEAST_MILLIS_SLOW else LEAST_MILLIS),
     private val setting: CoroutineDispatcher = Dispatchers.Default,
     private val main: CoroutineDispatcher = Dispatchers.Main.immediate,
+    private val canBeTapped: Boolean = false,
 ) : RecyclerView(context) {
     private class Asked(
         val rows: List<ChatRow>,
@@ -65,6 +66,11 @@ internal class ChatListView(
             done[row.id]?.let { (of, line) -> if (of === row) return line }
             return setter.set(row).also { done.put(row.id, row to it) }
         }
+
+        fun reveal(row: ChatRow) {
+            setter.reveal(row.id)
+            done.remove(row.id)
+        }
     }
 
     private val rows = Rows()
@@ -75,6 +81,9 @@ internal class ChatListView(
 
     /** Told whether the list stays at the end, and how many lines have come since it doesn't. */
     var onPlace: (atEnd: Boolean, unseen: Int) -> Unit = { _, _ -> }
+
+    /** Told where a link that was tapped leads to. */
+    var onLink: (String) -> Unit = {}
 
     /** Leaves out the line at the top while it isn't all there, for lists that nobody scrolls. */
     var showsWholeLinesOnly = false
@@ -268,9 +277,25 @@ internal class ChatListView(
             parent: ViewGroup,
             viewType: Int,
         ): Holder {
-            val view = RowView(parent.context, pictures, clock)
+            val view = RowView(parent.context, pictures, clock, canBeTapped)
             view.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
-            return Holder(view)
+            return Holder(view).also { holder -> view.onTap = { onTap(holder.bindingAdapterPosition, it) } }
+        }
+
+        private fun onTap(
+            position: Int,
+            tap: RowTap,
+        ) {
+            when (tap) {
+                is RowTap.Link -> {
+                    onLink(tap.url)
+                }
+
+                RowTap.Reveal -> {
+                    lines?.reveal(shown.getOrNull(position) ?: return)
+                    notifyItemChanged(position, Unit)
+                }
+            }
         }
 
         override fun onBindViewHolder(

@@ -10,6 +10,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.koin.compose.viewmodel)
 
+    testImplementation(libs.recyclerview)
     testImplementation(project(":shared:feature:testing"))
     testImplementation(project(":shared:core:config"))
     testImplementation(project(":shared:core:network"))

@@ -16,4 +16,20 @@
     <string name="picture_in_picture">Picture in picture</string>
     <string name="full_screen">Full screen</string>
     <string name="full_screen_exit">Exit full screen</string>
+
+    <plurals name="chat_new_messages">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+    <string name="chat_sign_in">Sign in to chat</string>
+    <string name="chat_settings">Chat settings</string>
+    <string name="chat_notice_open">Show all of it</string>
+    <string name="chat_notice_close">Show less</string>
+    <string name="chat_notice_hide">Hide</string>
+    <string name="chat_seven_tv_trying">7TV isn\'t responding. Trying again.</string>
+    <string name="chat_reload">Reload</string>
+    <string name="chat_rule_emotes">emotes only</string>
+    <string name="chat_rule_followers">followers only</string>
+    <string name="chat_rule_subscribers">subscribers only</string>
+    <string name="chat_rule_slow">slow mode %1$d s</string>
 </resources>

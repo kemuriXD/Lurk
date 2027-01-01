@@ -56,7 +56,8 @@ private val SWIPE = 40.dp
  * One stream: the picture with the channel under it, or the picture alone once the phone is turned. [onTurn]
  * asks for the phone to be turned. [hasPicture] says whether the stream has shown one since it was opened.
  * [videoModifier] goes on the place for the picture. [insets] are the parts at the top of an upright phone that the
- * system draws on, also while it has hidden what it draws there, so that nothing moves as the phone turns.
+ * system draws on, also while it has hidden what it draws there, so that nothing moves as the phone turns. [chat] goes
+ * under the channel, as long as the phone is upright.
  *
  * Unless it [isActive] it is on the way back to the lists. While the preview [isOnItsWay] the page has nothing in the
  * place of the video.
@@ -74,6 +75,7 @@ internal fun WatchScreen(
     isActive: Boolean = true,
     isOnItsWay: () -> Boolean = { false },
     insets: WindowInsets = WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout),
+    chat: @Composable () -> Unit = {},
 ) {
     val stream = state.stream ?: return
     BackHandler(isActive) { onIntent(WatchIntent.Close) }
@@ -93,6 +95,7 @@ internal fun WatchScreen(
                 }
                 ChannelBar(stream, live = state.view != WatchView.WONT_PLAY && state.view != WatchView.ENDED)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.color.surfaceHigh))
+                Box(Modifier.fillMaxWidth().weight(1f)) { chat() }
             }
         }
     }

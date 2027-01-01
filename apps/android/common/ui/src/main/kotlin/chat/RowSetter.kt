@@ -78,6 +78,13 @@ internal class RowSetter(
     private val accent = colors.accent.toArgb()
     private val icons = ConcurrentHashMap<Pair<Int, Int>, Drawable>()
 
+    /** Lines somebody tapped to see the emotes that were hidden in it. */
+    private val revealed = ConcurrentHashMap.newKeySet<String>()
+
+    fun reveal(row: String) {
+        revealed += row
+    }
+
     private val body = paint(TEXT, regular, text)
     private val lines = evenLines(body, LINE)
     private val small = paint(HEAD_TEXT, regular, quiet)
@@ -125,6 +132,7 @@ internal class RowSetter(
         private val texts = ArrayList<SetRow.SetText>()
         private val setIcons = ArrayList<SetRow.SetIcon>()
         private val pictures = ArrayList<SetRow.SetPicture>()
+        private var isHiding = false
         private val inner = width - 2 * padding
         private var y = padding
 
@@ -175,6 +183,7 @@ internal class RowSetter(
 
         fun message(row: ChatRow) {
             val message = MessageText(row)
+            isHiding = message.isHiding
             val layout = layout(message.text, body, inner)
             texts += SetRow.SetText(layout, padding, y)
             message.place(layout)
@@ -206,7 +215,7 @@ internal class RowSetter(
         ): SetRow {
             // Each part left room for another one.
             val height = maxOf(0, y - px(HEAD_GAP)) + padding
-            return SetRow(width, height, card, texts, setIcons, pictures, description)
+            return SetRow(width, height, card, texts, setIcons, pictures, description, isHiding)
         }
     }
 
@@ -235,6 +244,11 @@ internal class RowSetter(
         val text = SpannableStringBuilder()
         val pictures = ArrayList<Triple<Int, RoomSpan, List<Drawn>>>()
         private val name: NamePaintSpan?
+        private val isRevealed = row.id in revealed
+
+        /** It has hidden emotes, and says that a tap shows them. */
+        var isHiding = false
+            private set
 
         init {
             val author = checkNotNull(row.author)
@@ -246,6 +260,7 @@ internal class RowSetter(
             } else {
                 val from = text.length
                 row.pieces.forEach(::piece)
+                if (isHiding) text.append(' ').append(resources.getString(R.string.chat_tap_to_see))
                 if (row.action) text.span(ForegroundColorSpan(author.color.here), from)
             }
             text.span(lines, 0)
@@ -294,7 +309,7 @@ internal class RowSetter(
 
                 is ChatPiece.Link -> {
                     text.append(piece.text)
-                    text.span(ForegroundColorSpan(accent), from)
+                    text.span(LinkSpan(piece.url, accent), from)
                 }
 
                 is ChatPiece.Emote -> {
@@ -319,7 +334,8 @@ internal class RowSetter(
             )
 
         private fun emote(emote: ChatPiece.Emote) {
-            val drawn = (listOf(emote) + emote.overlays).map { Drawn(keyOf(it), it.effects) }
+            val drawn = (listOf(emote) + emote.overlays).map { Drawn(keyOf(it, isRevealed), it.effects) }
+            isHiding = isHiding || (style.canBeTapped && drawn.any { it.key.look == Look.BLURRED })
             picture(drawn, drawn.maxOf { it.key.width }, drawn.maxOf { it.key.height })
         }
 
@@ -364,11 +380,15 @@ internal class RowSetter(
 
     private val movingLook = if (style.moves) Look.MOVING else Look.STILL
 
-    private fun keyOf(emote: ChatPiece.Emote): PictureKey {
+    private fun keyOf(
+        emote: ChatPiece.Emote,
+        isRevealed: Boolean,
+    ): PictureKey {
         val (width, height) = emote.picture.sizeIn(EMOTE * style.emoteScale, WIDEST_EMOTE * style.emoteScale)
+        val isHidden = (emote.flagged && style.blurSensitive) || (emote.unlisted && style.blurUnlisted)
         val look =
             when {
-                (emote.flagged && style.blurSensitive) || (emote.unlisted && style.blurUnlisted) -> Look.BLURRED
+                isHidden && !isRevealed -> Look.BLURRED
                 emote.flashing -> Look.STILL
                 else -> movingLook
             }

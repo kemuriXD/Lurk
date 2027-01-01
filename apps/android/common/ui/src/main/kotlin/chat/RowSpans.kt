@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.CharacterStyle
+import android.text.style.ForegroundColorSpan
 import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.ReplacementSpan
@@ -90,6 +91,12 @@ internal class FontSpan(
         paint.color = color
     }
 }
+
+/** Text that leads to [url]. */
+internal class LinkSpan(
+    val url: String,
+    color: Int,
+) : ForegroundColorSpan(color)
 
 /** The viewer's own name, in a box. It isn't broken over two lines. */
 internal class ChipSpan(

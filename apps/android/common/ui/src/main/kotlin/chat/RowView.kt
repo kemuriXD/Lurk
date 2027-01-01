@@ -1,8 +1,11 @@
 package io.github.kemurixd.lurk.android.common.ui.chat
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.Bundle
+import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.ChatPictures
@@ -12,11 +15,27 @@ import io.github.kemurixd.lurk.android.common.ui.chat.pictures.PictureKey
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.PictureViewer
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.Sheet
 
-/** One line of chat, drawn from what [RowSetter] made of it. */
+private const val NOWHERE = Float.NEGATIVE_INFINITY
+
+internal sealed interface RowTap {
+    data class Link(
+        val url: String,
+    ) : RowTap
+
+    /** Somebody wants to see what is hidden in it. */
+    data object Reveal : RowTap
+}
+
+/**
+ * One line of chat, drawn from what [RowSetter] made of it. Most of its functions are the system's, hence the
+ * suppression.
+ */
+@Suppress("TooManyFunctions")
 internal class RowView(
     context: Context,
     private val pictures: ChatPictures,
     private val clock: PictureClock,
+    private val canBeTapped: Boolean = false,
 ) : View(context),
     PictureViewer,
     Moving {
@@ -30,6 +49,12 @@ internal class RowView(
 
     /** Pictures are drawn at the size they have. */
     private val exact = Paint()
+
+    private var touchX = 0f
+    private var touchY = NOWHERE
+
+    /** Told what was tapped. */
+    var onTap: (RowTap) -> Unit = {}
 
     /** Where the line itself begins, below the room to the one above. */
     val lineTop: Int get() = top + gap
@@ -46,6 +71,7 @@ internal class RowView(
         this.gap = gap
         sheets = arrayOfNulls(row.pictures.size)
         frames = IntArray(row.pictures.size)
+        isClickable = canBeTapped && (row.isHiding || row.links.isNotEmpty())
         if (wasShown) start()
         if (resizes) requestLayout()
         invalidate()
@@ -111,6 +137,34 @@ internal class RowView(
         for (index in sheets.indices) {
             sheets[index]?.let { row.drawPicture(canvas, index, it, frames[index], exact) }
         }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        touchX = event.x
+        touchY = event.y - gap
+        return super.onTouchEvent(event)
+    }
+
+    /** A screen reader doesn't say where: then it is the first thing there is to open. */
+    override fun performAccessibilityAction(
+        action: Int,
+        arguments: Bundle?,
+    ): Boolean {
+        touchY = NOWHERE
+        return super.performAccessibilityAction(action, arguments)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        val row = row ?: return false
+        val isTouched = touchY != NOWHERE
+        val link = if (isTouched) row.linkAt(touchX, touchY) else row.links.firstOrNull()
+        when {
+            link != null -> onTap(RowTap.Link(link))
+            row.isHiding -> onTap(RowTap.Reveal)
+        }
+        return true
     }
 
     override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {

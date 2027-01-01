@@ -73,6 +73,7 @@ internal val Answers =
 
 /** Lines are laid out on a thread of their own, which the test's clock knows nothing of. */
 internal fun ComposeTestRule.waitForChat() {
+    waitForIdle()
     repeat(10) {
         Thread.sleep(50)
         shadowOf(Looper.getMainLooper()).idle()

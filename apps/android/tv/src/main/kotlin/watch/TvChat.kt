@@ -30,6 +30,7 @@ import io.github.kemurixd.lurk.android.common.app.ShownChat
 import io.github.kemurixd.lurk.android.common.ui.chat.ChatList
 import io.github.kemurixd.lurk.android.common.ui.chat.ChatNoticeCard
 import io.github.kemurixd.lurk.android.common.ui.chat.ChatText
+import io.github.kemurixd.lurk.android.common.ui.chat.NoticeLook
 import io.github.kemurixd.lurk.android.common.ui.chat.QuietChat
 import io.github.kemurixd.lurk.android.common.ui.chat.ReconnectingPill
 import io.github.kemurixd.lurk.android.common.ui.chat.SevenTvCard
@@ -53,6 +54,7 @@ private const val WHOLE = 100f
 
 /** What notices and the line at the bottom are filled with, thinly enough to see the picture through. */
 private val OnBox = Color.White.copy(alpha = 0.1f)
+private val Notice = NoticeLook.onBox(OnBox)
 
 /** Chat over the picture, for as long as it is shown. */
 @Composable
@@ -110,8 +112,8 @@ private fun Notices(
         Modifier.padding(top = 4.dp, bottom = LINE_GAP.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        trouble?.let { SevenTvCard(it.message, OnBox) }
-        state.notices.forEach { ChatNoticeCard(it, now, OnBox) }
+        trouble?.let { SevenTvCard(it.message, stringResource(CommonR.string.not_responding, "7TV"), Notice) }
+        state.notices.forEach { ChatNoticeCard(it, now, Notice) }
     }
 }
 

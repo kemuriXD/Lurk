@@ -24,6 +24,8 @@ data class ChatStyle(
     val cardStrength: Float,
     /** False when the system is set to do without animations. */
     val moves: Boolean = true,
+    /** False on a TV, where nothing in a line can be pressed: no links, and hidden emotes stay hidden. */
+    val canBeTapped: Boolean = false,
 ) {
     /** What one dp of the drawings comes to in pixels, for everything that grows with the text. */
     val scale: Float get() = density * fontScale * textSize.factor
@@ -38,6 +40,7 @@ fun chatStyle(
     gap: Int,
     cardStrength: Float,
     isLight: Boolean = false,
+    canBeTapped: Boolean = false,
 ): ChatStyle {
     val density = LocalDensity.current
     return ChatStyle(
@@ -52,6 +55,7 @@ fun chatStyle(
         gap = gap,
         cardStrength = cardStrength,
         moves = isMotionAllowed(LocalContext.current),
+        canBeTapped = canBeTapped,
     )
 }
 

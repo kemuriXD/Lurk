@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.text.Layout
+import android.text.Spanned
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.PictureKey
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.Sheet
 
@@ -18,7 +19,12 @@ internal class SetRow(
     val pictures: List<SetPicture>,
     /** For who has the screen read out. */
     val description: String,
+    /** Some of its emotes are hidden until somebody taps it. */
+    val isHiding: Boolean = false,
 ) {
+    /** Where the links in it lead to, in reading order. */
+    val links: List<String> = texts.flatMap { it.linksIn(0, it.layout.text.length) }
+
     class Card(
         val color: Int,
         val radius: Float,
@@ -28,7 +34,27 @@ internal class SetRow(
         val layout: Layout,
         val x: Int,
         val y: Int,
-    )
+    ) {
+        fun linksIn(
+            from: Int,
+            to: Int,
+        ): List<String> =
+            (layout.text as? Spanned)
+                ?.let { text -> text.getSpans(from, to, LinkSpan::class.java).sortedBy(text::getSpanStart) }
+                .orEmpty()
+                .map(LinkSpan::url)
+
+        fun linkAt(
+            atX: Float,
+            atY: Float,
+        ): String? {
+            val line = layout.getLineForVertical(atY.toInt())
+            val isOnLine = atY >= 0 && atY < layout.height && atX in layout.getLineLeft(line)..layout.getLineRight(line)
+            if (!isOnLine) return null
+            val at = layout.getOffsetForHorizontal(line, atX)
+            return linksIn(at, at).firstOrNull()
+        }
+    }
 
     /** [drawable] is shared by all rows that have it. */
     class SetIcon(
@@ -42,6 +68,11 @@ internal class SetRow(
         val flipsX: Boolean = false,
         val flipsY: Boolean = false,
     )
+
+    fun linkAt(
+        x: Float,
+        y: Float,
+    ): String? = texts.firstNotNullOfOrNull { it.linkAt(x - it.x, y - it.y) }
 
     fun drawBelow(
         canvas: Canvas,
