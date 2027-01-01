@@ -15,8 +15,8 @@ import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
 import org.koin.core.qualifier.named
 
-/** Starts the core, in the layout that fits this device. */
-class LurkApplication : Application() {
+/** Starts the core, in the layout that fits this device. Open for the build that is measured. */
+open class LurkApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         // The short-lived process that restarts the app after a change of layout needs nothing of the core.
