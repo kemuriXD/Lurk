@@ -7,6 +7,8 @@ import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.network.AlwaysOnline
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.network.WebSocketConnection
 import io.github.kemurixd.lurk.core.network.WebSocketConnector
 import io.github.kemurixd.lurk.core.network.createHttpClient
@@ -71,6 +73,7 @@ class EmotesModuleTest {
             single<DispatcherProvider> { dispatchers }
             single<HttpClient> { createHttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) }
             single<WebSocketConnector> { connector }
+            single<NetworkStatus> { AlwaysOnline }
             single { CacheStore(LurkDatabase(inMemoryDriver()), dispatchers) }
             single { RemoteConfigRepository(get(), get(), Clock.System) }
         }

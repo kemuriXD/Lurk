@@ -3,6 +3,7 @@ package io.github.kemurixd.lurk.emotes
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
 import io.github.kemurixd.lurk.core.network.Backoff
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.network.WebSocketConnector
 import io.github.kemurixd.lurk.core.storage.CacheStore
 import io.github.kemurixd.lurk.emotes.seventv.CosmeticsRegistry
@@ -25,6 +26,7 @@ class EmotesModuleGraphTest {
                     CacheStore::class,
                     RemoteConfigRepository::class,
                     WebSocketConnector::class,
+                    NetworkStatus::class,
                     DispatcherProvider::class,
                     Clock::class,
                     StateFlow::class,

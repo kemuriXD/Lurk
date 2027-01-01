@@ -8,8 +8,8 @@ import org.koin.dsl.module
 import kotlin.time.Clock
 
 /**
- * Binds the emote services. Needs `HttpClient`, `WebSocketConnector`, `DispatcherProvider`, `CacheStore` and
- * [RemoteConfigRepository] from the core modules.
+ * Binds the emote services. Needs `HttpClient`, `WebSocketConnector`, `NetworkStatus`, `DispatcherProvider`,
+ * `CacheStore` and [RemoteConfigRepository] from the core modules.
  *
  * One [EmoteRegistry] and one [CosmeticsRegistry] belong to each open channel, and the loader and the 7TV event
  * client of that channel must write to the same pair. The two factories therefore take them as parameters:
@@ -40,6 +40,7 @@ val emotesModule: Module =
                 config = get<RemoteConfigRepository>().config,
                 clock = Clock.System,
                 native = params.getOrNull(),
+                network = get(),
             )
         }
         factory { params ->

@@ -7,6 +7,7 @@ import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.network.createHttpClient
 import io.github.kemurixd.lurk.core.storage.CacheStore
 import io.github.kemurixd.lurk.core.storage.db.LurkDatabase
@@ -36,6 +37,11 @@ internal class Answer(
     val status: HttpStatusCode = HttpStatusCode.OK,
 )
 
+internal class OnOffNetwork : NetworkStatus {
+    override val isOnline = MutableStateFlow(true)
+    override val isMetered = MutableStateFlow(false)
+}
+
 /** An [EmoteLoader] over the real HTTP client and cache, with made-up services on the test's clock. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class EmoteLoaderRig(
@@ -61,6 +67,8 @@ internal class EmoteLoaderRig(
                 .decodeFromString<RemoteConfig>(readModuleFile("../../config/remote.json")),
         )
 
+    val network = OnOffNetwork()
+
     /** Answers the requests for the channel's own 7TV set; it may take its time. */
     var channelSet: suspend () -> Answer = { Answer(user("New")) }
 
@@ -83,11 +91,12 @@ internal class EmoteLoaderRig(
                 }
             },
         )
-    private val http = createHttpClient(engine)
+    private val http = createHttpClient(engine, network = network)
     val registry = EmoteRegistry()
     val loader = loader(registry)
 
-    fun loader(into: EmoteRegistry) = EmoteLoader(EmoteApi(http), cache, into, config, clock, native = null)
+    fun loader(into: EmoteRegistry) =
+        EmoteLoader(EmoteApi(http), cache, into, config, clock, native = null, network = network)
 
     /** The names of the channel's own 7TV emotes as chat has them. */
     val names: List<String>

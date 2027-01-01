@@ -176,7 +176,7 @@ internal class ChatRig(
             override fun loader(
                 registry: EmoteRegistry,
                 native: NativeEmoteSource,
-            ) = EmoteLoader(api, cache, registry, config, clock, native)
+            ) = EmoteLoader(api, cache, registry, config, clock, native, network = network)
 
             override fun updates(
                 registry: EmoteRegistry,

@@ -280,7 +280,7 @@ class EmoteLoaderTest {
         }
 
     @Test
-    fun retriesStopAfterFiveAttempts() =
+    fun fiveQuickRetriesComeFirst() =
         runTest {
             var calls = 0
             val e =
