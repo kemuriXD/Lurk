@@ -195,6 +195,7 @@ final class Player: KotlinBase, apple.ApplePlayer {
     func play() { calls.append("play") }
     func pause() { calls.append("pause") }
     func seekToLive() { calls.append("seekToLive") }
+    func seekBehindLive(seconds: Double) { calls.append("seekBehindLive \(seconds)") }
     func setBehindLive(seconds: Double?) { calls.append("behind \(seconds.map { "\($0)" } ?? "nil")") }
     func unload() { calls.append("unload") }
 }

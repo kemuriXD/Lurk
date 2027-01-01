@@ -16,14 +16,13 @@ import io.github.kemurixd.lurk.feature.player.PlaybackStats
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.microseconds
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
  * Watches [PlaybackService]'s current player and publishes what a `MediaController` doesn't carry: the stats line and
  * the playhead once a second and with a new stream's first window, each rebuffer, and the format a renderer failed on.
  * It also recovers from falling behind the live window by jumping back to the tuned live target
- * ([BehindLiveRecovery]), and from a play that would resume far behind live ([ResumeAtLive]). It watches the service's
+ * ([BehindLiveRecovery]), and from a play that would resume behind live ([ResumeAtLive]). It watches the service's
  * player itself, so every play counts: the app's own button, the notification, a headset key and another app's
  * controller.
  *
@@ -287,10 +286,10 @@ internal class BehindLiveRecovery(
 }
 
 /**
- * Plays a live stream from near live after a pause. A paused stream falls a second further behind for every second it
- * stays paused, and catch-up at a few percent takes minutes to win that back: a play the viewer asked for (from any
- * controller) that would resume more than one segment behind the target jumps to the tuned [target] first. Without a
- * tuned target the window's own (the playlist's) decides, and the seek goes to the window's default position.
+ * Plays a live stream from live after every pause, also a short one. A paused stream falls a second further behind for
+ * every second it stays paused, and catch-up at a few percent takes half a minute to win one back: a play the viewer
+ * asked for (from any controller) jumps to the tuned [target] first. Without a tuned target the window's own (the
+ * playlist's) decides, and the seek goes to the window's default position.
  */
 internal class ResumeAtLive(
     private val target: () -> Duration?,
@@ -307,12 +306,12 @@ internal class ResumeAtLive(
         if (asked && isBehind(player)) player.seekToLiveTarget(target(), segment())
     }
 
-    /** More than one segment behind the tuned target, or the window's own without one; false while unknown. */
+    /** Further behind than the tuned target, or the window's own without one; false while unknown. */
     private fun isBehind(player: Player): Boolean {
         if (player.playbackState == Player.STATE_IDLE || player.currentTimeline.isEmpty) return false
         val offset = liveDelayOf(player)
         val aim = target() ?: windowTarget(player)
-        return offset != null && aim != null && offset > aim + (segment() ?: DEFAULT_SEGMENT)
+        return offset != null && aim != null && offset > aim + WORTH_A_JUMP
     }
 
     private fun windowTarget(player: Player): Duration? =
@@ -324,7 +323,7 @@ internal class ResumeAtLive(
             ?.milliseconds
 
     private companion object {
-        /** Twitch's and Kick's usual segment length, while the playlist's isn't known. */
-        val DEFAULT_SEGMENT = 2.seconds
+        /** Less than this is won back in a few seconds without one. */
+        val WORTH_A_JUMP = 300.milliseconds
     }
 }

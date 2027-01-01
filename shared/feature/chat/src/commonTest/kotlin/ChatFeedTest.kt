@@ -292,7 +292,7 @@ class ChatFeedTest {
     fun messagesWaitForThePictureAndNotForTheNextChannel() =
         runTest {
             val rig = ChatRig(this)
-            val picture = MutableStateFlow<PictureReport>(PictureReport.Shown(EPOCH - 8.seconds, Motion.PAUSED))
+            val picture = MutableStateFlow<PictureReport>(PictureReport.Shown(EPOCH - 8.seconds, Motion.LOADING))
             rig.pictures[A] = picture
             rig.look()
             rig.openStream(A)
@@ -303,7 +303,7 @@ class ChatFeedTest {
             rig.wait(1.seconds)
             assertEquals(listOf("streamer_a-1"), rig.ids)
 
-            picture.value = PictureReport.Shown(EPOCH, Motion.PAUSED)
+            picture.value = PictureReport.Shown(EPOCH, Motion.LOADING)
             rig.open.single().say(2, at = EPOCH + 30.seconds)
             rig.wait(1.seconds)
             rig.openStream(B)
