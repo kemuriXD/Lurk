@@ -6,6 +6,7 @@ dependencies {
     // The apps start the core with a refresh style and take its view models from here.
     api(project(":shared:feature:browse"))
     api(project(":shared:feature:player"))
+    api(project(":shared:feature:chat"))
     implementation(project(":shared:core:common"))
     implementation(project(":shared:core:config"))
     implementation(project(":shared:core:model"))
@@ -13,6 +14,8 @@ dependencies {
     implementation(project(":shared:core:storage"))
     implementation(project(":shared:auth"))
     implementation(project(":shared:playback"))
+    implementation(project(":shared:chat"))
+    implementation(project(":shared:emotes"))
     implementation(project(":shared:platform:api"))
     implementation(project(":shared:platform:twitch"))
     implementation(project(":shared:platform:kick"))

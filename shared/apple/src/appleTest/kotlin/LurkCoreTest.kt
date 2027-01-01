@@ -4,6 +4,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.TopLiveUiState
+import io.github.kemurixd.lurk.feature.chat.ChatViewModel
 import io.github.kemurixd.lurk.feature.player.EngineState
 import io.github.kemurixd.lurk.feature.player.PlayerEngine
 import io.github.kemurixd.lurk.feature.player.WatchIntent
@@ -270,6 +271,28 @@ class LurkCoreTest {
             assertSame(core.spotlight(), core.spotlight())
             assertSame(core.watch(), core.watch())
             assertSame<PlayerEngine>(core.player, core.koin.get())
+            core.close()
+        }
+
+    /** Nothing shows chat yet, so a stream must not connect to it. */
+    @Test
+    fun chatIsReadyButWaitsForSomebodyToLook() =
+        runTest {
+            val asked = mutableListOf<String>()
+            val core =
+                testCore {
+                    asked += it.url.toString()
+                    kickIsLive(it)
+                }
+            core.watch().onIntent(WatchIntent.Open(WATCHED))
+            runCurrent()
+            val chat = core.koin.get<ChatViewModel>()
+            runCurrent()
+            assertEquals(
+                WATCHED.channel,
+                chat.state.value.channel,
+            )
+            assertTrue(asked.none { "7tv" in it || "emotes" in it || "messages" in it }, "$asked")
             core.close()
         }
 

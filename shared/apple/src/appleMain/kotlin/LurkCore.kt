@@ -6,16 +6,19 @@ import androidx.lifecycle.viewModelScope
 import co.touchlab.kermit.Logger
 import co.touchlab.kermit.platformLogWriter
 import io.github.kemurixd.lurk.auth.authModule
+import io.github.kemurixd.lurk.chat.chatModule
 import io.github.kemurixd.lurk.core.common.ScrubbingLogWriter
 import io.github.kemurixd.lurk.core.common.commonModule
 import io.github.kemurixd.lurk.core.config.configModule
 import io.github.kemurixd.lurk.core.network.networkModule
 import io.github.kemurixd.lurk.core.storage.SecureStore
 import io.github.kemurixd.lurk.core.storage.storageModule
+import io.github.kemurixd.lurk.emotes.emotesModule
 import io.github.kemurixd.lurk.feature.browse.LIVE_NOW
 import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
 import io.github.kemurixd.lurk.feature.browse.browseModule
+import io.github.kemurixd.lurk.feature.chat.featureChatModule
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
 import io.github.kemurixd.lurk.feature.player.playerModule
 import io.github.kemurixd.lurk.platform.kick.kickModule
@@ -71,6 +74,9 @@ class LurkCore internal constructor(
                 kickModule,
                 browseModule,
                 playerModule,
+                emotesModule,
+                chatModule,
+                featureChatModule,
                 appleModule(tv, scope, secureStore),
                 overrides,
             )

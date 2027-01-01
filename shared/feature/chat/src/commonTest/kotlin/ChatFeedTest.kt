@@ -1,0 +1,282 @@
+package io.github.kemurixd.lurk.feature.chat
+
+import io.github.kemurixd.lurk.core.common.LurkError
+import io.github.kemurixd.lurk.core.common.LurkException
+import io.github.kemurixd.lurk.core.common.Outcome
+import io.github.kemurixd.lurk.core.model.Badge
+import io.github.kemurixd.lurk.feature.testing.testChannel
+import io.github.kemurixd.lurk.platform.api.BadgeSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+private const val EMOTE_SET =
+    """{"emotes":[{"id":"e1","name":"Wave","data":{"id":"e1","host":{"url":"//cdn.example/e1",""" +
+        """"files":[{"name":"1x.webp","format":"WEBP","width":64,"height":32}]}}}]}"""
+
+class ChatFeedTest {
+    @Test
+    fun opensWithTheStreamAndClosesWithIt() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            assertEquals(ChatUiState(), rig.state)
+            val before = rig.running()
+
+            rig.openStream(A)
+            assertEquals(ChatConnection.JOINING, rig.state.connection)
+            assertEquals(A, rig.state.channel)
+            rig.open.single().say(1)
+            rig.wait()
+            assertEquals(ChatConnection.CONNECTED, rig.state.connection)
+            assertEquals(listOf("streamer_a-1"), rig.ids)
+            assertTrue(rig.state.atLive)
+
+            rig.openStream(null)
+            assertEquals(ChatUiState(), rig.state)
+            assertEquals(emptyList(), rig.open)
+            assertEquals(before, rig.running(), "nothing goes on running")
+        }
+
+    @Test
+    fun nothingConnectsUntilSomebodyLooks() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.openStream(A)
+            rig.wait(10.minutes)
+            assertEquals(0, rig.lines.size)
+            assertEquals(0, rig.twitch.channelCalls)
+            assertEquals(emptyList(), rig.emoteRequests)
+
+            rig.look()
+            assertEquals(1, rig.open.size)
+        }
+
+    @Test
+    fun aQuickWayThereAndBackLeavesOneConnection() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.openStream(A)
+            rig.open.single().say(1)
+            rig.openStream(B)
+            rig.open.single().say(1)
+            rig.openStream(A)
+            rig.wait(5.seconds)
+
+            assertEquals(listOf("streamer_a"), rig.open.map { it.login })
+            rig.open.single().say(2)
+            rig.wait()
+            assertEquals(listOf("streamer_a-2"), rig.ids)
+        }
+
+    @Test
+    fun nothingOfTheOldChannelShowsInTheNewOne() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.openStream(A)
+            rig.open.single().say(1)
+            rig.wait()
+            // Still on its way to the list when the channel changes.
+            rig.open.single().say(2)
+            rig.openStream(B)
+            rig.open.single().say(1)
+            rig.wait(5.seconds)
+
+            val ofB = rig.seen.filter { it.channel == B }
+            assertTrue(ofB.all { state -> state.rows.all { it.id.startsWith("streamer_b") } })
+            assertEquals(listOf("streamer_b-1"), rig.ids)
+        }
+
+    @Test
+    fun theSameChannelOpenedAgainGoesOn() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.openStream(A)
+            rig.watched.value = Watched(A, atLive = false)
+            rig.wait()
+            assertEquals(1, rig.lines.size)
+            assertTrue(!rig.state.atLive)
+        }
+
+    @Test
+    fun aFailedLookupIsSaidAndTriedAgain() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.twitch.channel = { Outcome.Failure(LurkError.Timeout) }
+            rig.look()
+            rig.openStream(A)
+            assertEquals(ChatConnection.CANT_CONNECT, rig.state.connection)
+            assertEquals(1, rig.twitch.channelCalls)
+            rig.wait(2.minutes)
+            assertEquals(ChatConnection.CANT_CONNECT, rig.state.connection)
+            assertTrue(rig.twitch.channelCalls in 4..30, "${rig.twitch.channelCalls} lookups in two minutes")
+            assertEquals(0, rig.lines.size)
+
+            rig.twitch.channel = { Outcome.Success(testChannel(it.platform, it.login)) }
+            rig.wait(30.seconds)
+            assertEquals(ChatConnection.JOINING, rig.state.connection)
+            assertEquals(1, rig.open.size)
+        }
+
+    @Test
+    fun aLookupThatFailsWithoutTheNetworkIsTriedOnceItIsBack() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.network.isOnline.value = false
+            rig.lookupError = LurkError.Offline
+            rig.look()
+            rig.openStream(A)
+            rig.wait(10.minutes)
+            assertEquals(ChatConnection.CANT_CONNECT, rig.state.connection)
+            rig.lookupError = null
+            val calls = rig.twitch.channelCalls
+            rig.network.isOnline.value = true
+            runCurrent()
+            assertEquals(calls + 1, rig.twitch.channelCalls)
+            assertEquals(1, rig.open.size)
+        }
+
+    @Test
+    fun anAppInTheBackgroundHasNoConnection() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.openStream(A)
+            rig.open.single().say(1, at = EPOCH)
+            rig.wait()
+            val answers =
+                ArrayDeque(listOf("""{"messages":[]}"""))
+            rig.history = { answers.removeFirstOrNull() ?: """{"messages":[]}""" }
+
+            rig.feed.appLeft()
+            runCurrent()
+            assertEquals(emptyList(), rig.open)
+            rig.wait(30.minutes)
+            assertEquals(1, rig.lines.size)
+            assertEquals(listOf("streamer_a-1"), rig.ids, "what was there stays")
+            val requests = rig.emoteRequests.size
+            val shownBefore = rig.seen.size
+
+            rig.feed.appReturned()
+            runCurrent()
+            val line = rig.open.single()
+            (2..500).forEach { line.say(it, at = EPOCH + 30.minutes) }
+            rig.wait(5.seconds)
+            assertEquals(500, rig.ids.size)
+            assertTrue(rig.seen.size - shownBefore <= 4, "one change, not one per message")
+            assertEquals(ChatConnection.CONNECTED, rig.state.connection)
+            assertTrue(rig.emoteRequests.size >= requests)
+        }
+
+    @Test
+    fun leftBeforeItHadConnected() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.feed.appLeft()
+            rig.openStream(A)
+            rig.wait(1.minutes)
+            assertEquals(0, rig.twitch.channelCalls)
+            rig.feed.appReturned()
+            runCurrent()
+            assertEquals(1, rig.open.size)
+        }
+
+    @Test
+    fun aShortLookAwayChangesNothing() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.openStream(A)
+            // A screen that is drawn again stops looking for a moment.
+            rig.lookAway()
+            rig.wait(1.seconds)
+            rig.look()
+            rig.wait(10.seconds)
+            assertEquals(1, rig.lines.size)
+            assertEquals(1, rig.open.size)
+
+            rig.lookAway()
+            rig.wait(6.seconds)
+            assertEquals(emptyList(), rig.open)
+        }
+
+    @Test
+    fun emotesThatComeLateChangeTheRow() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.emoteReply =
+                { url -> if ("users/twitch" in url) """{"emote_set":{"id":"s1",${EMOTE_SET.drop(1)}}""" else null }
+            rig.twitch.badges =
+                BadgeSource {
+                    delay(3.seconds)
+                    mapOf("moderator/1" to Badge("moderator", "1", "Moderator", "https://x/mod"))
+                }
+            rig.look()
+            rig.openStream(A)
+            rig.open.single().say(1, "Wave")
+            rig.wait()
+            val piece =
+                rig.state.rows
+                    .single()
+                    .pieces
+                    .single() as ChatPiece.Emote
+            assertEquals(64 to 32, piece.picture.width to piece.picture.height)
+            val row = rig.state.rows.single()
+            rig.open.single().say(2, "hello")
+            rig.wait()
+            assertSame(row, rig.state.rows.first())
+        }
+
+    @Test
+    fun aFailedBadgeSourceIsTriedAgainAndStopsNothing() =
+        runTest {
+            val rig = ChatRig(this)
+            var calls = 0
+            rig.twitch.badges =
+                BadgeSource {
+                    if (calls++ < 2) throw LurkException(LurkError.Timeout)
+                    mapOf("moderator/1" to Badge("moderator", "1", "Moderator", "https://x/mod"))
+                }
+            rig.look()
+            rig.openStream(A)
+            rig.open.single().send(
+                "@badges=moderator/1;display-name=user_a;id=m;room-id=1;tmi-sent-ts=1794074400000;user-id=u1 " +
+                    ":user_a!user_a@user_a.tmi.twitch.tv PRIVMSG #a :hi",
+            )
+            rig.wait()
+            rig.wait(1.minutes)
+            assertEquals(3, calls)
+            assertEquals(
+                "Moderator",
+                rig.state.rows
+                    .single()
+                    .author
+                    ?.badges
+                    ?.single()
+                    ?.title,
+            )
+        }
+
+    @Test
+    fun theRulesOfTheRoomAndThePin() =
+        runTest {
+            val rig = ChatRig(this)
+            rig.look()
+            rig.openStream(A)
+            rig.open.single().send("@slow=5;emote-only=1;room-id=1 :tmi.twitch.tv ROOMSTATE #a")
+            rig.wait()
+            assertEquals(ChatRules(slowSeconds = 5, emotesOnly = true), rig.state.rules)
+            assertNull(rig.state.pinned)
+        }
+}

@@ -8,6 +8,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
+import io.github.kemurixd.lurk.feature.chat.ChatViewModel
 import io.github.kemurixd.lurk.feature.player.NowPlaying
 import io.github.kemurixd.lurk.feature.player.PlayerEngine
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
@@ -47,6 +48,7 @@ class AppModulesTest {
         get<TopLiveViewModel>()
         get<SpotlightViewModel>()
         get<WatchViewModel>()
+        get<ChatViewModel>()
         assertSame(get<NowPlaying>(), get<NowPlaying>())
         // The one the picture is taken from is the one that plays.
         assertSame<PlayerEngine>(get<Media3PlayerEngine>(), get<PlayerEngine>())
