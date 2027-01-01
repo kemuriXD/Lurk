@@ -15,6 +15,7 @@ data class LastStream(
  * A channel's profile.
  *
  * [chatId] is what the chat transport and sender address: the login on Twitch, the chatroom ID on Kick.
+ * [userId] is the number of the person behind it, for services that know people by that. Null when it wasn't told.
  */
 @Serializable
 data class Channel(
@@ -28,4 +29,5 @@ data class Channel(
     val followers: Long?,
     val live: Stream?,
     val lastStream: LastStream?,
+    val userId: String? = null,
 )

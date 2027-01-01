@@ -11,6 +11,12 @@ import kotlin.test.assertTrue
 
 class FfzParserTest {
     @Test
+    fun sizeIsKept() {
+        val emote = FfzParser.room(fixture("ffz/room.json")).single { it.name == "widepeepoHappy" }
+        assertEquals(80 to 19, emote.width to emote.height)
+    }
+
+    @Test
     fun globalReadsOnlyDefaultSets() {
         val json =
             """

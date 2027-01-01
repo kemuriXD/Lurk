@@ -75,6 +75,8 @@ object FfzParser {
             animated = animatedUrls.isNotEmpty(),
             modifierEffects = effects,
             hiddenInPicker = item.hidden || FfzEffect.HIDDEN in effects,
+            width = item.width,
+            height = item.height,
         )
     }
 
@@ -85,6 +87,8 @@ object FfzParser {
         val urls: Map<String, String?> = emptyMap(),
         val animated: Map<String, String?>? = null,
         val hidden: Boolean = false,
+        val width: Int? = null,
+        val height: Int? = null,
         val modifier: Boolean = false,
         @SerialName("modifier_flags") val modifierFlags: Int = 0,
     )

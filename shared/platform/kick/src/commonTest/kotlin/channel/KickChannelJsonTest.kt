@@ -48,6 +48,7 @@ class KickChannelJsonTest {
                 followers = 1000,
                 live = liveStream,
                 lastStream = null,
+                userId = "3000001",
             )
 
         assertEquals(expected, channelOf("api/channel-live.json").toChannel())

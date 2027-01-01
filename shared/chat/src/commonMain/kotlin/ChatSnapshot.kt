@@ -9,6 +9,8 @@ data class ChatChannel(
     val platform: Platform,
     val channelId: String,
     val login: String,
+    /** See [io.github.kemurixd.lurk.core.model.Channel.userId]. */
+    val userId: String? = null,
 )
 
 /**
@@ -29,9 +31,21 @@ enum class ConnectionState {
     RECONNECTING,
 }
 
+/**
+ * Who may write in a room, and how often. [slowSeconds] is the wait between two messages, 0 for none.
+ * [followersOnlyMinutes] is how long someone must have followed: 0 means any follower, null that nobody has to.
+ */
+data class RoomRules(
+    val slowSeconds: Int = 0,
+    val followersOnlyMinutes: Int? = null,
+    val emotesOnly: Boolean = false,
+    val subscribersOnly: Boolean = false,
+)
+
 /** An immutable view of a chat room: the buffered [items], oldest first, the [pinned] message and the connection. */
 data class ChatSnapshot(
     val items: List<ChatItem>,
     val pinned: ChatItem?,
     val connection: ConnectionState,
+    val room: RoomRules = RoomRules(),
 )

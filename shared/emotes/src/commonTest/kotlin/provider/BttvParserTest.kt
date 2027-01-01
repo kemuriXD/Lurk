@@ -12,6 +12,13 @@ class BttvParserTest {
         setOf("SoSnowy", "IceCold", "SantaHat", "TopHat", "ReinDeer", "CandyCane", "cvMask", "cvHazmat")
 
     @Test
+    fun sizeIsKeptWhenItIsSaid() {
+        val emotes = BttvParser.user(fixture("bttv/user.json"), zeroWidth).associateBy { it.name }
+        assertEquals(21 to 28, emotes.getValue("PepePls").let { it.width to it.height })
+        assertEquals(null to null, emotes.getValue("EZ").let { it.width to it.height })
+    }
+
+    @Test
     fun userCombinesChannelAndSharedEmotes() {
         val emotes = BttvParser.user(fixture("bttv/user.json"), zeroWidth)
         assertEquals(listOf("chanPls", "chanHappyLeft", "chanDance", "PepePls", "EZ", "Clap"), emotes.map { it.name })

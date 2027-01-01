@@ -5,35 +5,26 @@ import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.common.outcomeOf
 import io.github.kemurixd.lurk.core.config.RemoteConfig
-import io.github.kemurixd.lurk.core.model.Emote
 import io.github.kemurixd.lurk.core.model.EmoteProvider
-import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.network.AlwaysOnline
 import io.github.kemurixd.lurk.core.network.Backoff
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.storage.CacheStore
-import io.github.kemurixd.lurk.core.storage.CachedValue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
-
-private val CACHE_TTL = 30.minutes
-private const val MAX_RETRIES = 5
-private val emoteListJson = Json { ignoreUnknownKeys = true }
-private val emoteListSerializer = ListSerializer(Emote.serializer())
 
 /** How one [source] went: the number of emotes it supplied, or why it failed. */
 data class SourceResult(
@@ -42,24 +33,41 @@ data class SourceResult(
 )
 
 /**
- * Loads a channel's emote sets into [registry]. Sources run in parallel and fail on their own. Each is cached for
- * 30 minutes; a failed source falls back to a stale cache entry and is retried in the background.
+ * Loads a channel's emote sets into [registry]. Sources run in parallel and fail on their own. What was saved shows
+ * first, however old it is; after 30 minutes it is also asked for again.
+ *
+ * A failed source is retried for as long as the channel is open: five times soon, then every 2 to 5 minutes, and at
+ * once when the network is back. While 7TV is down its sources wait for [SevenTvHealth] instead.
  */
+@Suppress("LongParameterList")
 class EmoteLoader(
-    private val api: EmoteApi,
-    private val cache: CacheStore,
-    private val registry: EmoteRegistry,
-    private val config: StateFlow<RemoteConfig>,
-    private val clock: Clock,
+    api: EmoteApi,
+    cache: CacheStore,
+    registry: EmoteRegistry,
+    config: StateFlow<RemoteConfig>,
+    clock: Clock,
     private val native: NativeEmoteSource?,
-    private val backoff: Backoff = Backoff(base = 2.seconds, max = 60.seconds),
+    backoff: Backoff = Backoff(base = 2.seconds, max = 60.seconds),
+    network: NetworkStatus = AlwaysOnline,
 ) {
     private val log = Logger.withTag("EmoteLoader")
-    private val setId = MutableStateFlow<String?>(null)
+    private val retries = RetryTimes(backoff, network, api.health)
+    private val progress = SourceStates(clock)
+    private val store = SourceStore(api, cache, registry, config, clock, native)
 
     /** The channel's 7TV emote set id, once the channel's 7TV user has loaded (from cache or network). */
-    val sevenTvSetId: StateFlow<String?> = setId
+    val sevenTvSetId: StateFlow<String?> = store.sevenTvSetId
 
+    /** Every source this channel has, and how it stands. Empty until [load]. */
+    val states: StateFlow<Map<EmoteSource, EmoteState>> = progress.all
+
+    /** How often each source was asked for anew. */
+    private val requests = MutableStateFlow<Map<EmoteSource, Int>>(emptyMap())
+
+    /**
+     * Returns when every source has answered or failed once. Retries and refreshes go on in [retryScope], one job for
+     * each source until that ends. Loading again after that shows nothing older than what is there.
+     */
     suspend fun load(
         channel: EmoteChannel,
         enabled: Set<EmoteProvider>,
@@ -71,6 +79,14 @@ class EmoteLoader(
         }
     }
 
+    /** Fetches every source again, however new it is. The old emotes stay until the new ones are there. */
+    fun reload() = states.value.keys.forEach(::askFor)
+
+    /** Fetches the channel's own 7TV set again, because changes to it may have been missed. */
+    fun refreshSevenTv() = askFor(EmoteSource.SEVENTV_CHANNEL)
+
+    private fun askFor(source: EmoteSource) = requests.update { it + (source to it.of(source) + 1) }
+
     private fun applies(
         source: EmoteSource,
         channel: EmoteChannel,
@@ -78,63 +94,47 @@ class EmoteLoader(
     ): Boolean =
         when {
             source == EmoteSource.NATIVE -> native != null
+            source == EmoteSource.SEVENTV_CHANNEL && channel.userId == null -> false
             source.twitchOnly && channel.platform != Platform.TWITCH -> false
             else -> source.provider in enabled
         }
-
-    private class Fetched(
-        val emotes: List<Emote>,
-        val setId: String? = null,
-    )
 
     private suspend fun loadSource(
         source: EmoteSource,
         channel: EmoteChannel,
         retryScope: CoroutineScope,
-    ): Outcome<Int> =
+    ): Outcome<Int> {
+        val served = requests.value.of(source)
+        var saved: SavedEmotes? = null
+        // A cache that can't be read is like an empty one.
         guarded(source) {
-            val entry = cache.get(cacheKey(source, channel))
-            val cached = entry?.let { decode(it) }
-            val cachedSetId = if (source == EmoteSource.SEVENTV_CHANNEL) cache.get(setKey(channel))?.value else null
-            if (entry != null && cached != null && isFresh(entry, clock.now())) {
-                apply(source, channel, cached, cachedSetId)
-                Outcome.Success(cached.size)
-            } else {
-                fetchAndStore(source, channel).also { outcome ->
-                    if (outcome is Outcome.Failure) {
-                        if (cached != null) apply(source, channel, cached, cachedSetId)
-                        retryScope.launch { retry(source, channel, outcome.error) }
-                    }
-                }
-            }
+            saved = store.showSaved(source, channel)
+            0
         }
+        saved?.let { progress.saved(source, it) }
+        val outcome = saved?.takeIf { it.fresh }?.let { Outcome.Success(it.count) } ?: fetch(source, channel)
+        retryScope.launch { keepUp(source, channel, outcome, served) }
+        return outcome
+    }
 
-    /** Fetches and stores [source]; any failure, expected or not, becomes a [Outcome.Failure] and is logged. */
-    private suspend fun fetchAndStore(
+    private suspend fun fetch(
         source: EmoteSource,
         channel: EmoteChannel,
-    ): Outcome<Int> =
-        guarded(source) {
-            when (val outcome = outcomeOf { fetch(source, channel) }) {
-                is Outcome.Success -> {
-                    registerFetched(source, channel, outcome.value)
-                    Outcome.Success(outcome.value.emotes.size)
-                }
+        probe: Boolean = false,
+    ): Outcome<Int> {
+        progress.loading(source)
+        return guarded(source) { store.fetch(source, channel, probe).also { progress.fetched(source, it) } }
+    }
 
-                is Outcome.Failure -> {
-                    log.w { "Emote source $source failed: ${outcome.error}" }
-                    outcome
-                }
-            }
-        }
-
-    /** Runs [block]; cancellation propagates, any other exception is logged and becomes `Failure(Unexpected)`. */
+    /** Runs [block]; any failure, expected or not, is logged and returned. Cancellation propagates. */
     private suspend fun guarded(
         source: EmoteSource,
-        block: suspend () -> Outcome<Int>,
+        block: suspend () -> Int,
     ): Outcome<Int> =
         try {
-            block()
+            outcomeOf(block).also {
+                if (it is Outcome.Failure) log.w { "Emote source $source failed: ${it.error}" }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (
@@ -144,131 +144,35 @@ class EmoteLoader(
             Outcome.Failure(LurkError.Unexpected)
         }
 
-    /** Retries [source] with backoff; a rate limit's `Retry-After` stretches the wait before the next attempt. */
-    private suspend fun retry(
+    /**
+     * Fetches [source] whenever it is asked for anew, and again after a failure until it works. [served] is how many
+     * requests were made before the fetch that gave [first].
+     */
+    private suspend fun keepUp(
         source: EmoteSource,
         channel: EmoteChannel,
-        firstError: LurkError,
+        first: Outcome<Int>,
+        served: Int,
     ) {
-        var error = firstError
-        repeat(MAX_RETRIES) { attempt ->
-            delay(backoff.delayFor(attempt, (error as? LurkError.RateLimited)?.retryAfter))
-            when (val outcome = fetchAndStore(source, channel)) {
-                is Outcome.Success -> return
-                is Outcome.Failure -> error = outcome.error
-            }
+        var outcome = first
+        var done = served
+        var attempt = 0
+        while (true) {
+            val seen = done
+            val asked = requests.filter { it.of(source) > seen }.map { }
+            val failed = outcome as? Outcome.Failure
+            val why =
+                if (failed == null) {
+                    asked.first()
+                    Retry.CALLED
+                } else {
+                    retries.await(source, attempt, failed.error, asked) { progress.failed(source, failed.error, it) }
+                }
+            attempt = if (why == Retry.CALLED) 0 else attempt + 1
+            done = requests.value.of(source)
+            outcome = fetch(source, channel, probe = why == Retry.PROBE)
         }
-        log.w { "Giving up on emote source $source after $MAX_RETRIES retries" }
-    }
-
-    private suspend fun fetch(
-        source: EmoteSource,
-        channel: EmoteChannel,
-    ): Fetched {
-        val zeroWidth =
-            config.value.emotes.bttvZeroWidth
-                .toSet()
-        return when (source) {
-            EmoteSource.SEVENTV_GLOBAL -> {
-                Fetched(api.sevenTvGlobal())
-            }
-
-            EmoteSource.SEVENTV_CHANNEL -> {
-                api.sevenTvUser(channel.platform, channel.channelId).let { Fetched(it.emotes, it.emoteSetId) }
-            }
-
-            EmoteSource.BTTV_GLOBAL -> {
-                Fetched(api.bttvGlobal(zeroWidth))
-            }
-
-            EmoteSource.BTTV_CHANNEL -> {
-                Fetched(api.bttvUser(channel.channelId, zeroWidth))
-            }
-
-            EmoteSource.FFZ_GLOBAL -> {
-                Fetched(api.ffzGlobal())
-            }
-
-            EmoteSource.FFZ_CHANNEL -> {
-                Fetched(api.ffzRoom(channel.channelId))
-            }
-
-            EmoteSource.NATIVE -> {
-                Fetched(requireNotNull(native).load(channel))
-            }
-        }
-    }
-
-    /** Puts [fetched] in the registry first, then caches it; a cache failure is logged and does not undo the put. */
-    private suspend fun registerFetched(
-        source: EmoteSource,
-        channel: EmoteChannel,
-        fetched: Fetched,
-    ) {
-        apply(source, channel, fetched.emotes, fetched.setId)
-        try {
-            val now = clock.now()
-            if (source == EmoteSource.SEVENTV_CHANNEL) {
-                // An empty string means "no set", so an old id never outlives a channel that lost its set.
-                cache.put(setKey(channel), fetched.setId.orEmpty(), now)
-            }
-            cache.put(cacheKey(source, channel), emoteListJson.encodeToString(emoteListSerializer, fetched.emotes), now)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (
-            @Suppress("TooGenericExceptionCaught") e: Exception,
-        ) {
-            log.w(e) { "Could not cache emote source $source" }
-        }
-    }
-
-    private fun apply(
-        source: EmoteSource,
-        channel: EmoteChannel,
-        emotes: List<Emote>,
-        sevenTvSetId: String?,
-    ) {
-        val provider = if (source == EmoteSource.NATIVE) nativeProvider(channel.platform) else source.provider
-        registry.put(ProviderSet(provider, source.scope, emotes))
-        if (source == EmoteSource.SEVENTV_CHANNEL) setId.value = sevenTvSetId?.takeIf { it.isNotEmpty() }
     }
 }
 
-private fun nativeProvider(platform: Platform): EmoteProvider =
-    when (platform) {
-        Platform.TWITCH -> EmoteProvider.TWITCH
-        Platform.KICK -> EmoteProvider.KICK
-    }
-
-/** Younger than the TTL, and not stamped in the future (a wrong clock must not pin stale data). */
-private fun isFresh(
-    entry: CachedValue,
-    now: Instant,
-): Boolean {
-    val age = now - entry.fetchedAt
-    return age >= Duration.ZERO && age < CACHE_TTL
-}
-
-private fun decode(entry: CachedValue): List<Emote>? =
-    try {
-        emoteListJson.decodeFromString(emoteListSerializer, entry.value)
-    } catch (
-        @Suppress("SwallowedException") e: SerializationException,
-    ) {
-        null
-    } catch (
-        @Suppress("SwallowedException") e: IllegalArgumentException,
-    ) {
-        null
-    }
-
-private fun cacheKey(
-    source: EmoteSource,
-    channel: EmoteChannel,
-): String {
-    val id = if (source.scope == EmoteScope.GLOBAL) "global" else channel.channelId
-    return "emotes:v1:${source.name}:${channel.platform.id}:$id"
-}
-
-private fun setKey(channel: EmoteChannel): String =
-    "emotes:v1:SEVENTV_CHANNEL_SET:${channel.platform.id}:${channel.channelId}"
+private fun Map<EmoteSource, Int>.of(source: EmoteSource): Int = this[source] ?: 0

@@ -106,6 +106,9 @@ class NowPlaying(
     /** Whether the picture is more than one segment behind the live target, so "Back to live" makes sense. */
     val behindLive: StateFlow<Boolean> = distance.behind
 
+    /** What is on screen and how new the stream is, for what has to keep in step with it. */
+    val pictureClock = PictureClock(engine)
+
     // Read and written on dispatchers.main only.
     private var codecs = codecs
     private var current: Playback? = null
@@ -338,6 +341,7 @@ class NowPlaying(
         playback.play = play
         playback.watched = watched
         current = playback
+        pictureClock.begin(stream.channel)
         mutableState.update {
             it.copy(
                 stream = stream,
@@ -514,6 +518,7 @@ class NowPlaying(
                 }
             }
         }
+        pictureClock.follow(playback, session)
         playback.scope.launch { session.adState.collect { ad -> mutableState.update { it.copy(adState = ad) } } }
         playback.scope.launch {
             session.proxyStatus.collect { status -> mutableState.update { it.copy(proxyStatus = status) } }
@@ -528,6 +533,7 @@ class NowPlaying(
     /** Started after [PlayerEngine.prepare], so no state left from the previous stream is read. */
     private fun followEngine(playback: Playback) {
         distance.onPrepared(playback)
+        pictureClock.follow(playback)
         playback.scope.launch { engine.state.collect { onEngineState(playback, it) } }
         playback.scope.launch { engine.stats.collect { distance.onStats(playback) } }
         playback.scope.launch { engine.stalls.collect { onStall(playback) } }
@@ -750,7 +756,10 @@ class NowPlaying(
         return Choices(now.variant, now.speed, now.audioOnly, now.lowLatency)
     }
 
-    private fun setPhase(phase: Phase) = mutableState.update { it.copy(phase = phase) }
+    private fun setPhase(phase: Phase) {
+        pictureClock.onPhase(phase)
+        mutableState.update { it.copy(phase = phase) }
+    }
 
     /** Ends [playback] in [phase]: its session closes, but the stream stays so [resync] can resolve it again. */
     private fun finish(
@@ -758,6 +767,7 @@ class NowPlaying(
         phase: Phase,
     ) {
         close(playback)
+        pictureClock.onPhase(phase)
         mutableState.update { it.copy(phase = phase, adState = AdState.None) }
     }
 
@@ -767,6 +777,7 @@ class NowPlaying(
         retryNow = null
         forgetTries()
         teardown()
+        pictureClock.end()
         engine.stop()
         sleepJob?.cancel()
         sleepJob = null
@@ -784,6 +795,7 @@ class NowPlaying(
         if (playback.hasPlayedFor(STEADY)) endTries = 0
         distance.reset()
         playback.job.cancel()
+        pictureClock.stand()
         playback.resolved?.session?.close()
     }
 

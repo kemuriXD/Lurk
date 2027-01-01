@@ -1,6 +1,7 @@
 package io.github.kemurixd.lurk.emotes.seventv
 
 import co.touchlab.kermit.Logger
+import io.github.kemurixd.lurk.core.common.DeviceTime
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.model.Emote
@@ -37,6 +38,8 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val EVENT_API_URL = "wss://events.7tv.io/v3"
 private const val OP_RESUME = 34
@@ -46,6 +49,9 @@ private const val RESUME = "RESUME"
 
 /** Used for the liveness check until the server's Hello says otherwise. */
 private val DEFAULT_HEARTBEAT = 30.seconds
+
+/** The service may not repeat everything after this long, also when it resumes the session. */
+private val LONG_GAP = 60.seconds
 
 private data class Subscription(
     val type: String,
@@ -98,17 +104,26 @@ class SevenTvEventClient(
     private val cosmetics: CosmeticsRegistry,
     private val dispatchers: DispatcherProvider,
     private val backoff: Backoff = Backoff(base = 1.seconds, max = 30.seconds),
+    private val time: TimeSource = DeviceTime,
 ) {
     private val log = Logger.withTag("SevenTvEventClient")
 
-    /** Runs until cancelled. [channelSetId] may start null; the set is subscribed once it is known. */
+    /** When this last heard something while it was subscribed, also in an earlier [run]. */
+    private var lastHeard: TimeMark? = null
+
+    /**
+     * Runs until cancelled. [channelId] is what 7TV knows the channel by, its `userId`. [channelSetId] may start null;
+     * the set is subscribed once it is known. [onMissed] is called when the channel's set may have changed unheard: a
+     * session that couldn't be resumed, or a long gap.
+     */
     suspend fun run(
         platform: Platform,
         channelId: String,
         channelSetId: StateFlow<String?>,
+        onMissed: () -> Unit = {},
     ) {
         withContext(dispatchers.default) {
-            val run = RunState(platform, channelId, channelSetId, this)
+            val run = RunState(platform, channelId, channelSetId, onMissed, this)
             var attempt = 0
             while (true) {
                 if (connectOnce(run)) attempt = 0
@@ -146,8 +161,10 @@ class SevenTvEventClient(
         val platform: Platform,
         val channelId: String,
         val channelSetId: StateFlow<String?>,
+        val onMissed: () -> Unit,
         val scope: CoroutineScope,
     ) {
+        val startedAt = time.markNow()
         var lastSession: SessionRecord? = null
 
         private val personalSetIds = MutableStateFlow<Set<String>>(emptySet())
@@ -300,6 +317,9 @@ class SevenTvEventClient(
         private var sessionId: String? = null
         private var heartbeat: Duration = DEFAULT_HEARTBEAT
 
+        /** How long nothing was heard before this session. */
+        private var unheard: Duration = Duration.ZERO
+
         var established = false
             private set
 
@@ -341,6 +361,7 @@ class SevenTvEventClient(
             while (open) {
                 val text = receive(inbox)
                 open = text != null && handle(connection, EventApiParser.parse(text))
+                if (text != null && ready) lastHeard = time.markNow()
             }
         }
 
@@ -388,6 +409,7 @@ class SevenTvEventClient(
             if (sessionId != null) return
             sessionId = hello.sessionId
             heartbeat = hello.heartbeatInterval
+            unheard = (lastHeard ?: run.startedAt).elapsedNow()
             val previous = run.lastSession
             lock.withLock {
                 if (previous != null) {
@@ -397,6 +419,7 @@ class SevenTvEventClient(
                     ready = true
                 }
             }
+            if (previous == null && (lastHeard != null || unheard > LONG_GAP)) run.onMissed()
             sync(connection)
         }
 
@@ -423,17 +446,16 @@ class SevenTvEventClient(
             connection: WebSocketConnection,
             succeeded: Boolean,
         ) {
-            val finished =
+            val previous =
                 lock.withLock {
-                    val previous = resuming
-                    if (previous != null) {
-                        if (succeeded) sent += previous.subscriptions
+                    resuming?.also {
+                        if (succeeded) sent += it.subscriptions
                         resuming = null
                         ready = true
                     }
-                    previous != null
-                }
-            if (finished) sync(connection)
+                } ?: return
+            if (!succeeded || previous.subscriptions.isEmpty() || unheard > LONG_GAP) run.onMissed()
+            sync(connection)
         }
 
         private suspend fun sync(connection: WebSocketConnection) =

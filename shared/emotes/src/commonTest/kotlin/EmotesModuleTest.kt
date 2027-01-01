@@ -7,6 +7,8 @@ import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.core.model.Platform
+import io.github.kemurixd.lurk.core.network.AlwaysOnline
+import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.network.WebSocketConnection
 import io.github.kemurixd.lurk.core.network.WebSocketConnector
 import io.github.kemurixd.lurk.core.network.createHttpClient
@@ -29,6 +31,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
@@ -38,6 +41,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class EmotesModuleTest {
@@ -71,6 +75,8 @@ class EmotesModuleTest {
             single<DispatcherProvider> { dispatchers }
             single<HttpClient> { createHttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }) }
             single<WebSocketConnector> { connector }
+            single<NetworkStatus> { AlwaysOnline }
+            single<TimeSource> { testTimeSource }
             single { CacheStore(LurkDatabase(inMemoryDriver()), dispatchers) }
             single { RemoteConfigRepository(get(), get(), Clock.System) }
         }

@@ -1,5 +1,6 @@
 package io.github.kemurixd.lurk.platform.twitch
 
+import io.github.kemurixd.lurk.chat.Heartbeat
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.model.CategorySort
@@ -21,12 +22,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.testTimeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,6 +64,7 @@ class TwitchPlatformTest {
             scope = backgroundScope,
             playback = TwitchPlaybackSource(rig.gql, rig.sessions, chatConfig),
             clock = clock,
+            heartbeat = Heartbeat(quietFor = 30.seconds, time = testTimeSource),
         )
     }
 

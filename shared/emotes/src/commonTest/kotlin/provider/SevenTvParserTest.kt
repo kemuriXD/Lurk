@@ -11,6 +11,19 @@ import kotlin.test.assertTrue
 
 class SevenTvParserTest {
     @Test
+    fun sizeIsTheOneAtScaleOne() {
+        val json =
+            """
+            {"emotes":[{"id":"e1","name":"Wide","data":{"id":"e1","host":{"url":"//cdn.7tv.app/emote/e1","files":[
+            {"name":"1x.avif","format":"AVIF","width":1,"height":1},
+            {"name":"2x.webp","format":"WEBP","width":192,"height":64},
+            {"name":"1x.webp","format":"WEBP","width":96,"height":32}]}}}]}
+            """.trimIndent()
+        val emote = SevenTvParser.emoteSet(json, EmoteScope.CHANNEL).single()
+        assertEquals(96 to 32, emote.width to emote.height)
+    }
+
+    @Test
     fun globalSetParsesAllSixEmotes() {
         val emotes = SevenTvParser.emoteSet(fixture("seventv/global.json"), EmoteScope.GLOBAL)
         assertEquals(6, emotes.size)

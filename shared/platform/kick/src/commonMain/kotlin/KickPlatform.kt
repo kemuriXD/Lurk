@@ -104,7 +104,7 @@ class KickPlatform(
         val sender =
             if (token() == null) null else KickSender(api, resolved.chatId, token, { null }, clock)
         return ChatEndpoints(
-            channel = ChatChannel(Platform.KICK, slug, slug),
+            channel = ChatChannel(Platform.KICK, slug, slug, resolved.userId),
             transport = CentrifugoTransport(bootstrap, connector, resolved.id, resolved.chatId, sessions),
             history = KickHistorySource(api, resolved.id),
             sender = sender,

@@ -1,0 +1,40 @@
+package io.github.kemurixd.lurk.feature.chat
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.kemurixd.lurk.feature.common.endingWith
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * The chat beside the player, always that of the open stream. It connects only while somebody collects [state], so a
+ * screen that hides chat stops collecting. All of them show the same chat, however many there are.
+ */
+class ChatViewModel internal constructor(
+    private val feed: ChatFeed,
+) : ViewModel() {
+    val state: StateFlow<ChatUiState> = feed.state.endingWith(viewModelScope)
+
+    fun onIntent(intent: ChatIntent) {
+        when (intent) {
+            ChatIntent.AppLeft -> feed.appLeft()
+            ChatIntent.AppReturned -> feed.appReturned()
+            ChatIntent.ReloadEmotes -> feed.reloadEmotes()
+        }
+    }
+}
+
+sealed interface ChatIntent {
+    /**
+     * The app went to the background or the device to sleep: the connection closes, and what was there stays. For apps
+     * whose screens go on collecting then.
+     */
+    data object AppLeft : ChatIntent
+
+    data object AppReturned : ChatIntent
+
+    /**
+     * Asks every emote source again. The old emotes stay until the new ones are there, and [ChatUiState.emotes] says
+     * how it goes.
+     */
+    data object ReloadEmotes : ChatIntent
+}

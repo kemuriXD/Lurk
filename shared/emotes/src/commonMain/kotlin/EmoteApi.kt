@@ -15,6 +15,7 @@ import io.ktor.client.statement.bodyAsText
 
 private const val SEVENTV = "https://7tv.io/v3"
 private const val BTTV = "https://api.betterttv.net/3"
+private const val UNAVAILABLE = 503
 private const val FFZ = "https://api.frankerfacez.com/v1"
 
 /**
@@ -25,20 +26,28 @@ private const val FFZ = "https://api.frankerfacez.com/v1"
  */
 class EmoteApi(
     private val http: HttpClient,
+    internal val health: SevenTvHealth = SevenTvHealth(),
 ) {
-    suspend fun sevenTvGlobal(): List<Emote> =
-        readable(SevenTvParser.emoteSetOrNull(text("$SEVENTV/emote-sets/global"), EmoteScope.GLOBAL))
+    private val sevenTv = SevenTvRequests(http, health)
+
+    /** A [probe] sees whether 7TV is back while it counts as down. */
+    suspend fun sevenTvGlobal(probe: Boolean = false): List<Emote> =
+        readable(SevenTvParser.emoteSetOrNull(sevenTv.text("$SEVENTV/emote-sets/global", probe), EmoteScope.GLOBAL))
 
     suspend fun sevenTvUser(
         platform: Platform,
         userId: String,
+        probe: Boolean = false,
     ): SevenTvUser =
         orMissing(SevenTvUser(null, emptyList())) {
-            readable(SevenTvParser.userOrNull(text("$SEVENTV/users/${platform.id}/$userId")))
+            readable(SevenTvParser.userOrNull(sevenTv.text("$SEVENTV/users/${platform.id}/$userId", probe)))
         }
 
-    suspend fun sevenTvSet(setId: String): List<Emote> =
-        readable(SevenTvParser.emoteSetOrNull(text("$SEVENTV/emote-sets/$setId"), EmoteScope.PERSONAL))
+    /** Somebody's own set. There can be many of these, so none is asked for while 7TV is down. */
+    suspend fun sevenTvSet(setId: String): List<Emote> {
+        if (health.isDown) throw LurkException(LurkError.Http(UNAVAILABLE))
+        return readable(SevenTvParser.emoteSetOrNull(sevenTv.text("$SEVENTV/emote-sets/$setId"), EmoteScope.PERSONAL))
+    }
 
     suspend fun bttvGlobal(zw: Set<String>): List<Emote> =
         readable(BttvParser.globalOrNull(text("$BTTV/cached/emotes/global"), zw))

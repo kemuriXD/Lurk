@@ -64,6 +64,16 @@ class RemoteConfigValidatorTest {
     }
 
     @Test
+    fun sevenTvTimesMustBePositive() {
+        val base = validConfig()
+        val config = base.copy(emotes = base.emotes.copy(sevenTv = SevenTvConfig(timeoutMs = 0, hedgeAfterMs = -1)))
+        assertEquals(
+            listOf("emotes.sevenTv.timeoutMs is not positive", "emotes.sevenTv.hedgeAfterMs is not positive"),
+            RemoteConfigValidator.errors(config),
+        )
+    }
+
+    @Test
     fun nonHttpsSiteBaseIsAnError() {
         val base = validConfig()
         val config = base.copy(kick = base.kick.copy(siteBase = "http://kick.example.test/"))

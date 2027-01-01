@@ -14,6 +14,7 @@ class RemoteConfigDefaultsTest {
         assertEquals(listOf("pusher", "centrifugo"), config.kick.realtimeAcceptedProviders)
         assertEquals("https://search.kick.com/api/v1/", config.kick.searchApiBase)
         assertEquals("https://kick.com/", config.kick.siteBase)
+        assertEquals(SevenTvConfig(timeoutMs = 60_000, hedgeAfterMs = 8_000), config.emotes.sevenTv)
     }
 
     @Test

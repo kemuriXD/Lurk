@@ -34,6 +34,15 @@ sealed interface PlaybackEvent {
     ) : PlaybackEvent
 }
 
+/**
+ * The [end] of a playlist by the stream's own dates, and the service's time in it. Twitch leaves that one at the time
+ * of the first request.
+ */
+class NewestPiece(
+    val end: Instant,
+    val serverTime: Instant?,
+)
+
 /** Fetches one playlist. Public so the player's data source can take a fake in tests. */
 interface PlaylistFetcher {
     suspend fun fetch(url: String): Outcome<String>
@@ -119,13 +128,22 @@ class PlaybackSession internal constructor(
     /** The median segment length of the last Twitch media playlist; null until one arrives, and always for Kick. */
     val typicalSegment: StateFlow<Duration?> = mutableTypical.asStateFlow()
 
+    private val mutableNewest = MutableStateFlow<NewestPiece?>(null)
+
+    /**
+     * The newest piece of the last media playlist, of both services; a new value for each playlist. One with ads
+     * changes nothing: a whole break is listed at once, with dates that are still to come.
+     */
+    val newest: StateFlow<NewestPiece?> = mutableNewest.asStateFlow()
+
     /** Fetches a playlist (never a segment) and returns its text, for Kick with the right dates. */
     override suspend fun fetch(url: String): Outcome<String> {
         val (used, outcome) = routing.fetch(url)
         return when (outcome) {
             is Outcome.Success -> {
-                inspect(outcome.value, used)
-                Outcome.Success(withRightDates(outcome.value, url))
+                val text = withRightDates(outcome.value, url)
+                inspect(text, used)
+                Outcome.Success(text)
             }
 
             is Outcome.Failure -> {
@@ -155,21 +173,25 @@ class PlaybackSession internal constructor(
         return withContext(router.dispatchers.default) { datesLock.withLock { dates.corrected(text, url) } }
     }
 
-    /** Twitch only: parses a media playlist off the main thread and feeds the tracker. Masters are skipped. */
+    /** Parses a media playlist off the main thread, notes its [newest] piece and feeds Twitch's tracker. */
     private suspend fun inspect(
         text: String,
         used: RouteState,
     ) {
-        val tracker = tracker ?: return
-        val info =
+        val hasAds =
             withContext(router.dispatchers.default) {
-                MediaPlaylist.parse(text)?.let { playlist ->
-                    playlist.typicalSegment?.let { mutableTypical.value = it }
-                    tracker.onMediaPlaylist(playlist, used.generation)
-                }
+                val playlist = MediaPlaylist.parse(text) ?: return@withContext false
+                if (tracker != null) playlist.typicalSegment?.let { mutableTypical.value = it }
+                val hasAds = tracker?.onMediaPlaylist(playlist, used.generation)?.hasStitched == true
+                if (!hasAds) playlist.end()?.let { mutableNewest.value = NewestPiece(it, playlist.serverTime) }
+                hasAds
             }
-        if (info?.hasStitched == true) routing.onStitchedAd(used)
+        if (hasAds) routing.onStitchedAd(used)
     }
+
+    /** Null when the playlist has no dates. */
+    private fun MediaPlaylist.end(): Instant? =
+        segments.fold(null as Instant?) { end, piece -> (piece.programDateTime ?: end)?.plus(piece.duration) }
 
     private companion object {
         val FORBIDDEN = LurkError.Http(403)

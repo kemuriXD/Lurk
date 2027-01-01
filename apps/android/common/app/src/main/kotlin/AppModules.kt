@@ -10,14 +10,17 @@ import io.github.kemurixd.lurk.android.common.app.player.CurrentSession
 import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
 import io.github.kemurixd.lurk.android.common.app.player.PlayerStatsPublisher
 import io.github.kemurixd.lurk.auth.authModule
+import io.github.kemurixd.lurk.chat.chatModule
 import io.github.kemurixd.lurk.core.common.commonModule
 import io.github.kemurixd.lurk.core.config.configModule
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.core.network.networkModule
 import io.github.kemurixd.lurk.core.storage.androidStorageModule
 import io.github.kemurixd.lurk.core.storage.storageModule
+import io.github.kemurixd.lurk.emotes.emotesModule
 import io.github.kemurixd.lurk.feature.browse.LIVE_NOW
 import io.github.kemurixd.lurk.feature.browse.browseModule
+import io.github.kemurixd.lurk.feature.chat.featureChatModule
 import io.github.kemurixd.lurk.feature.player.PlayerEngine
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
 import io.github.kemurixd.lurk.feature.player.playerModule
@@ -53,6 +56,9 @@ fun appModules(
         kickModule,
         browseModule,
         playerModule,
+        emotesModule,
+        chatModule,
+        featureChatModule,
         androidModule(context.applicationContext, layout),
     )
 

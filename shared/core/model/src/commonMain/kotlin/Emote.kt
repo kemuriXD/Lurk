@@ -112,7 +112,8 @@ private const val EDGY_BIT = 1 shl 18
 
 /**
  * An emote from any provider. Visibility flags are carried, never used to drop the emote; [contentFlags] keeps
- * 7TV's raw bits so unknown ones (such as TwitchDisallowed, bit 24) survive.
+ * 7TV's raw bits so unknown ones (such as TwitchDisallowed, bit 24) survive. [width] and [height] are those of the
+ * picture at scale 1, in pixels, and null when the provider doesn't say.
  */
 @Serializable
 data class Emote(
@@ -127,6 +128,8 @@ data class Emote(
     val contentFlags: Int = 0,
     val modifierEffects: Set<FfzEffect> = emptySet(),
     val hiddenInPicker: Boolean = false,
+    val width: Int? = null,
+    val height: Int? = null,
 ) {
     val isSexual: Boolean get() = contentFlags and SEXUAL_BIT != 0
     val isEpilepsy: Boolean get() = contentFlags and EPILEPSY_BIT != 0

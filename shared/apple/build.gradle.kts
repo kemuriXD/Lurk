@@ -42,12 +42,15 @@ kotlin {
             implementation(project(":shared:core:storage"))
             implementation(project(":shared:auth"))
             implementation(project(":shared:playback"))
+            implementation(project(":shared:chat"))
+            implementation(project(":shared:emotes"))
             implementation(project(":shared:platform:api"))
             implementation(project(":shared:platform:twitch"))
             implementation(project(":shared:platform:kick"))
             implementation(project(":shared:feature:browse"))
             implementation(project(":shared:feature:common"))
             implementation(project(":shared:feature:player"))
+            implementation(project(":shared:feature:chat"))
         }
         appleTest.dependencies {
             implementation(project(":shared:feature:testing"))

@@ -5,8 +5,11 @@ import io.github.kemurixd.lurk.core.common.LurkException
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.network.createHttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -15,10 +18,21 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EmoteApiTest {
-    private fun api(
+    /** Answers on the test's clock. On another one it would look silent, and be asked a second time. */
+    private fun TestScope.engine(
+        status: HttpStatusCode,
+        body: String,
+    ) = MockEngine(
+        MockEngineConfig().apply {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { respond(body, status) }
+        },
+    )
+
+    private fun TestScope.api(
         status: HttpStatusCode,
         body: String = "",
-    ) = EmoteApi(createHttpClient(MockEngine { respond(body, status) }))
+    ) = EmoteApi(createHttpClient(engine(status, body)))
 
     @Test
     fun bttvUserOn404IsEmpty() =
@@ -61,7 +75,7 @@ class EmoteApiTest {
     fun requestsUseTheDocumentedEndpoints() =
         runTest {
             // A readable body for every endpoint called here: an object with BTTV emote arrays and FFZ sets.
-            val engine = MockEngine { respond("""{"channelEmotes":[],"sets":{}}""", HttpStatusCode.OK) }
+            val engine = engine(HttpStatusCode.OK, """{"channelEmotes":[],"sets":{}}""")
             val api = EmoteApi(createHttpClient(engine))
             api.sevenTvGlobal()
             api.sevenTvUser(Platform.KICK, "42")

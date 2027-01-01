@@ -25,7 +25,7 @@ import kotlin.time.Instant
 
 /**
  * A [StreamingPlatform] whose calls are plain lambdas that tests swap out. Each call defaults to an empty success
- * (a stand-in profile for [channel]) and counts how often it ran. [chat] is not used by the list screens and throws.
+ * (a stand-in profile for [channel]) and counts how often it ran. [chat] throws unless a test sets it.
  *
  * The counters are plain fields, meant for single-threaded `runTest` use.
  */
@@ -43,6 +43,8 @@ class FakeStreamingPlatform(
         { Outcome.Success(testChannel(it.platform, login = it.login)) }
     var followed: suspend () -> Outcome<Followed> = { Outcome.Success(Followed(emptyList(), emptyList())) }
     var setFollow: suspend (channel: Channel, follow: Boolean) -> Outcome<Unit> = { _, _ -> Outcome.Success(Unit) }
+    var chat: suspend (channel: Channel) -> ChatEndpoints =
+        { throw UnsupportedOperationException("chat is not faked") }
     var lastLive: suspend (ref: ChannelRef) -> Outcome<Instant?> = { Outcome.Success(null) }
 
     var topLiveCalls = 0
@@ -64,9 +66,9 @@ class FakeStreamingPlatform(
     val lastLiveRequests = mutableListOf<ChannelRef>()
 
     override val playback: PlaybackSource = NoPlayback(id)
-    override val nativeEmotes: NativeEmoteSource = NativeEmoteSource { emptyList() }
-    override val badges: BadgeSource = BadgeSource { emptyMap() }
-    override val cheermotes: CheermoteSource = CheermoteSource { emptyList() }
+    override var nativeEmotes: NativeEmoteSource = NativeEmoteSource { emptyList() }
+    override var badges: BadgeSource = BadgeSource { emptyMap() }
+    override var cheermotes: CheermoteSource = CheermoteSource { emptyList() }
 
     override suspend fun topLive(cursor: String?): Outcome<Page<Stream>> {
         topLiveCalls++
@@ -115,8 +117,7 @@ class FakeStreamingPlatform(
         return lastLive.invoke(ref)
     }
 
-    override suspend fun chat(channel: Channel): ChatEndpoints =
-        throw UnsupportedOperationException("chat is not faked")
+    override suspend fun chat(channel: Channel): ChatEndpoints = chat.invoke(channel)
 
     private class NoPlayback(
         override val platform: Platform,

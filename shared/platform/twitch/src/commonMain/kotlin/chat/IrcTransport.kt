@@ -1,6 +1,7 @@
 package io.github.kemurixd.lurk.platform.twitch.chat
 
 import io.github.kemurixd.lurk.chat.ChatTransport
+import io.github.kemurixd.lurk.chat.Heartbeat
 import io.github.kemurixd.lurk.core.config.RemoteConfig
 import io.github.kemurixd.lurk.core.network.WebSocketConnection
 import io.github.kemurixd.lurk.core.network.WebSocketConnector
@@ -12,13 +13,19 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.seconds
 
 private const val NICK_PREFIX = "justinfan"
 private const val MIN_NICK_DIGITS = 1_000
 private const val MAX_NICK_DIGITS = 100_000
 private const val PING_PREFIX = "PING "
+private const val OWN_PING = "PING :lurk"
+private const val ANSWER = ":tmi.twitch.tv PONG "
 private const val NOTICE_TO_ALL = " NOTICE * :"
 internal const val CAPABILITIES = "CAP REQ :twitch.tv/tags twitch.tv/commands"
+
+/** How long Twitch may say nothing before it is asked whether it is still there. */
+internal val IRC_QUIET = 30.seconds
 
 /** The notices Twitch sends, before hanging up, when it rejects the `PASS` token. */
 private val LOGIN_FAILURES = listOf("Login authentication failed", "Improperly formatted auth")
@@ -28,8 +35,8 @@ private val LOGIN_FAILURES = listOf("Login authentication failed", "Improperly f
  * login (signed in only), a nick and the channel join; each `PING` line is answered, then every frame the server sends
  * is emitted as received. The flow completes when the socket closes. When Twitch rejects the token, the token is
  * handed to [onLoginRejected] and the flow completes without emitting the notice, so the next connection can go out
- * signed out. The credential is read once per connection and never kept, and this class is deliberately not a data
- * class so it can't print it.
+ * signed out. A connection that has gone quiet and doesn't answer a `PING` completes the flow too. The credential is
+ * read once per connection and never kept, and this class is deliberately not a data class so it can't print it.
  */
 class IrcTransport(
     private val connector: WebSocketConnector,
@@ -38,6 +45,7 @@ class IrcTransport(
     private val credential: suspend () -> IrcCredential?,
     private val onLoginRejected: suspend (usedToken: String) -> Unit = {},
     private val random: Random = Random.Default,
+    private val heartbeat: Heartbeat = Heartbeat(quietFor = IRC_QUIET),
 ) : ChatTransport {
     override fun frames(): Flow<String> =
         flow {
@@ -46,10 +54,14 @@ class IrcTransport(
             try {
                 handshake(connection, signIn)
                 emitAll(
-                    connection.incoming.transformWhile { frame ->
+                    heartbeat.watch(connection.incoming) { connection.send(OWN_PING) }.transformWhile { frame ->
                         answerPings(connection, frame)
                         val rejected = signIn != null && isLoginFailure(frame)
-                        if (rejected) onLoginRejected(signIn.token) else emit(frame)
+                        if (rejected) {
+                            onLoginRejected(signIn.token)
+                        } else if (!frame.startsWith(ANSWER)) {
+                            emit(frame)
+                        }
                         !rejected
                     },
                 )
