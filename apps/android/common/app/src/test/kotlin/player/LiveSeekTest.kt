@@ -358,13 +358,26 @@ class LiveSeekTest {
     }
 
     @Test
-    fun playWithinASegmentOfTheTargetJustPlays() {
-        val player = FakeLivePlayer().apply { positionMs = 23_000 } // 7 s behind: target 5 s plus one 2 s segment.
+    fun playAfterAShortPauseJumpsToTheTunedTargetToo() {
+        val player = FakeLivePlayer().apply { positionMs = 24_000 } // 6 s behind, a second more than the target.
         val resume = ResumeAtLive(target = { 5.seconds }, segment = { 2.seconds })
 
         resume.onPlayWhenReadyChanged(player, true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
 
-        assertEquals(emptyList(), player.seeks)
+        assertEquals(listOf(Seek(25_000, Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)), player.seeks)
+    }
+
+    /** A jump would be seen, and there is hardly anything to win. */
+    @Test
+    fun playAtTheTargetJustPlays() {
+        for (position in listOf(24_800L, 25_000L, 26_000L)) {
+            val player = FakeLivePlayer().apply { positionMs = position }
+            val resume = ResumeAtLive(target = { 5.seconds }, segment = { 2.seconds })
+
+            resume.onPlayWhenReadyChanged(player, true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+
+            assertEquals(emptyList(), player.seeks, "at $position")
+        }
     }
 
     @Test
@@ -388,7 +401,7 @@ class LiveSeekTest {
 
         assertEquals(listOf(Seek(C.TIME_UNSET, Player.COMMAND_SEEK_TO_DEFAULT_POSITION)), player.seeks)
 
-        val close = FakeLivePlayer(windowTargetMs = 6_000).apply { positionMs = 22_500 }
+        val close = FakeLivePlayer(windowTargetMs = 6_000).apply { positionMs = 23_800 }
         resume.onPlayWhenReadyChanged(close, true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
         assertEquals(emptyList(), close.seeks)
     }
