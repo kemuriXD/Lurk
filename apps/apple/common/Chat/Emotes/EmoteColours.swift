@@ -64,12 +64,18 @@ struct ColourMatrix {
         let cosine = cos(angle)
         let sine = sin(angle)
         return ColourMatrix(rows: [
-            [0.213 + cosine * 0.787 - sine * 0.213, 0.715 - cosine * 0.715 - sine * 0.715,
-                0.072 - cosine * 0.072 + sine * 0.928, 0],
-            [0.213 - cosine * 0.213 + sine * 0.143, 0.715 + cosine * 0.285 + sine * 0.140,
-                0.072 - cosine * 0.072 - sine * 0.283, 0],
-            [0.213 - cosine * 0.213 - sine * 0.787, 0.715 - cosine * 0.715 + sine * 0.715,
-                0.072 + cosine * 0.928 + sine * 0.072, 0],
+            [
+                0.213 + cosine * 0.787 - sine * 0.213, 0.715 - cosine * 0.715 - sine * 0.715,
+                0.072 - cosine * 0.072 + sine * 0.928, 0,
+            ],
+            [
+                0.213 - cosine * 0.213 + sine * 0.143, 0.715 + cosine * 0.285 + sine * 0.140,
+                0.072 - cosine * 0.072 - sine * 0.283, 0,
+            ],
+            [
+                0.213 - cosine * 0.213 - sine * 0.787, 0.715 - cosine * 0.715 + sine * 0.715,
+                0.072 + cosine * 0.928 + sine * 0.072, 0,
+            ],
         ])
     }
 

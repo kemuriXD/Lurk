@@ -65,7 +65,8 @@ struct EmoteReaderTests {
     }
 
     @Test func aTimeThatWasNeverSetIsATenth() {
-        #expect(EmoteReader.pick([0.1, 0.1], most: 9) == [.init(index: 0, seconds: 0.1), .init(index: 1, seconds: 0.1)])
+        #expect(
+            EmoteReader.pick([0.1, 0.1], most: 9) == [.init(index: 0, seconds: 0.1), .init(index: 1, seconds: 0.1)])
     }
 
     @Test func whatIsReadyWhenTheTimeIsUpIsShown() throws {
