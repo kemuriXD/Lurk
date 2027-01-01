@@ -194,6 +194,15 @@ internal class PlayerRig(
         return phases
     }
 
+    /** Every answer to whether the picture is behind live from now on. */
+    fun recordBehind(): List<Boolean> {
+        val answers = mutableListOf<Boolean>()
+        test.backgroundScope.launch(UnconfinedTestDispatcher(test.testScheduler)) {
+            nowPlaying.behindLive.collect { answers += it }
+        }
+        return answers
+    }
+
     /** The live target in effect: the last prepare's, or a later tuning. */
     fun lastTarget(): Duration? = engine.tuning?.targetOffset
 

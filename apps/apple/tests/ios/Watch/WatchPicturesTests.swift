@@ -42,9 +42,15 @@ struct WatchPictures {
     }
 
     @Test func paused() async throws {
-        let paused = watchState(stream, .PAUSED, live: false, backToLive: true)
+        let paused = watchState(stream, .PAUSED, live: false)
         try await picture(paused, "I14-paused")
         try await picture(paused, "IS8-paused-sideways", on: .sideways)
+    }
+
+    @Test func behind() async throws {
+        let behind = watchState(stream, live: false, backToLive: true)
+        try await picture(behind, "behind")
+        try await picture(behind, "behind-sideways", on: .sideways)
     }
 
     @Test func starting() async throws {

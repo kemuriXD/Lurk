@@ -25,7 +25,7 @@ struct ChannelBar: View {
             HStack(spacing: 10) {
                 HStack(spacing: 6) {
                     Text(channel.name).textStyle(Tokens.Text.Phone.name).foregroundStyle(colors.text)
-                    PlatformBadge(service: channel.service, side: 15)
+                    PlatformLogo(service: channel.service)
                 }
                 if !isOver {
                     HStack(spacing: 8) {

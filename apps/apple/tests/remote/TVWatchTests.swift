@@ -134,7 +134,7 @@ final class TVWatchTests: XCTestCase {
         }
     }
 
-    func testBackToLiveIsNextToPlayAndWhatIsNotReadyIsSkipped() {
+    func testWhatIsNotReadyIsSkippedAlsoWhilePaused() {
         let remote = watching()
         remote.press(.right, to: "switch")
         remote.press(.right)
@@ -144,12 +144,8 @@ final class TVWatchTests: XCTestCase {
         remote.expect("play or pause")
         remote.press(.select)
         expectLabel("Play", of: "play or pause", remote)
-        remote.press(.right, to: "back to live")
-        remote.press(.right, to: "switch")
-        remote.press(.left, to: "back to live")
-        remote.press(.select, to: "play or pause")
-        expectLabel("Pause", of: "play or pause", remote)
         XCTAssertFalse(remote.spot("back to live").exists)
+        remote.press(.right, to: "switch")
     }
 
     func testAnotherChannelCanBeSwitchedToAndBackStillLandsOnTheCard() {
@@ -272,5 +268,26 @@ final class TVWatchTests: XCTestCase {
         expectLabel("Play", of: "play or pause", remote)
         remote.press(.select)
         expectLabel("Pause", of: "play or pause", remote)
+    }
+}
+
+/// Back to live, which comes and goes by itself.
+extension TVWatchTests {
+    func testBackToLiveIsNextToPauseAndHandsTheFocusToItWhenItGoes() {
+        let remote = watching("behind")
+        remote.press(.right, to: "back to live")
+        remote.press(.right, to: "switch")
+        remote.press(.left, to: "back to live")
+        remote.press(.select, to: "play or pause")
+        expectLabel("Pause", of: "play or pause", remote)
+        XCTAssertFalse(remote.spot("back to live").exists)
+    }
+
+    func testAPauseTakesBackToLiveAwayAndLeavesTheFocusOnPlay() {
+        let remote = watching("behind")
+        remote.press(.right, to: "back to live")
+        remote.press(.playPause, to: "play or pause")
+        expectLabel("Play", of: "play or pause", remote)
+        XCTAssertFalse(remote.spot("back to live").exists)
     }
 }

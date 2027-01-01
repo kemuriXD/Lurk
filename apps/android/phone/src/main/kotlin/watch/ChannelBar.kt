@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import io.github.kemurixd.lurk.android.common.ui.LiveDot
 import io.github.kemurixd.lurk.android.common.ui.OneLineText
-import io.github.kemurixd.lurk.android.common.ui.PlatformBadge
+import io.github.kemurixd.lurk.android.common.ui.PlatformLogo
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
@@ -93,7 +93,7 @@ internal fun ChannelText(
         Row(verticalAlignment = Alignment.CenterVertically) {
             OneLineText(stream.displayName, colors.text, TextTokens.Phone.name, Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(6.dp))
-            PlatformBadge(stream.channel.platform, size = 15.dp)
+            PlatformLogo(stream.channel.platform)
             if (live) {
                 // The dot's ring reaches into the gaps on both sides of it.
                 Spacer(Modifier.width(6.5.dp))

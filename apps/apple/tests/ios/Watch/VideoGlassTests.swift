@@ -25,7 +25,8 @@ struct VideoGlassTests {
         return page
     }
 
-    private var behind: Watch.WatchUiState { watchState(stream, .PAUSED, live: false, backToLive: true) }
+    private var behind: Watch.WatchUiState { watchState(stream, live: false, backToLive: true) }
+    private var paused: Watch.WatchUiState { watchState(stream, .PAUSED, live: false) }
 
     /// Against what is drawn. A finger may land a little beside each.
     @Test(arguments: [
@@ -33,7 +34,7 @@ struct VideoGlassTests {
         (WatchPage.sideways, ["Close stream": (74, 35), "Play": (437, 201), "Exit full screen": (798, 362)]),
     ])
     func theButtonsAreWhereTheyAreDrawn(size: CGSize, places: [String: (CGFloat, CGFloat)]) async throws {
-        let page = try await shown(behind, size: size)
+        let page = try await shown(paused, size: size)
         defer { page.close() }
         for (name, place) in places {
             let frame = try page.screen.control(name).frame
@@ -48,13 +49,21 @@ struct VideoGlassTests {
         defer { page.close() }
         let isSideways = size.width > size.height
         try check(["3:46:12", "Back to live"], in: page, atLeast: 4.5)
-        try check(["Play", "Close stream", isSideways ? "Exit full screen" : "Full screen"], in: page, atLeast: 3)
-        if isSideways { try check([page.labels()[2]], in: page, atLeast: 4.5) }
+        try check(["Pause", "Close stream", isSideways ? "Exit full screen" : "Full screen"], in: page, atLeast: 3)
+        if isSideways {
+            try check([page.labels()[2]], in: page, atLeast: 4.5)
+            let picture = page.screen.image()
+            let logo = try #require(picture.points(in: .twitchOnDark).frame)
+            #expect(abs(logo.height - 18) <= 1.5)
+            let contrast = try Brightness(picture).contrast(in: logo.insetBy(dx: -6, dy: 0))
+            print("contrast logo: \(contrast)")
+            #expect(contrast >= 3)
+        }
         if PictureSystem.isThisOne, look == nil {
             page.screen.compare(isSideways ? "IS-white" : "I339-white", testName: "readableOnWhite")
         }
-        await page.show(watchState(stream))
-        try check(["Pause"], in: page, atLeast: 3)
+        await page.show(paused)
+        try check(["Play"], in: page, atLeast: 3)
         await page.show(watchState(stream, .RECONNECTING))
         try check(["Reconnecting", "Reload"], in: page, atLeast: 4.5)
         await page.show(watchState(stream, .WONT_PLAY))

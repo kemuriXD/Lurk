@@ -103,7 +103,10 @@ class NowPlaying(
 
     private val distance = LiveDistance(engine) { mutableState.value.lowLatency }
 
-    /** Whether the picture is more than one segment behind the live target, so "Back to live" makes sense. */
+    /**
+     * Whether the picture has fallen more than one segment behind the live target by itself, so "Back to live" makes
+     * sense. Never while it is paused or on its way to live: Play goes there without being asked.
+     */
     val behindLive: StateFlow<Boolean> = distance.behind
 
     /** What is on screen and how new the stream is, for what has to keep in step with it. */
@@ -248,6 +251,7 @@ class NowPlaying(
     ) {
         playback.play = play
         mutableState.update { it.copy(paused = !play) }
+        if (!play) distance.awaitLive(playback)
     }
 
     /** Null is Auto. */

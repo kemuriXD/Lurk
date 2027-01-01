@@ -28,34 +28,49 @@ struct TVMenu: View {
 private struct MenuTop: ViewModifier {
     func body(content: Content) -> some View {
         if #available(tvOS 27, *) {
-            content.tabViewSidebarHeader { Account() }
-                .environment(\.defaultMinListRowHeight, CGFloat(38).onTV)
+            content.tabViewSidebarHeader {
+                // In the place of one more row above the others. The system keeps more room than this on all sides.
+                AccountBox()
+                    .padding(.horizontal, CGFloat(-2).onTV)
+                    .padding(.top, CGFloat(-1.5).onTV)
+                    .padding(.bottom, CGFloat(-23).onTV)
+            }
+            .environment(\.defaultMinListRowHeight, CGFloat(38).onTV)
         } else {
             content
         }
     }
 }
 
-private struct Account: View {
+/// The box at the top of the menu, as large as a row of the system that has the focus, with its icon and its name in
+/// the same places. Unlike those it keeps its colours with the focus and gets a line around it.
+struct AccountBox: View {
+    var isFocused = false
     @Environment(\.colors) private var colors
 
+    private static let height = CGFloat(37).onTV
+    private static let line = CGFloat(2.5).onTV
+
     var body: some View {
-        HStack(spacing: 0) {
-            Icon(name: .person, side: CGFloat(11.5).onTV)
-                .frame(width: CGFloat(20).onTV, height: CGFloat(20).onTV)
-                .background(.white.opacity(0.12), in: Circle())
-            Text("Sign in").later(.signIn).padding(.leading, CGFloat(6.5).onTV)
+        HStack(spacing: CGFloat(7.75).onTV) {
+            Icon(name: .person, side: CGFloat(17.25).onTV)
+            Text("Sign in")
+                .font(.system(size: 25, weight: .medium))
+                .lineLimit(1)
+                .later(.signIn)
         }
-        .frame(maxWidth: .infinity, minHeight: CGFloat(26).onTV, alignment: .leading)
         .foregroundStyle(colors.text)
-        // As in the system's rows.
-        .font(.system(size: 25, weight: .medium))
-        .lineLimit(1)
-        // In line with the icons and names of the system's rows, and no further from the first than that is from the
-        // next. The system keeps more room than this below what it is given.
-        .padding(.leading, CGFloat(6.5).onTV)
-        .padding(.top, CGFloat(7).onTV)
-        .padding(.bottom, CGFloat(-17.5).onTV)
+        .padding(.leading, CGFloat(9.875).onTV)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Self.height)
+        .background(.white.opacity(0.09), in: Capsule(style: .continuous))
+        .overlay {
+            if isFocused {
+                Capsule(style: .continuous)
+                    .strokeBorder(colors.text, lineWidth: Self.line)
+                    .padding(-Self.line)
+            }
+        }
     }
 }
 

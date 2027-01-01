@@ -24,6 +24,7 @@ interface ApplePlayer {
 
     fun pause()
 
+    /** A jump that doesn't get there is reported with [ApplePlayerEngine.onJumpRefused], unless a newer one runs. */
     fun seekToLive()
 
     /** How many seconds before the playlist's end to play from now on; null leaves it to AVPlayer. */

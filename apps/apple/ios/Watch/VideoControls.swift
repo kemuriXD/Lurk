@@ -204,7 +204,7 @@ private struct ChannelOverVideo: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Text(channel.name).textStyle(Tokens.Text.Phone.name).foregroundStyle(colors.onVideo)
-                PlatformBadge(service: channel.service, side: 15)
+                PlatformLogo(service: channel.service, ground: .black)
                 LiveDot(moving: true)
                 Text(channel.viewers)
                     .textStyle(Tokens.Text.Phone.number)

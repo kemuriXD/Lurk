@@ -43,6 +43,7 @@ import io.github.kemurixd.lurk.android.common.ui.SLIDE_MILLIS
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.later
 import io.github.kemurixd.lurk.android.common.ui.logo
+import io.github.kemurixd.lurk.android.common.ui.logoColor
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
@@ -170,7 +171,7 @@ internal fun WatchInstead(
             onSelectFilter(platform.filter)
         },
         icon = platform.logo,
-        iconTint = if (platform == Platform.TWITCH) Tokens.color.twitch else Tokens.color.onText,
+        iconTint = platform.logoColor(on = Tokens.color.text),
     )
 }
 

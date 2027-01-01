@@ -19,6 +19,8 @@ struct ThemeTests {
         #expect(hex(dark.live) == "FF5252")
         #expect(hex(dark.twitch) == "9146FF")
         #expect(hex(dark.kick) == "53FC18")
+        #expect(hex(dark.twitchLogo) == "A970FF")
+        #expect(hex(dark.kickLogo) == "53FC18")
     }
 
     @Test func lightColoursAreThoseOfTheLightFrame() {
@@ -29,6 +31,8 @@ struct ThemeTests {
         #expect(hex(light.textQuiet) == "5B626D")
         #expect(hex(light.accent) == "0F6B78")
         #expect(hex(light.live) == "FF5252")
+        #expect(hex(light.twitchLogo) == "9146FF")
+        #expect(hex(light.kickLogo) == "1F9A00")
     }
 
     @Test(arguments: [Font.Weight.regular, .medium, .semibold, .bold])

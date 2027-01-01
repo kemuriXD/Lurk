@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 import io.github.kemurixd.lurk.android.common.ui.Avatar
 import io.github.kemurixd.lurk.android.common.ui.LiveDot
 import io.github.kemurixd.lurk.android.common.ui.OneLineText
-import io.github.kemurixd.lurk.android.common.ui.PlatformBadge
+import io.github.kemurixd.lurk.android.common.ui.PlatformLogo
 import io.github.kemurixd.lurk.android.common.ui.RunningTime
 import io.github.kemurixd.lurk.android.common.ui.label
 import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
@@ -73,7 +73,7 @@ private fun NameAndViewers(stream: Stream) {
             Modifier.weight(1f, fill = false).wrapContentHeight(unbounded = true),
         )
         Spacer(Modifier.width(9.dp))
-        PlatformBadge(stream.channel.platform, size = 15.dp)
+        PlatformLogo(stream.channel.platform)
         // The dot's ring reaches into the gaps on both sides of it.
         Spacer(Modifier.width(5.5.dp))
         LiveDot(live = true, moving = true)

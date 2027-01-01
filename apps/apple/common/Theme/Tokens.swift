@@ -24,14 +24,18 @@ struct ColorTokens: Sendable {
     let onAccent: Color
     /// The live dot.
     let live: Color
-    /// Badges and the sign-in button only.
+    /// The sign-in button only.
     let twitch: Color
     /// On Twitch purple.
     let onTwitch: Color
-    /// Badges and the sign-in button only.
+    /// The sign-in button only.
     let kick: Color
     /// On Kick green.
     let onKick: Color
+    /// Twitch's logo by itself.
+    let twitchLogo: Color
+    /// Kick's logo by itself. The bright green can't be read on white.
+    let kickLogo: Color
     /// Text and icons over a picture.
     let onVideo: Color
     /// Second lines over a picture.
@@ -67,6 +71,8 @@ enum Tokens {
         onTwitch: Color(.sRGB, red: 0xFF / 255, green: 0xFF / 255, blue: 0xFF / 255),
         kick: Color(.sRGB, red: 0x53 / 255, green: 0xFC / 255, blue: 0x18 / 255),
         onKick: Color(.sRGB, red: 0x0B / 255, green: 0x1A / 255, blue: 0x05 / 255),
+        twitchLogo: Color(.sRGB, red: 0xA9 / 255, green: 0x70 / 255, blue: 0xFF / 255),
+        kickLogo: Color(.sRGB, red: 0x53 / 255, green: 0xFC / 255, blue: 0x18 / 255),
         onVideo: Color(.sRGB, red: 0xF4 / 255, green: 0xF5 / 255, blue: 0xF7 / 255),
         onVideoQuiet: Color(.sRGB, red: 0xD5 / 255, green: 0xD8 / 255, blue: 0xDD / 255),
         videoLabel: Color(.sRGB, red: 0x00 / 255, green: 0x00 / 255, blue: 0x00 / 255, opacity: 0.72),
@@ -88,6 +94,8 @@ enum Tokens {
         onTwitch: Color(.sRGB, red: 0xFF / 255, green: 0xFF / 255, blue: 0xFF / 255),
         kick: Color(.sRGB, red: 0x53 / 255, green: 0xFC / 255, blue: 0x18 / 255),
         onKick: Color(.sRGB, red: 0x0B / 255, green: 0x1A / 255, blue: 0x05 / 255),
+        twitchLogo: Color(.sRGB, red: 0x91 / 255, green: 0x46 / 255, blue: 0xFF / 255),
+        kickLogo: Color(.sRGB, red: 0x1F / 255, green: 0x9A / 255, blue: 0x00 / 255),
         onVideo: Color(.sRGB, red: 0xF4 / 255, green: 0xF5 / 255, blue: 0xF7 / 255),
         onVideoQuiet: Color(.sRGB, red: 0xD5 / 255, green: 0xD8 / 255, blue: 0xDD / 255),
         videoLabel: Color(.sRGB, red: 0x00 / 255, green: 0x00 / 255, blue: 0x00 / 255, opacity: 0.72),
@@ -122,7 +130,7 @@ enum Tokens {
             static let spotlightTitle: CGFloat = 293
             static let spotlightRow: CGFloat = 334
             static let spotlightStep: CGFloat = 248
-            static let messageRoom: CGFloat = 32
+            static let messageRoom: CGFloat = 44
             static let categoryStep: CGFloat = 193
             static let pictureCorner: CGFloat = 12
             static let messageGap: CGFloat = 26

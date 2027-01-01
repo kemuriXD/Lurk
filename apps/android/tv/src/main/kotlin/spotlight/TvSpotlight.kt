@@ -2,10 +2,7 @@ package io.github.kemurixd.lurk.android.tv.spotlight
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.tv.FramesLater
@@ -17,9 +14,6 @@ import io.github.kemurixd.lurk.android.tv.TvSpot
 import io.github.kemurixd.lurk.android.tv.rememberMessage
 import io.github.kemurixd.lurk.android.tv.tvSpot
 import io.github.kemurixd.lurk.feature.browse.LivePage
-
-/** How far the closed menu reaches in from the edge. */
-private val MENU_WIDTH = 92.dp
 
 /** Spotlight: one big channel, and under it a row of live channels with the name of the next row. */
 @Composable
@@ -48,9 +42,6 @@ internal fun TvSpotlight(
                 TvPageMessage(page, model)
             }
         }
-        // In the middle of the space beside the menu.
-        Box(Modifier.padding(start = MENU_WIDTH, top = 20.dp).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            MessagePill(message, model)
-        }
+        MessagePill(message, model, top = 17.dp)
     }
 }

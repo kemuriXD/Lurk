@@ -64,9 +64,10 @@ struct Brightness {
     }
 
     /// The same from the top down.
-    func whiteDown(at column: Int) -> ClosedRange<CGFloat>? {
+    func whiteDown(at column: Int, in lines: Range<Int>? = nil) -> ClosedRange<CGFloat>? {
         let column = Int(CGFloat(column) * scale)
-        return range((0..<height).filter { points[$0 * width + column] > 0.8 })
+        let lines = lines.map { Int(CGFloat($0.lowerBound) * scale)..<Int(CGFloat($0.upperBound) * scale) }
+        return range((lines ?? 0..<height).filter { points[$0 * width + column] > 0.8 })
     }
 
     private func range(_ found: [Int]) -> ClosedRange<CGFloat>? {

@@ -62,12 +62,16 @@ struct WatchModelTests {
     @Test func itShowsWhatTheCoreSays() async throws {
         watch.open(stream)
         try await followed {
-            feed.push(watchState(stream, .PAUSED, live: false, backToLive: true))
+            feed.push(watchState(stream, .PAUSED, live: false))
             await settle(until: { watch.snapshot?.stage == .paused })
             #expect(watch.snapshot?.stage == .paused)
             #expect(watch.snapshot?.isLive == false)
-            #expect(watch.snapshot?.offersLive == true)
+            #expect(watch.snapshot?.offersLive == false)
             #expect(watch.snapshot?.hasControlsUp == true)
+            feed.push(watchState(stream, live: false, backToLive: true))
+            await settle(until: { watch.snapshot?.stage == .playing })
+            #expect(watch.snapshot?.isLive == false)
+            #expect(watch.snapshot?.offersLive == true)
         }
     }
 

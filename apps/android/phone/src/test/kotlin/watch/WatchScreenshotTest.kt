@@ -85,6 +85,9 @@ class WatchScreenshotTest {
     fun a360Paused() = shoot("A360_paused", watching(WatchView.PAUSED))
 
     @Test
+    fun itHasFallenBehind() = shoot("watch_behind", watching(WatchView.PLAYING, behind = true))
+
+    @Test
     fun a15Starting() = shoot("A15_starting", watching(WatchView.STARTING))
 
     @Test
@@ -130,6 +133,10 @@ class WatchScreenshotTest {
     @Test
     @Config(qualifiers = SIDEWAYS)
     fun as8Paused() = shoot("AS8_sideways_paused", watching(WatchView.PAUSED))
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun itHasFallenBehindSideways() = shoot("watch_sideways_behind", watching(WatchView.PLAYING, behind = true))
 
     @Test
     @Config(qualifiers = SIDEWAYS)

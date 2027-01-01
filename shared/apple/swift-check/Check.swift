@@ -299,7 +299,7 @@ func watchOnce() -> Handed {
     engine.onState(id: player.id, state: .PAUSED)
     wait { watch.state.value.view == .PAUSED }
     let paused = describe(watch.state.value)
-    expect(paused == "A title PAUSED [\"backToLive\", \"controls\"] 0", "Paused: \(paused)")
+    expect(paused == "A title PAUSED [\"controls\"] 0", "Paused: \(paused)")
 
     core.close()
     expect(player.calls == ["load true nil", "pause", "unload"], "Unexpected calls: \(player.calls)")

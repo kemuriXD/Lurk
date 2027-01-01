@@ -64,9 +64,10 @@ struct WatchScreenTests {
         await page.show(watchState(stream))
         try page.screen.press("Pause")
         #expect(page.feed.asked.last == "play or pause")
-        await page.show(watchState(stream, .PAUSED, live: false, backToLive: true))
+        await page.show(watchState(stream, .PAUSED, live: false))
         try page.screen.press("Play")
         #expect(page.feed.asked.suffix(2) == ["play or pause", "play or pause"])
+        await page.show(watchState(stream, live: false, backToLive: true))
         try page.screen.press("Back to live")
         #expect(page.feed.asked.last == "back to live")
     }
@@ -101,10 +102,10 @@ struct WatchScreenTests {
                 said, "Follow",
             ])
         #expect(page.screen.controls().first { $0.label == "3:46:12" }?.value == "Live")
-        await page.show(watchState(started, .PAUSED, live: false, backToLive: true))
+        await page.show(watchState(started, live: false, backToLive: true))
         #expect(
             page.labels() == [
-                "Video", "Close stream", "Picture in picture", "Player settings", "Play", "3:46:12", "Back to live",
+                "Video", "Close stream", "Picture in picture", "Player settings", "Pause", "3:46:12", "Back to live",
                 "Full screen", said, "Follow",
             ])
         #expect(page.screen.controls().first { $0.label == "3:46:12" }?.value == "Behind live")
@@ -113,10 +114,10 @@ struct WatchScreenTests {
     @Test func voiceOverReachesEveryControlInOrderSideways() async throws {
         let page = try await WatchPage(started, size: WatchPage.sideways)
         defer { page.close() }
-        await page.show(watchState(started, .PAUSED, live: false, backToLive: true))
+        await page.show(watchState(started, live: false, backToLive: true))
         #expect(
             page.labels() == [
-                "Video", "Close stream", said, "Picture in picture", "Player settings", "Play", "3:46:12",
+                "Video", "Close stream", said, "Picture in picture", "Player settings", "Pause", "3:46:12",
                 "Back to live", "Exit full screen",
             ])
     }
@@ -147,7 +148,7 @@ struct WatchScreenTests {
         ]
         var seen: Set<String> = []
         for view in [Watch.WatchView.PLAYING, .PAUSED, .RECONNECTING, .WONT_PLAY, .ENDED] {
-            await page.show(watchState(started, view, backToLive: view == .PAUSED))
+            await page.show(watchState(started, view, backToLive: view == .PLAYING))
             for control in page.screen.controls() where names.contains(control.label) {
                 seen.insert(control.label)
                 #expect(control.frame.width >= 48, "\(control.label)")
