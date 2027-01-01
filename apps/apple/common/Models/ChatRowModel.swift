@@ -87,7 +87,9 @@ struct ChatAuthorModel {
         id = author.id
         name = author.name
         color = ChatColorModel(author.color)
-        badges = author.badges.map { ChatBadgeModel(id: $0.id, title: $0.title, picture: $0.picture.map(ChatPictureModel.init)) }
+        badges = author.badges.map {
+            ChatBadgeModel(id: $0.id, title: $0.title, picture: $0.picture.map(ChatPictureModel.init))
+        }
         paint = author.paint.map(ChatPaintModel.init)
     }
 }
@@ -135,8 +137,8 @@ struct ChatPaintModel: Equatable {
     }
 
     struct Shadow: Equatable {
-        let x: Double
-        let y: Double
+        let right: Double
+        let down: Double
         let radius: Double
         let argb: UInt32
     }
@@ -157,7 +159,8 @@ struct ChatPaintModel: Equatable {
         pictureUrl = paint.imageUrl
         shadows = paint.shadows.map {
             Shadow(
-                x: Double($0.xOffset), y: Double($0.yOffset), radius: Double($0.radius), argb: UInt32(bitPattern: $0.argb)
+                right: Double($0.xOffset), down: Double($0.yOffset), radius: Double($0.radius),
+                argb: UInt32(bitPattern: $0.argb)
             )
         }
     }
