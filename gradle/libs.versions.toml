@@ -32,6 +32,7 @@ tracingPerfetto = "1.0.1"
 splashscreen = "1.2.0"
 browser = "1.10.0"
 processPhoenix = "3.0.0"
+recyclerview = "1.4.0"
 robolectric = "4.17"
 roborazzi = "1.79.0"
 
@@ -96,6 +97,7 @@ media3-ui-compose = { module = "androidx.media3:media3-ui-compose", version.ref 
 profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 splashscreen = { module = "androidx.core:core-splashscreen", version.ref = "splashscreen" }
 browser-customtabs = { module = "androidx.browser:browser", version.ref = "browser" }
+recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 process-phoenix = { module = "com.jakewharton:process-phoenix", version.ref = "processPhoenix" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }

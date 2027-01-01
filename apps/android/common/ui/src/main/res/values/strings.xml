@@ -39,4 +39,11 @@
     <string name="ended">The stream has ended</string>
     <string name="go_to_channel">Go to channel</string>
     <string name="video">Video</string>
+
+    <!-- Chat. -->
+    <string name="chat_deleted">Message deleted</string>
+    <string name="chat_joining">Joining chat</string>
+    <string name="chat_reconnecting">Reconnecting to chat</string>
+    <string name="chat_quiet_title">It\'s quiet in here</string>
+    <string name="chat_quiet_text">New messages show up as people write.</string>
 </resources>

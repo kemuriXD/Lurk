@@ -1,0 +1,287 @@
+package io.github.kemurixd.lurk.android.common.ui.chat
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Trace
+import android.util.LruCache
+import android.view.View
+import android.view.ViewGroup
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import io.github.kemurixd.lurk.android.common.ui.chat.pictures.ChatPictures
+import io.github.kemurixd.lurk.android.common.ui.chat.pictures.ChoreographerTicks
+import io.github.kemurixd.lurk.android.common.ui.chat.pictures.PictureClock
+import io.github.kemurixd.lurk.android.common.ui.isSlowDevice
+import io.github.kemurixd.lurk.feature.chat.ChatRow
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** More than fit on any screen. Older ones are laid out once somebody scrolls up to them. */
+private const val LAID_OUT_AHEAD = 40
+private const val LAID_OUT_KEPT = 200
+private const val MOST_SPARE_VIEWS = 20
+private const val LEAST_MILLIS = 16
+private const val LEAST_MILLIS_SLOW = 40
+
+/** Nobody can make out a picture that moves on by this much from one picture of the screen to the next, in dp. */
+private const val FAST = 16
+
+/**
+ * The lines of chat, the newest at the bottom. It stays at the end by itself until somebody scrolls up. From then on
+ * the line at the top stays where it is, whatever comes, goes or changes.
+ *
+ * New lines are laid out on [setting], away from the main thread, and then all shown at once.
+ *
+ * Most of its functions are the system's, hence the suppression.
+ */
+@Suppress("TooManyFunctions")
+@SuppressLint("ViewConstructor")
+internal class ChatListView(
+    context: Context,
+    private val pictures: ChatPictures = ChatPictures.of(context),
+    private val clock: PictureClock =
+        PictureClock(ChoreographerTicks(), if (isSlowDevice(context)) LEAST_MILLIS_SLOW else LEAST_MILLIS),
+    private val setting: CoroutineDispatcher = Dispatchers.Default,
+    private val main: CoroutineDispatcher = Dispatchers.Main.immediate,
+) : RecyclerView(context) {
+    private class Asked(
+        val rows: List<ChatRow>,
+        val style: ChatStyle,
+        val width: Int,
+    )
+
+    private class Lines(
+        val setter: RowSetter,
+    ) {
+        private val done = LruCache<String, Pair<ChatRow, SetRow>>(LAID_OUT_KEPT)
+
+        fun of(row: ChatRow): SetRow {
+            done[row.id]?.let { (of, line) -> if (of === row) return line }
+            return setter.set(row).also { done.put(row.id, row to it) }
+        }
+    }
+
+    private val rows = Rows()
+    private val lines = LinearLayoutManager(context).apply { stackFromEnd = true }
+    private val asked = MutableStateFlow<Asked?>(null)
+    private var scope: CoroutineScope? = null
+    private val fast = FAST * resources.displayMetrics.density
+
+    /** Told whether the list stays at the end, and how many lines have come since it doesn't. */
+    var onPlace: (atEnd: Boolean, unseen: Int) -> Unit = { _, _ -> }
+
+    /** Leaves out the line at the top while it isn't all there, for lists that nobody scrolls. */
+    var showsWholeLinesOnly = false
+
+    var isAtEnd = true
+        private set
+    private var unseen = 0
+
+    init {
+        adapter = rows
+        layoutManager = lines
+        itemAnimator = null
+        overScrollMode = OVER_SCROLL_NEVER
+        setHasFixedSize(true)
+        recycledViewPool.setMaxRecycledViews(0, MOST_SPARE_VIEWS)
+    }
+
+    fun show(
+        rows: List<ChatRow>,
+        style: ChatStyle,
+    ) {
+        val last = asked.value
+        if (last?.rows !== rows || last.style != style) asked.value = Asked(rows, style, innerWidth)
+    }
+
+    private val innerWidth: Int get() = width - paddingLeft - paddingRight
+
+    fun goToEnd() {
+        stopScroll()
+        place(atEnd = true, unseen = 0)
+        if (rows.itemCount > 0) scrollToPosition(rows.itemCount - 1)
+    }
+
+    override fun onSizeChanged(
+        w: Int,
+        h: Int,
+        oldw: Int,
+        oldh: Int,
+    ) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (w != oldw) asked.value = asked.value?.let { Asked(it.rows, it.style, innerWidth) }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        scope =
+            CoroutineScope(main).also {
+                it.launch { asked.filterNotNull().collect { asked -> if (asked.width > 0) layOut(asked) } }
+            }
+    }
+
+    override fun onDetachedFromWindow() {
+        scope?.cancel()
+        scope = null
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        clock.isOn = isVisible
+    }
+
+    private suspend fun layOut(asked: Asked) {
+        val before = rows.lines?.takeIf { it.setter.style == asked.style && it.setter.width == asked.width }
+        val shown = rows.shown
+        val (lines, changes) =
+            withContext(setting) {
+                val lines = before ?: Lines(RowSetter(context, asked.style, asked.width))
+                asked.rows.takeLast(LAID_OUT_AHEAD).forEach(lines::of)
+                lines to changesBetween(shown, asked.rows)
+            }
+        Trace.beginSection("Chat lines")
+        change(asked.rows, lines, changes, isOtherLook = before == null)
+        Trace.endSection()
+    }
+
+    private fun change(
+        now: List<ChatRow>,
+        lines: Lines,
+        changes: List<RowChange>?,
+        isOtherLook: Boolean,
+    ) {
+        if (!isOtherLook && changes?.isEmpty() == true) {
+            rows.shown = now
+            return
+        }
+        val kept = if (isAtEnd) null else lineAtTop(now)
+        rows.shown = now
+        rows.lines = lines
+        if (changes == null) {
+            rows.notifyDataSetChanged()
+        } else {
+            changes.forEach(rows::tell)
+            if (isOtherLook) rows.notifyItemRangeChanged(0, now.size, Unit)
+        }
+        when {
+            now.isEmpty() -> {
+                place(atEnd = true, unseen = 0)
+            }
+
+            isAtEnd -> {
+                scrollToPosition(now.lastIndex)
+            }
+
+            else -> {
+                kept?.let { (at, top) -> this.lines.scrollToPositionWithOffset(at, top) }
+                val added = changes.orEmpty().filterIsInstance<RowChange.Added>().sumOf { it.count }
+                place(atEnd = false, unseen = minOf(unseen + added, now.size))
+            }
+        }
+    }
+
+    /** The first line that is all on screen and still there in [now]: where it is then, and how far from the top. */
+    private fun lineAtTop(now: List<ChatRow>): Pair<Int, Int>? {
+        val at = HashMap<String, Int>(now.size * 2)
+        now.forEachIndexed { index, row -> at[row.id] = index }
+        return (0 until childCount)
+            .map(::getChildAt)
+            .filter { it.top + rows.gap >= paddingTop }
+            .firstNotNullOfOrNull { child ->
+                val position = getChildAdapterPosition(child)
+                rows.shown
+                    .getOrNull(position)
+                    ?.let { at[it.id] }
+                    ?.let { it to child.top - paddingTop }
+            }
+    }
+
+    private fun place(
+        atEnd: Boolean,
+        unseen: Int,
+    ) {
+        if (atEnd == isAtEnd && unseen == this.unseen) return
+        isAtEnd = atEnd
+        this.unseen = unseen
+        onPlace(atEnd, unseen)
+    }
+
+    override fun onScrolled(
+        dx: Int,
+        dy: Int,
+    ) {
+        if (dy == 0) return
+        clock.isHeld = scrollState != SCROLL_STATE_IDLE && dy !in -fast.toInt()..fast.toInt()
+        if (!canScrollVertically(1)) {
+            place(atEnd = true, unseen = 0)
+        } else if (dy < 0) {
+            place(atEnd = false, unseen = unseen)
+        }
+    }
+
+    override fun onScrollStateChanged(state: Int) {
+        if (state == SCROLL_STATE_IDLE) clock.isHeld = false
+    }
+
+    override fun onLayout(
+        changed: Boolean,
+        l: Int,
+        t: Int,
+        r: Int,
+        b: Int,
+    ) {
+        super.onLayout(changed, l, t, r, b)
+        if (!showsWholeLinesOnly) return
+        for (index in 0 until childCount) {
+            val child = getChildAt(index) as RowView
+            child.visibility = if (child.lineTop < paddingTop) View.INVISIBLE else View.VISIBLE
+        }
+    }
+
+    private class Holder(
+        val view: RowView,
+    ) : ViewHolder(view)
+
+    private inner class Rows : Adapter<Holder>() {
+        var shown: List<ChatRow> = emptyList()
+        var lines: Lines? = null
+
+        val gap: Int get() = lines?.setter?.style?.let { (it.gap * it.scale).toInt() } ?: 0
+
+        fun tell(change: RowChange) =
+            when (change) {
+                is RowChange.Added -> notifyItemRangeInserted(change.at, change.count)
+                is RowChange.Removed -> notifyItemRangeRemoved(change.at, change.count)
+                is RowChange.Changed -> notifyItemRangeChanged(change.at, change.count, Unit)
+            }
+
+        override fun getItemCount(): Int = shown.size
+
+        override fun onCreateViewHolder(
+            parent: ViewGroup,
+            viewType: Int,
+        ): Holder {
+            val view = RowView(parent.context, pictures, clock)
+            view.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+            return Holder(view)
+        }
+
+        override fun onBindViewHolder(
+            holder: Holder,
+            position: Int,
+        ) {
+            lines?.let { holder.view.show(it.of(shown[position]), gap) }
+        }
+
+        override fun onViewAttachedToWindow(holder: Holder) = holder.view.start()
+
+        override fun onViewDetachedFromWindow(holder: Holder) = holder.view.rest()
+    }
+}

@@ -5,7 +5,10 @@ plugins {
 dependencies {
     // Rows are drawn from the core's streams and counts.
     api(project(":shared:feature:common"))
+    api(project(":shared:feature:chat"))
     implementation(libs.compose.foundation)
+    // Chat adds and removes lines all the time, which composing them costs too many frames for.
+    implementation(libs.recyclerview)
     implementation(libs.lifecycle.runtime.compose)
     // Loads the previews in the lists, over an OkHttp client that knows Twitch's "no preview" picture.
     api(libs.coil.compose)
