@@ -91,11 +91,11 @@ sealed interface ChatPiece {
         val text: String,
     ) : ChatPiece
 
-    /** A name with its @. [self] is the signed-in person's own. */
+    /** A name with its @. [isSelf] is the signed-in person's own. */
     data class Mention(
         val text: String,
         val login: String,
-        val self: Boolean,
+        val isSelf: Boolean,
     ) : ChatPiece
 
     data class Link(

@@ -1,6 +1,7 @@
 import Foundation
 import KotlinRuntime
 import LurkShared
+import Network
 import ObjectiveC
 
 // Links the exported core the way an app does and reads it once. A type that Swift export cannot hand over still
@@ -44,6 +45,11 @@ func describe(_ state: Lurk.feature.player.WatchUiState) -> String {
     return "\(state.stream?.title ?? "nothing") \(state.view) \(flags) \(state.switchTo.count)"
 }
 
+func describe(_ state: Lurk.feature.chat.ChatUiState) -> String {
+    let place = state.channel?.login ?? "nowhere"
+    return "\(place) \(state.rows.count) rows, \(state.notices.count) notices, \(state.connection)"
+}
+
 /// Stops the program with [message] unless [met].
 func expect(_ met: Bool, _ message: @autoclosure () -> String) {
     guard !met else { return }
@@ -62,9 +68,14 @@ final class Answers: URLProtocol {
     static let master = "https://playback.example/master.m3u8"
     static let media = "https://playback.example/video.m3u8"
     private static let channel =
-        #"{"id":1000001,"slug":"somechannel","playback_url":"\#(master)","livestream":{"is_live":true}}"#
+        #"{"id":1000001,"slug":"somechannel","playback_url":"\#(master)","livestream":{"is_live":true},"#
+            + #""user_id":1000002,"chatroom":{"id":1000003}}"#
+    private static var chatServer: String {
+        #"{"data":{"mode":"websocket","connections":[{"provider":"centrifugo","#
+            + #""credentials":{"url":"ws://127.0.0.1:\#(ChatServer.shared.port)"}}]}}"#
+    }
 
-    override class func canInit(with _: URLRequest) -> Bool { true }
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host != "127.0.0.1" }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
@@ -72,7 +83,13 @@ final class Answers: URLProtocol {
         let text: String? = switch url.absoluteString {
         case Self.master: "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nvideo.m3u8\n"
         case Self.media: "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:2.000,live\n1.ts\n"
-        default: url.path.lowercased().hasSuffix("/channels/somechannel") ? Self.channel : nil
+        default:
+            switch url.path.lowercased() {
+            case let path where path.hasSuffix("/channels/somechannel"): Self.channel
+            case let path where path.hasSuffix("/realtime/auth/connection"): #"{"data":{"token":"token"}}"#
+            case let path where path.contains("/realtime/") && path.hasSuffix("/connection"): Self.chatServer
+            default: nil
+            }
         }
         let reply = HTTPURLResponse(
             url: url, statusCode: text == nil ? 404 : 200, httpVersion: "HTTP/1.1",
@@ -101,6 +118,65 @@ extension URLSessionConfiguration {
         let configuration = answered()
         configuration.protocolClasses = [Answers.self]
         return configuration
+    }
+}
+
+/// Kick's chat on this machine: accepts whoever connects and sends what it is told to.
+final class ChatServer {
+    static let shared = ChatServer()
+    private let listener: NWListener
+    private var client: NWConnection?
+    private(set) var connected = false
+    var port: UInt16 { listener.port!.rawValue }
+
+    private init() {
+        let parameters = NWParameters.tcp
+        parameters.defaultProtocolStack.applicationProtocols.insert(NWProtocolWebSocket.Options(), at: 0)
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        listener = try! NWListener(using: parameters)
+        let ready = DispatchSemaphore(value: 0)
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.signal() } }
+        listener.newConnectionHandler = { [unowned self] connection in
+            client = connection
+            connection.start(queue: .global())
+            read(connection)
+        }
+        listener.start(queue: .global())
+        ready.wait()
+    }
+
+    private func read(_ connection: NWConnection) {
+        connection.receiveMessage { [unowned self] data, _, _, error in
+            guard data != nil, error == nil else { return }
+            DispatchQueue.main.async { self.connected = true }
+            read(connection)
+        }
+    }
+
+    /// Messages `range`, each with an emote of Kick, a name to answer and a badge, in frames of a hundred.
+    func say(_ range: Range<Int>) {
+        for first in stride(from: range.lowerBound, to: range.upperBound, by: 100) {
+            let lines = (first ..< min(first + 100, range.upperBound)).map(Self.line)
+            let text = lines.joined(separator: "\n")
+            let kind = NWConnection.ContentContext(
+                identifier: "chat", metadata: [NWProtocolWebSocket.Metadata(opcode: .text)]
+            )
+            client?.send(content: Data(text.utf8), contentContext: kind, completion: .idempotent)
+        }
+    }
+
+    private static func line(_ n: Int) -> String {
+        let message: [String: Any] = [
+            "id": "message-\(n)", "chatroom_id": 1_000_003, "content": "@someone hello \(n) [emote:37226:WAVE]",
+            "type": "message", "created_at": ISO8601DateFormatter().string(from: Date(timeIntervalSinceNow: -60)),
+            "sender": [
+                "id": n % 300, "username": "viewer\(n % 300)", "slug": "viewer\(n % 300)",
+                "identity": ["color": "#75FD46", "badges": [["type": "moderator", "text": "Moderator"]]],
+            ] as [String: Any],
+        ]
+        func json(_ value: Any) -> String { String(data: try! JSONSerialization.data(withJSONObject: value), encoding: .utf8)! }
+        let event = ["event": "App\\Events\\ChatMessageEvent", "data": json(message)]
+        return json(["push": ["channel": "chatrooms.1000003.v2", "pub": ["data": event]] as [String: Any]])
     }
 }
 
@@ -230,6 +306,95 @@ func watchOnce() -> Handed {
     print("Watched from Swift: \(player.calls)")
     return Handed(player)
 }
+
+expect(describe(core.chat().state.value) == "nowhere 0 rows, 0 notices, NONE", "First chat: \(describe(core.chat().state.value))")
+expect(core.chat().settings.value.showTimes == false, "The chat settings can't be read")
+expect(core.chat().person.value == nil, "Nobody's card is open")
+
+/// How much memory the program's own objects take once Kotlin has cleaned up. Kotlin keeps its objects elsewhere.
+func used() -> Int {
+    _ = kept { n in Outcome.Success(value: "\(n)").copy(value: "\(n)") }
+    return Int(mstats().bytes_used)
+}
+
+/// Collects the chat of an open stream the way the apps do, and lets ten thousand messages pass.
+func chatOnce() {
+    let watch = core.watch()
+    let chat = core.chat()
+    let server = ChatServer.shared
+    var rows = ChatRows()
+    var copied = 0
+    var last = ""
+    // The picture is well past the time of the messages, so none of them waits for it.
+    let player = Player()
+    let engine = core.player
+    engine.attach(player: player)
+    func picture() {
+        engine.onPlayhead(id: player.id, epochMillis: Int64((Date().timeIntervalSince1970 - 10) * 1000))
+    }
+    watch.onIntent(intent: Lurk.feature.player.WatchIntent.Open(stream: stream))
+    wait { !player.calls.isEmpty }
+    engine.onState(id: player.id, state: .PLAYING)
+    picture()
+    let collecting = Task { @MainActor in
+        for try await state in chat.state.asAsyncSequence() {
+            copied += rows.show(state.rows)
+            last = rows.models.last?.id ?? ""
+        }
+    }
+    wait { server.connected }
+    picture()
+    server.say(0 ..< 1)
+    wait { last == "message-0" }
+    expect(last == "message-0", "No message came: \(describe(chat.state.value))")
+    expect(rows.models.map(describe) == ["viewer0 moderator: [@someone] hello 0 <WAVE KICK>"], "First: \(rows.models.map(describe))")
+
+    var early: [Handed] = []
+    var before = 0
+    for first in stride(from: 1, to: 10000, by: 100) {
+        autoreleasepool {
+            picture()
+            server.say(first ..< min(first + 100, 10000))
+            let end = "message-\(min(first + 99, 9999))"
+            wait { last == end }
+            expect(last == end, "\(end) didn't come, only \(last)")
+            if first == 1 { early = rows.models.map { Handed($0.row) } }
+        }
+        if first == 2001 { before = used() }
+    }
+    expect(rows.models.count == 1000, "Not a thousand rows: \(rows.models.count)")
+    expect(copied == 10000, "Each row is to be copied once: \(copied)")
+    let grown = used() - before
+    print("Chat from Swift: 10000 messages, \(grown) bytes more after the last 8000")
+    // One enum read from each row would be 350,000.
+    expect(grown < 150_000, "Something of every message stays in memory")
+    let left = early.count { $0.object != nil }
+    expect(left == 0, "\(left) of \(early.count) old rows are still in memory")
+    collecting.cancel()
+    watch.onIntent(intent: Lurk.feature.player.WatchIntent.Close.shared)
+    wait { watch.state.value.stream == nil && chat.state.value.channel == nil }
+}
+
+func describe(_ row: ChatRowModel) -> String {
+    let pieces = row.pieces.map { piece in
+        switch piece {
+        case let .text(text): text
+        case let .mention(text, _, _): "[\(text)]"
+        case let .link(text, _): text
+        case let .emote(emote): "<\(emote.name) \(emote.provider)>"
+        case let .cheer(text, _, _, _): text
+        }
+    }
+    return "\(row.author?.name ?? "") \((row.author?.badges.map(\.id) ?? []).joined(separator: "+")): \(pieces.joined())"
+}
+
+autoreleasepool(invoking: chatOnce)
+
+// The app's own names have to be the core's.
+let styles = Lurk.core.model.HighlightType.allCases.map(\.description)
+expect(styles == ChatStyle.allCases.map(\.rawValue), "The styles of a row are others: \(styles)")
+let paints = Lurk.core.model.PaintFunction.allCases.map(\.description)
+expect(Set(paints) == Set(ChatPaintModel.Kind.allCases.map(\.rawValue)), "The paints are others: \(paints)")
 
 let player = autoreleasepool(invoking: watchOnce)
 

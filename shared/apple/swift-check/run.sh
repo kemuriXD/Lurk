@@ -24,10 +24,13 @@ env CONFIGURATION=Debug SDK_NAME="$sdk$min" ARCHS=arm64 TARGET_BUILD_DIR="$out" 
 maps=()
 while IFS= read -r map; do maps+=(-Xcc "-fmodule-map-file=$map"); done < <(find "$out" -name '*.modulemap')
 
+# Only a file of this name may have code outside of functions when there are several.
+cp shared/apple/swift-check/Check.swift "$out/main.swift"
+
 # The storage driver mentions two SQLite calls that Apple leaves out. Xcode strips such dead code too.
 xcrun --sdk "$sdk" swiftc -swift-version 5 -target "arm64-apple-$1$min-simulator" \
     -I "$out" "${maps[@]}" -L "$out" -lLurkShared -lsqlite3 -Xlinker -dead_strip \
-    -o "$out/check" shared/apple/swift-check/Check.swift
+    -o "$out/check" "$out/main.swift" apps/apple/common/Models/ChatRowModel.swift
 
 # The first device of the wanted or else the newest system, which is the one the Kotlin tests pick.
 device=$(xcrun simctl list devices available | awk -v runtime="$runtime" -v version="${2:-}" '

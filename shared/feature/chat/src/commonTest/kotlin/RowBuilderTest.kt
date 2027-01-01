@@ -124,9 +124,9 @@ class RowBuilderTest {
             )
         assertEquals(
             listOf(
-                ChatPiece.Mention("@Me", "me", self = true),
+                ChatPiece.Mention("@Me", "me", isSelf = true),
                 ChatPiece.Text(" "),
-                ChatPiece.Mention("@other", "other", self = false),
+                ChatPiece.Mention("@other", "other", isSelf = false),
                 ChatPiece.Link("example.com/a", "https://example.com/a"),
             ),
             row(item(parts = parts)).pieces,
