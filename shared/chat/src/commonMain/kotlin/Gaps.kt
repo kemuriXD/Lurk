@@ -75,11 +75,14 @@ private class Gap(
 ) {
     /**
      * The messages of [history] from the newest one on, oldest first, and what was deleted. The same millisecond
-     * counts, since two messages can share one. What was deleted in the gap is left out: nobody has seen it.
+     * counts, since two messages can share one. What was deleted in the gap is left out: nobody has seen it. When the
+     * whole chat was cleared in the gap, that comes first.
      */
     fun missedIn(history: List<ChatEvent>): List<ChatEvent> {
         val kept = LinkedHashMap<String, ChatMessage>()
         val removed = ArrayList<ChatEvent>()
+        var hasNewer = false
+        var wasCleared = false
 
         fun remove(id: String) {
             kept -= id
@@ -89,6 +92,10 @@ private class Gap(
             when (event) {
                 is ChatEvent.Message -> {
                     kept[event.message.id] = event.message
+                    val isNewer = newest == null || event.message.sentAt > newest
+                    hasNewer = hasNewer || isNewer
+                    // A clear that an older message follows is from before the gap.
+                    wasCleared = wasCleared && isNewer
                 }
 
                 is ChatEvent.Removed -> {
@@ -106,6 +113,9 @@ private class Gap(
 
                 ChatEvent.ChatCleared -> {
                     kept.clear()
+                    removed.clear()
+                    // With nothing new before it, it can be the one that was seen.
+                    wasCleared = !isCleared || hasNewer
                 }
 
                 else -> {
@@ -113,7 +123,8 @@ private class Gap(
                 }
             }
         }
-        return removed +
+        return listOfNotNull(ChatEvent.ChatCleared.takeIf { wasCleared }) +
+            removed +
             kept.values
                 .filter(::isMissed)
                 .sortedBy { it.sentAt }

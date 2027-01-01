@@ -221,6 +221,52 @@ class ChatSessionGapTest {
             )
         }
 
+    @Test
+    fun aClearInTheGapEmptiesTheScreenToo() =
+        runTest {
+            val history =
+                FakeHistory(
+                    { recentMessages() },
+                    { recentMessages(privmsg(1), privmsg(2), privmsg(3), clearMsg("m-1"), ircLine(23), privmsg(4)) },
+                )
+            val rig = Rig(this, history = history).start()
+            rig.transport.last.send(privmsg(1), privmsg(2))
+            rig.flush()
+            rig.reconnect()
+            rig.transport.last.send(privmsg(5))
+            rig.flush()
+            assertEquals(listOf("system:cleared:1", "m-4", "m-5"), rig.ids)
+        }
+
+    @Test
+    fun aClearFromBeforeTheGapClearsNothingAgain() =
+        runTest {
+            val lines = arrayOf(privmsg(1), ircLine(23), privmsg(2), privmsg(3))
+            val history = FakeHistory({ recentMessages() }, { recentMessages(*lines) })
+            val rig = Rig(this, history = history).start()
+            rig.transport.last.send(privmsg(1), ircLine(23), privmsg(2))
+            rig.flush()
+            rig.reconnect()
+            rig.transport.last.send(privmsg(4))
+            rig.flush()
+            assertEquals(listOf("system:cleared:1", "m-2", "system:reconnecting:1", "m-3", "m-4"), rig.ids)
+        }
+
+    /** The first one was seen, the second one wasn't. */
+    @Test
+    fun aSecondClearInTheGapCounts() =
+        runTest {
+            val lines = arrayOf(privmsg(1), ircLine(23), privmsg(2), ircLine(23), privmsg(3))
+            val history = FakeHistory({ recentMessages() }, { recentMessages(*lines) })
+            val rig = Rig(this, history = history).start()
+            rig.transport.last.send(privmsg(1), ircLine(23))
+            rig.flush()
+            rig.reconnect()
+            rig.transport.last.send(privmsg(4))
+            rig.flush()
+            assertEquals(listOf("system:cleared:2", "m-3", "m-4"), rig.ids)
+        }
+
     /** The history tells what was deleted meanwhile, and those messages were never on screen. */
     @Test
     fun whatWasDeletedInTheGapStaysAway() =
