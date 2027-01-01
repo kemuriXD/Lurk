@@ -34,6 +34,10 @@ internal sealed interface SessionInput {
     /** The connection ended without a failure, and the next one comes as soon as it can. */
     data object Reconnecting : SessionInput
 
+    class Picture(
+        val report: PictureReport,
+    ) : SessionInput
+
     /** The emotes changed; the session reads their current value. */
     data object EmotesChanged : SessionInput
 

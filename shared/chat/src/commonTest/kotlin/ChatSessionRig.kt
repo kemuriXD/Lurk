@@ -37,6 +37,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -192,6 +193,7 @@ internal class Rig(
     preferences: ChatPreferences = ChatPreferences(),
     selfLogin: String? = null,
     emotes: StateFlow<EmoteSnapshot>? = null,
+    picture: Flow<PictureReport>? = null,
 ) {
     val wanted = MutableStateFlow(true)
     val network = OnOffNetwork()
@@ -213,6 +215,9 @@ internal class Rig(
             backoff = Backoff(base = 1.seconds, max = 30.seconds, random = Random(1)),
             wanted = wanted,
             network = network,
+            picture = picture,
+            time = scope.testScheduler.timeSource,
+            batchInterval = if (picture == null) 1.seconds else 250.milliseconds,
         )
 
     val state: ChatSnapshot get() = session.state.value

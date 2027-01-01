@@ -1,20 +1,28 @@
 package io.github.kemurixd.lurk.chat
 
+import io.github.kemurixd.lurk.core.common.DeviceTime
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.network.AlwaysOnline
 import io.github.kemurixd.lurk.core.network.Backoff
 import io.github.kemurixd.lurk.core.network.NetworkStatus
 import io.github.kemurixd.lurk.emotes.EmoteSnapshot
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /**
  * One joined chat room: raw transport frames in, an immutable [ChatSnapshot] out.
@@ -26,6 +34,9 @@ import kotlin.time.Duration.Companion.seconds
  * Nothing is shared, so nothing needs a lock.
  *
  * Messages change [state] at most once per batch; connection changes are published at once.
+ *
+ * With a [picture], [HoldingStage] keeps messages back until that has reached them, and [state] changes only when one
+ * is let go. [time] has to go on while the device sleeps.
  *
  * There is no connection while [wanted] is off. What has been shown stays, and once it is on again the session connects
  * and fills the gap, as after a drop: what the history has of it comes first, then what arrived in the meantime.
@@ -45,6 +56,8 @@ class ChatSession(
     private val batchInterval: Duration = 1.seconds,
     private val wanted: StateFlow<Boolean> = MutableStateFlow(true),
     private val network: NetworkStatus = AlwaysOnline,
+    private val picture: Flow<PictureReport>? = null,
+    private val time: TimeSource = DeviceTime,
 ) {
     private val mutableState = MutableStateFlow(ChatSnapshot(emptyList(), null, ConnectionState.CONNECTING))
 
@@ -69,8 +82,13 @@ class ChatSession(
                     inputs = inputs,
                 )
             launch { connections.run() }
+            picture?.let { launch { it.collect { report -> inputs.send(SessionInput.Picture(report)) } } }
             val room = ChatRoom()
-            for (input in inputs) room.handle(input)
+            while (true) {
+                val wait = room.untilNextLook()
+                val input = if (wait == null) inputs.receive() else inputs.receiveWithin(wait)
+                if (input == null) room.look() else room.handle(input)
+            }
         }
     }
 
@@ -81,6 +99,11 @@ class ChatSession(
         private val reconnects = Reconnects(backoff, HEALTHY_AFTER)
         private var connection = ConnectionState.CONNECTING
 
+        /** Null when chat shows as it comes, because there is no picture beside it. */
+        private val stage = picture?.let { HoldingStage() }
+        private val begin = time.markNow()
+        private var lastLook = Duration.ZERO
+
         fun handle(input: SessionInput) {
             when (input) {
                 is SessionInput.Batch -> {
@@ -90,10 +113,16 @@ class ChatSession(
 
                 is SessionInput.History -> {
                     show(gaps.arrived(input.events))
+                    look()
                 }
 
                 is SessionInput.Missed -> {
                     show(gaps.filled(input.events))
+                    look()
+                }
+
+                is SessionInput.Picture -> {
+                    stage?.onReport(input.report, begin.elapsedNow())
                 }
 
                 is SessionInput.Connected -> {
@@ -127,8 +156,21 @@ class ChatSession(
             show(gaps.lost())
         }
 
+        /** Shows [events], or holds those back that the picture hasn't reached. The gap counts them as here. */
         private fun show(events: List<ChatEvent>) {
-            if (list.apply(events)) publish()
+            val now = stage?.offer(events, begin.elapsedNow()) ?: events
+            if (list.apply(now)) publish()
+        }
+
+        /** When to [look] again; null while nothing is held back. */
+        fun untilNextLook(): Duration? =
+            if (stage == null || stage.isEmpty) null else lastLook + LOOK_EVERY - begin.elapsedNow()
+
+        /** Shows what the picture has reached by now. */
+        fun look() {
+            lastLook = begin.elapsedNow()
+            val due = stage?.due(lastLook).orEmpty()
+            if (due.isNotEmpty() && list.apply(due)) publish()
         }
 
         private fun onDropped(retryDelay: CompletableDeferred<Duration>) {
@@ -155,5 +197,20 @@ class ChatSession(
 
     private companion object {
         val HEALTHY_AFTER = 30.seconds
+
+        /** Often enough for chat to stay within a quarter of a second of the picture. */
+        val LOOK_EVERY = 250.milliseconds
     }
 }
+
+/** Null when nothing came within [wait], and at once when that is over already, however much is waiting to be read. */
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun ReceiveChannel<SessionInput>.receiveWithin(wait: Duration): SessionInput? =
+    if (wait <= Duration.ZERO) {
+        null
+    } else {
+        select {
+            onReceive { it }
+            onTimeout(wait) { null }
+        }
+    }
