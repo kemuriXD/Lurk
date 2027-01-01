@@ -10,6 +10,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
@@ -22,6 +24,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatEmotes
 import io.github.kemurixd.lurk.feature.chat.ChatNotice
 import io.github.kemurixd.lurk.feature.chat.ChatPollChoice
 import io.github.kemurixd.lurk.feature.chat.ChatRow
+import io.github.kemurixd.lurk.feature.chat.ChatRowKind
 import io.github.kemurixd.lurk.feature.chat.ChatRules
 import io.github.kemurixd.lurk.feature.chat.ChatSevenTvTrouble
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
@@ -109,6 +112,57 @@ class PhoneChatScreenshotTest {
 
     @Test
     fun a30WithTextTwiceAsLarge() = shoot("A30_chat_large_text", chat(), fontScale = 2f)
+
+    @Test
+    fun a32YourName() = shoot("A32_your_name", chat(Said.take(5) + Answers[4] + Said[5]))
+
+    @Test
+    fun a34Replies() = shoot("A34_replies", chat(Said.take(4) + Answers[1] + Said[6]))
+
+    @Test
+    fun a35DeletedAndTimedOut() =
+        shoot(
+            "A35_deleted",
+            chat(
+                Said.take(3) + Answers[2] + Said[4] +
+                    ChatRow(
+                        "t",
+                        ChatRowKind.LINE,
+                        null,
+                        null,
+                        emptyList(),
+                        heading = "dashh was timed out for 10 minutes",
+                    ),
+            ),
+        )
+
+    @Test
+    fun a36SubsGiftsAndRaids() = shoot("A36_subs_and_raids", chat(Said.take(2) + Given + Said[5]))
+
+    @Test
+    fun a37OnKick() = shoot("A37_kick", chat(Said.take(2) + OnKick + Said[5]))
+
+    @Test
+    fun a59MoreOfTwitch() =
+        shoot(
+            "A59_more_twitch",
+            chat(MoreOfTwitch, notices = arrayOf(ChatNotice.HypeTrain("t", 3, 64, NOW + 130.seconds))),
+        )
+
+    @Test
+    fun a39PinOpened() =
+        shoot(
+            "A39_pin_opened",
+            chat(
+                notices =
+                    arrayOf(
+                        ChatNotice.Pin("pin", line(99, Maple, PIN), by = "softserve", paid = false, endsAt = null),
+                    ),
+            ),
+        ) { compose.onNodeWithContentDescription("Show all of it").performClick() }
+
+    @Test
+    fun a46AHiddenEmote() = shoot("A46_hidden_emote", chat(Said.take(4) + line(50, Dashh, Hidden) + Said[5]))
 
     @Test
     fun a33Highlights() =

@@ -102,12 +102,10 @@ private fun Notice(
     // A pinned message can be long, and stands there for hours. The others are soon over.
     var isOpen by rememberSaveable { mutableStateOf(notice !is ChatNotice.Pin) }
     ChatNoticeCard(notice, now, look, Modifier.casting(CardShape), isOpen) {
-        if (notice !is ChatNotice.HypeTrain) {
-            if (isOpen) {
-                Press(CommonR.drawable.ic_chat_up, R.string.chat_notice_close) { isOpen = false }
-            } else {
-                Press(CommonR.drawable.ic_chat_down, R.string.chat_notice_open) { isOpen = true }
-            }
+        if (isOpen) {
+            Press(CommonR.drawable.ic_chat_up, R.string.chat_notice_close) { isOpen = false }
+        } else {
+            Press(CommonR.drawable.ic_chat_down, R.string.chat_notice_open) { isOpen = true }
         }
         Press(CommonR.drawable.ic_chat_close, R.string.chat_notice_hide, onDismiss)
     }

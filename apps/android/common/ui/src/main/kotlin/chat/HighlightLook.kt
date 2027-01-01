@@ -50,7 +50,7 @@ internal fun lookOf(
         }
 
         HighlightType.TWITCH_MOD_ANNIVERSARY -> {
-            HighlightLook(GREEN, R.drawable.ic_chat_star)
+            HighlightLook(GREEN, R.drawable.ic_chat_shield)
         }
 
         HighlightType.TWITCH_SHARED_CHAT -> {

@@ -71,6 +71,50 @@ internal val Answers =
         line(6, Tofu, "waves at everybody").copy(action = true),
     )
 
+internal val Given =
+    listOf(
+        line(
+            30,
+            Bram,
+            "one year already",
+        ).copy(highlight = HighlightType.TWITCH_SUB, heading = "bram subscribed for 12 months"),
+        notice(31, HighlightType.TWITCH_SUB, "oddly_june gifted 5 subs"),
+        line(
+            32,
+            Tofu,
+            "for the next save",
+        ).copy(highlight = HighlightType.TWITCH_CHEER, heading = "tofu cheered 500 bits"),
+        notice(33, HighlightType.TWITCH_RAID, "maple_ is raiding with 240 viewers"),
+    )
+
+internal val OnKick =
+    listOf(
+        line(40, Tofu, "the King's Gambit please")
+            .copy(highlight = HighlightType.KICK_REWARD, heading = "tofu redeemed Pick the opening"),
+        notice(41, HighlightType.KICK_SUB, "oddly_june gifted subs to pinto and 4 others"),
+        line(
+            42,
+            Pinto,
+            "best game of the night",
+        ).copy(highlight = HighlightType.KICKS_GIFT, heading = "pinto sent 500 Kicks"),
+        notice(43, HighlightType.KICK_HOST, "maple_ is hosting with 240 viewers"),
+        notice(44, HighlightType.KICK_CHAT_MOVING, "Chat is moving to softserve"),
+    )
+
+internal val MoreOfTwitch =
+    listOf(
+        notice(45, HighlightType.TWITCH_WATCH_STREAK, "maple_ watched 10 streams in a row"),
+        line(
+            46,
+            Bram,
+            "for a good cause",
+        ).copy(highlight = HighlightType.TWITCH_CHARITY, heading = "bram donated $10 to charity"),
+        line(47, Tofu, "hello from the chess side")
+            .copy(highlight = HighlightType.TWITCH_SHARED_CHAT, heading = "From softserve's chat"),
+        notice(48, HighlightType.TWITCH_MOD_ANNIVERSARY, "softserve, a moderator for 3 years"),
+        line(49, Wren, "let him cook"),
+    )
+
 /** Lines are laid out on a thread of their own, which the test's clock knows nothing of. */
 internal fun ComposeTestRule.waitForChat() {
     waitForIdle()

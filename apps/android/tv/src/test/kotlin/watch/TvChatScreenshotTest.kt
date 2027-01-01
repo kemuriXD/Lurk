@@ -202,6 +202,33 @@ class TvChatScreenshotTest {
         )
 
     @Test
+    fun w24YourName() = shoot("W24_your_name", chat(Said.take(5) + Answers[4] + Said[5]))
+
+    @Test
+    fun w28OnKick() = shoot("W28_kick", chat(Said.take(1) + OnKick + Said[5]))
+
+    @Test
+    fun w52MoreOfTwitch() = shoot("W52_more_twitch", chat(MoreOfTwitch))
+
+    @Test
+    fun w53WhatKickHasAbove() =
+        shoot(
+            "W53_kicks_pin",
+            chat(
+                notices =
+                    arrayOf(
+                        ChatNotice.Pin(
+                            "k",
+                            line(99, Pinto, "Best game of the night!").copy(heading = "pinto sent 500 Kicks"),
+                            by = "pinto",
+                            paid = true,
+                            endsAt = NOW + 50.seconds,
+                        ),
+                    ),
+            ),
+        )
+
+    @Test
     fun w32Nobody() = shoot("W32_quiet", chat(emptyList()))
 
     @Test

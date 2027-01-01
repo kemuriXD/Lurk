@@ -183,6 +183,22 @@ class PhoneChatTest {
         compose.onNodeWithText("Poll").assertExists()
     }
 
+    @Test
+    fun aHypeTrainSaysHowFarItIs() {
+        show(show(1..5).copy(notices = listOf(ChatNotice.HypeTrain("train", 3, 64, NOW + 130.seconds))))
+        compose.onNodeWithText("Hype Train, 2:10 left").assertExists()
+        compose.onNodeWithText("Level 3").assertExists()
+        compose.onNodeWithText("64%").assertExists()
+    }
+
+    @Test
+    fun aPaidPinSaysWhatWasPaid() {
+        val row = line(1, Pinto, "best game of the night").copy(heading = "pinto sent 500 Kicks")
+        show(show(1..5).copy(notices = listOf(ChatNotice.Pin("pin", row, "pinto", paid = true, endsAt = null))))
+        compose.onNodeWithText("pinto sent 500 Kicks").assertExists()
+        compose.onNodeWithText("Pinned", substring = true).assertDoesNotExist()
+    }
+
     /** The same with and without lines behind them. */
     @Test
     fun noLineShowsBetweenTwoCards() {

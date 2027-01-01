@@ -71,10 +71,29 @@ fun ChatNoticeCard(
         }
 
         is ChatNotice.HypeTrain -> {
-            Card(look.trainFill, modifier, PaddingValues(12.dp), corner = 12) {
-                val title = stringResource(R.string.chat_hype_train, notice.level)
-                Head(look, R.drawable.ic_chat_train, title, TrainColor, isStrong = true, actions)
-            }
+            TrainCard(notice, now, look, isOpen, modifier, actions)
+        }
+    }
+}
+
+@Composable
+private fun TrainCard(
+    train: ChatNotice.HypeTrain,
+    now: () -> Instant,
+    look: NoticeLook,
+    isOpen: Boolean,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    if (look.trainFill != null) {
+        Card(look.trainFill, modifier, PaddingValues(12.dp), corner = 12) {
+            val title = stringResource(R.string.chat_hype_train, train.level)
+            Head(look, R.drawable.ic_chat_train, title, TrainColor, isStrong = true, actions)
+        }
+    } else {
+        Card(look.fill, modifier) {
+            Head(look, R.drawable.ic_chat_train, trainTitle(train, now), actions = actions)
+            if (isOpen) Answer(stringResource(R.string.chat_level, train.level), train.percent, TrainColor)
         }
     }
 }
@@ -88,8 +107,11 @@ private fun PinCard(
     actions: @Composable RowScope.() -> Unit = {},
 ) = Card(look.fill, modifier) {
     val by = pin.by
-    val title = if (by == null) stringResource(R.string.chat_pinned) else stringResource(R.string.chat_pinned_by, by)
-    Head(look, R.drawable.ic_chat_pin, title, actions = actions)
+    val paid = pin.row.heading.takeIf { pin.paid }
+    val title =
+        paid ?: if (by == null) stringResource(R.string.chat_pinned) else stringResource(R.string.chat_pinned_by, by)
+    val icon = if (paid == null) R.drawable.ic_chat_pin else R.drawable.ic_chat_coin
+    Head(look, icon, title, actions = actions)
     Text(
         pin.row.words,
         color = Tokens.color.text,

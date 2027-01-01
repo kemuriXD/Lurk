@@ -57,6 +57,15 @@ internal fun predictionTitle(
     }
 }
 
+@Composable
+internal fun trainTitle(
+    train: ChatNotice.HypeTrain,
+    now: () -> Instant,
+): String {
+    val left = timeLeft(train.endsAt, now)
+    return if (left == null) stringResource(R.string.chat_train) else stringResource(R.string.chat_train_left, left)
+}
+
 /** Counts down to [end] once a second. Null without an end, and once it has passed. */
 @Composable
 private fun timeLeft(

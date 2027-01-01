@@ -57,6 +57,9 @@
     <string name="chat_prediction_over">Prediction ended</string>
     <string name="chat_prediction_cancelled">Prediction cancelled</string>
     <string name="chat_hype_train">Hype Train, level %1$d</string>
+    <string name="chat_train">Hype Train</string>
+    <string name="chat_train_left">Hype Train, %1$s left</string>
+    <string name="chat_level">Level %1$d</string>
     <string name="chat_percent">%1$d%%</string>
     <string name="chat_tap_to_see">Tap to see it</string>
     <string name="chat_hide">Hide chat</string>
