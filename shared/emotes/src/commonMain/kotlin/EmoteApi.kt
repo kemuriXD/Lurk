@@ -2,6 +2,7 @@ package io.github.kemurixd.lurk.emotes
 
 import io.github.kemurixd.lurk.core.common.LurkError
 import io.github.kemurixd.lurk.core.common.LurkException
+import io.github.kemurixd.lurk.core.config.SevenTvConfig
 import io.github.kemurixd.lurk.core.model.Emote
 import io.github.kemurixd.lurk.core.model.EmoteScope
 import io.github.kemurixd.lurk.core.model.Platform
@@ -25,20 +26,23 @@ private const val FFZ = "https://api.frankerfacez.com/v1"
  */
 class EmoteApi(
     private val http: HttpClient,
+    sevenTv: () -> SevenTvConfig = { SevenTvConfig() },
 ) {
+    private val sevenTv = SevenTvRequests(http, sevenTv)
+
     suspend fun sevenTvGlobal(): List<Emote> =
-        readable(SevenTvParser.emoteSetOrNull(text("$SEVENTV/emote-sets/global"), EmoteScope.GLOBAL))
+        readable(SevenTvParser.emoteSetOrNull(sevenTv.text("$SEVENTV/emote-sets/global"), EmoteScope.GLOBAL))
 
     suspend fun sevenTvUser(
         platform: Platform,
         userId: String,
     ): SevenTvUser =
         orMissing(SevenTvUser(null, emptyList())) {
-            readable(SevenTvParser.userOrNull(text("$SEVENTV/users/${platform.id}/$userId")))
+            readable(SevenTvParser.userOrNull(sevenTv.text("$SEVENTV/users/${platform.id}/$userId")))
         }
 
     suspend fun sevenTvSet(setId: String): List<Emote> =
-        readable(SevenTvParser.emoteSetOrNull(text("$SEVENTV/emote-sets/$setId"), EmoteScope.PERSONAL))
+        readable(SevenTvParser.emoteSetOrNull(sevenTv.text("$SEVENTV/emote-sets/$setId"), EmoteScope.PERSONAL))
 
     suspend fun bttvGlobal(zw: Set<String>): List<Emote> =
         readable(BttvParser.globalOrNull(text("$BTTV/cached/emotes/global"), zw))

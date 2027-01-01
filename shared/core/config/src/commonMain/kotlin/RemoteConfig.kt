@@ -58,4 +58,12 @@ data class PusherConfig(
 @Serializable
 data class EmoteConfig(
     val bttvZeroWidth: List<String>,
+    val sevenTv: SevenTvConfig = SevenTvConfig(),
+)
+
+/** 7TV can take most of a minute on a bad day. [hedgeAfterMs] is when a silent request gets a second one beside it. */
+@Serializable
+data class SevenTvConfig(
+    val timeoutMs: Long = 60_000,
+    val hedgeAfterMs: Long = 8_000,
 )
