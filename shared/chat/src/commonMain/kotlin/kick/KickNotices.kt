@@ -21,13 +21,23 @@ object KickNotices {
         return ChatEvent.Pinned(
             message = message,
             by = by?.string("username"),
-            lasts = pin.string("duration")?.toLongOrNull()?.seconds?.takeIf { it > Duration.ZERO },
+            lasts =
+                pin
+                    .string("duration")
+                    ?.toLongOrNull()
+                    ?.seconds
+                    ?.takeIf { it > Duration.ZERO },
         )
     }
 
     fun prediction(prediction: JsonObject): Prediction? {
         val id = prediction.string("id")
-        val outcomes = (prediction["outcomes"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::outcome) }
+        val outcomes =
+            (prediction["outcomes"] as? JsonArray).orEmpty().mapNotNull {
+                (it as? JsonObject)?.let(
+                    ::outcome,
+                )
+            }
         val length = prediction.string("duration")?.toLongOrNull()?.seconds
         if (id == null || outcomes.isEmpty()) return null
         return Prediction(

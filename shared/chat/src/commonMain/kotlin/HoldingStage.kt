@@ -55,10 +55,7 @@ internal class HoldingStage(
     private val dates = StreamDates()
     private val held = ArrayDeque<Held>()
     private val ids = HashSet<String>()
-
-    /** The newest poll and prediction that are known to those who watch. */
-    private var poll: String? = null
-    private var prediction: String? = null
+    private val announced = Announced()
     private var picture: Picture? = null
 
     /** For how long the picture has moved, up to when [picture] was set. */
@@ -108,43 +105,25 @@ internal class HoldingStage(
             }
             when {
                 event is ChatEvent.Message -> Unit
-                event is ChatEvent.PollChanged && resultsWait -> atOnce += listOfNotNull(announced(event, now))
-                event is ChatEvent.PredictionChanged && resultsWait -> atOnce += listOfNotNull(announced(event, now))
+                event.hasResults && resultsWait -> holdResults(event, now)?.let { atOnce += it }
                 else -> atOnce += event
             }
         }
         return atOnce
     }
 
-    /** Holds the votes, and gives the poll without them when it is new. One that is gone goes after its results. */
-    private fun announced(
-        event: ChatEvent.PollChanged,
-        now: Duration,
-    ): ChatEvent? {
-        val isNew = event.poll != null && event.poll.id != poll
-        poll = event.poll?.id
-        if (event.poll == null && held.none { it.event is ChatEvent.PollChanged }) return event
-        holdResults(event, now)
-        return if (isNew) ChatEvent.PollChanged(event.poll.withoutResults()) else null
-    }
-
-    private fun announced(
-        event: ChatEvent.PredictionChanged,
-        now: Duration,
-    ): ChatEvent? {
-        val isNew = event.prediction != null && event.prediction.id != prediction
-        prediction = event.prediction?.id
-        if (event.prediction == null && held.none { it.event is ChatEvent.PredictionChanged }) return event
-        holdResults(event, now)
-        return if (isNew) ChatEvent.PredictionChanged(event.prediction.withoutResults()) else null
-    }
-
-    /** They don't say of what time they are, so that is when they came. */
+    /**
+     * Holds the votes, and gives the poll without them when it is new. One that is gone goes after its results. They
+     * don't say of what time they are, so that is when they came.
+     */
     private fun holdResults(
         event: ChatEvent,
         now: Duration,
-    ) {
+    ): ChatEvent? {
+        val first = announced.firstWordOf(event)
+        if (event.isGone && held.none { it.event::class == event::class }) return event
         held += Held(event, dates.serviceTime(now), now, movedBy(now))
+        return first
     }
 
     /** What is to be shown by [now], in the order it came. Everything is given out once. */

@@ -40,7 +40,12 @@ internal fun readStanding(
     val user = data.requireObj("user")
     val channel = user.requireObj("channel")
     val predictions = channel.objects("activePredictionEvents") + channel.objects("lockedPredictionEvents")
-    val pin = channel.obj("pinnedChatMessages")?.objects("edges")?.firstOrNull()?.obj("node")
+    val pin =
+        channel
+            .obj("pinnedChatMessages")
+            ?.objects("edges")
+            ?.firstOrNull()
+            ?.obj("node")
     return listOf(
         ChatEvent.PollChanged(user.obj("viewablePoll")?.let { pollOf(it, ahead) }),
         ChatEvent.PredictionChanged(predictions.firstNotNullOfOrNull { predictionOf(it, ahead) }),

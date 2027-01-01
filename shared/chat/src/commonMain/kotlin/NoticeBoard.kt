@@ -53,7 +53,10 @@ internal class NoticeBoard(
     }
 
     private fun paidPin(item: ChatItem): Pin? {
-        val lasts = item.message.tags["gift_pinned_time"]?.toLongOrNull()?.nanoseconds ?: Duration.ZERO
+        val lasts =
+            item.message.tags["gift_pinned_time"]
+                ?.toLongOrNull()
+                ?.nanoseconds ?: Duration.ZERO
         return if (lasts > Duration.ZERO) Pin(item.message.id, item, endsAt = item.message.sentAt + lasts) else null
     }
 

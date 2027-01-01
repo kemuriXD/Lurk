@@ -82,22 +82,43 @@ class TwitchNoticesTest {
     }
 
     private fun TestScope.receive(vararg frames: Int) {
-        frames.forEach { connector.connections.last().inbound.trySend(FRAMES[it]) }
+        frames.forEach {
+            connector.connections
+                .last()
+                .inbound
+                .trySend(FRAMES[it])
+        }
         runCurrent()
     }
 
     private fun topics() =
         connector.connections.last().sent.map {
-            val subscribe = Json.parseToJsonElement(it).jsonObject.getValue("subscribe").jsonObject
-            subscribe.getValue("pubsub").jsonObject.getValue("topic").jsonPrimitive.content
+            val subscribe =
+                Json
+                    .parseToJsonElement(it)
+                    .jsonObject
+                    .getValue("subscribe")
+                    .jsonObject
+            subscribe
+                .getValue("pubsub")
+                .jsonObject
+                .getValue("topic")
+                .jsonPrimitive.content
         }
 
     /** Each subscription is answered under its own id. */
     private fun TestScope.answerSubscriptions() {
         val connection = connector.connections.last()
         connection.sent.toList().forEach {
-            val id = Json.parseToJsonElement(it).jsonObject.getValue("id").jsonPrimitive.content
-            connection.inbound.trySend("""{"subscribeResponse":{"result":"ok"},"parentId":"$id","type":"subscribeResponse"}""")
+            val id =
+                Json
+                    .parseToJsonElement(it)
+                    .jsonObject
+                    .getValue("id")
+                    .jsonPrimitive.content
+            connection.inbound.trySend(
+                """{"subscribeResponse":{"result":"ok"},"parentId":"$id","type":"subscribeResponse"}""",
+            )
         }
         runCurrent()
     }
@@ -159,7 +180,11 @@ class TwitchNoticesTest {
         runTest {
             follow()
             receive(WELCOME, KEEPALIVE, 2, 3, 4)
-            val ended = poll.copy(choices = poll.choices.zip(listOf(121, 62)) { it, n -> it.copy(votes = n) }, isOver = true)
+            val ended =
+                poll.copy(
+                    choices = poll.choices.zip(listOf(121, 62)) { choice, n -> choice.copy(votes = n) },
+                    isOver = true,
+                )
             assertEquals(listOf(poll, ended, null).map(ChatEvent::PollChanged), changes)
             got.clear()
             receive(5, 6, 7)
@@ -168,7 +193,14 @@ class TwitchNoticesTest {
             assertEquals(listOf(prediction, locked, known).map(ChatEvent::PredictionChanged), changes)
             got.clear()
             receive(8, 9, 10, 11)
-            val next = train.copy(level = 6, points = 702, goal = 3700, endsAt = Instant.parse("2026-11-07T18:05:00Z") + ahead)
+            val next =
+                train.copy(
+                    level = 6,
+                    points = 702,
+                    goal = 3700,
+                    endsAt =
+                        Instant.parse("2026-11-07T18:05:00Z") + ahead,
+                )
             assertEquals(listOf(train, next, null).map(ChatEvent::TrainChanged), changes)
         }
 
@@ -179,7 +211,8 @@ class TwitchNoticesTest {
             receive(WELCOME, 12, 13, 14, 15)
             checkPin(assertIs(changes[0]))
             val pin = "10000000-0000-4000-8000-000000000240"
-            val rest = listOf(ChatEvent.PinChanged(pin, 300.seconds), ChatEvent.PinChanged(pin, null), ChatEvent.Unpinned(pin))
+            val rest =
+                listOf(ChatEvent.PinChanged(pin, 300.seconds), ChatEvent.PinChanged(pin, null), ChatEvent.Unpinned(pin))
             assertEquals(rest, changes.drop(1))
         }
 
@@ -191,8 +224,14 @@ class TwitchNoticesTest {
         assertEquals("10000000-0000-4000-8000-000000000241", message.id)
         assertEquals("\uD83D\uDE00 @user_0004 is on PogChamp", message.text)
         assertEquals(Instant.parse("2026-11-07T17:59:56Z"), message.sentAt)
-        assertEquals(listOf("1000002", "user_0002", "User_0002"), message.sender?.run { listOf(id, login, displayName) })
-        assertEquals(listOf("moderator/1", "subscriber/12"), message.sender?.badges?.map { "${it.setId}/${it.version}" })
+        assertEquals(
+            listOf("1000002", "user_0002", "User_0002"),
+            message.sender?.run { listOf(id, login, displayName) },
+        )
+        assertEquals(
+            listOf("moderator/1", "subscriber/12"),
+            message.sender?.badges?.map { "${it.setId}/${it.version}" },
+        )
         val emote = message.nativeEmotes.single()
         assertEquals("PogChamp", message.text.substring(emote.start, emote.end))
         assertEquals("emotesv2_00000000000000000000000000000001", emote.emote.id)
@@ -259,9 +298,18 @@ class TwitchNoticesTest {
         runTest {
             follow()
             receive(WELCOME)
-            connector.connections.last().inbound.trySend("not json")
-            connector.connections.last().inbound.trySend("""{"type":"notification","notification":{"pubsub":"{"}}""")
-            connector.connections.last().inbound.trySend("""{"type":"notification","notification":{"pubsub":"[]"}}""")
+            connector.connections
+                .last()
+                .inbound
+                .trySend("not json")
+            connector.connections
+                .last()
+                .inbound
+                .trySend("""{"type":"notification","notification":{"pubsub":"{"}}""")
+            connector.connections
+                .last()
+                .inbound
+                .trySend("""{"type":"notification","notification":{"pubsub":"[]"}}""")
             receive(2)
             assertEquals(1, changes.size)
         }

@@ -12,7 +12,7 @@ fun interface NoticeSource {
 }
 
 sealed interface NoticeUpdate {
-    /** What stood when it was asked for, with a null for each that didn't. Loses against a [Changed] that came first. */
+    /** What stood when asked, with a null for what didn't. Loses against a [Changed] that came first. */
     data class Standing(
         val events: List<ChatEvent>,
     ) : NoticeUpdate

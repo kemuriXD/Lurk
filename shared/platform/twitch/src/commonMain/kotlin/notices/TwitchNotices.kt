@@ -110,7 +110,12 @@ internal class TwitchNotices(
     ) {
         val variables = buildJsonObject { put("id", channelId) }
         val now = clock.now() - ahead
-        when (val standing = gql.discoveryQuery(STANDING_OPERATION, STANDING_QUERY, variables) { readStanding(it, now, ahead) }) {
+        when (
+            val standing =
+                gql.discoveryQuery(STANDING_OPERATION, STANDING_QUERY, variables) {
+                    readStanding(it, now, ahead)
+                }
+        ) {
             is Outcome.Success -> into.send(NoticeUpdate.Standing(standing.value))
             is Outcome.Failure -> log.w { "What stands above the chat is not known: ${standing.error}" }
         }

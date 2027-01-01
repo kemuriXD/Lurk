@@ -31,6 +31,7 @@ internal class ChatList(
     fun addOutage() = append(listOf(line(RECONNECTING, ++outageLines)))
 
     /** Applies events in order. Returns true when anything visible changed. */
+    @Suppress("CyclomaticComplexMethod")
     fun apply(events: List<ChatEvent>): Boolean {
         val batch = Batch()
         var noticesChanged = false

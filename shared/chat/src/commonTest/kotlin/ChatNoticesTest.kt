@@ -67,7 +67,11 @@ class ChatNoticesTest {
             val rig = Rig(this, notices = source).start()
             assertEquals(0, source.asked.size, "only once there is a chat")
             rig.greet()
-            source.stands(ChatEvent.PollChanged(poll(1)), ChatEvent.PredictionChanged(null), ChatEvent.TrainChanged(train))
+            source.stands(
+                ChatEvent.PollChanged(poll(1)),
+                ChatEvent.PredictionChanged(null),
+                ChatEvent.TrainChanged(train),
+            )
             runCurrent()
             assertEquals(StandingNotices(poll = poll(1), train = train), rig.notices)
             source.changes(ChatEvent.PollChanged(poll(2)))
@@ -83,7 +87,11 @@ class ChatNoticesTest {
             val rig = Rig(this, notices = source).start().greet()
             source.changes(ChatEvent.PollChanged(poll(5)))
             source.changes(ChatEvent.PredictionChanged(null))
-            source.stands(ChatEvent.PollChanged(poll(4)), ChatEvent.PredictionChanged(prediction), ChatEvent.TrainChanged(train))
+            source.stands(
+                ChatEvent.PollChanged(poll(4)),
+                ChatEvent.PredictionChanged(prediction),
+                ChatEvent.TrainChanged(train),
+            )
             runCurrent()
             assertEquals(StandingNotices(poll = poll(5), train = train), rig.notices)
         }
@@ -178,7 +186,10 @@ class ChatNoticesTest {
             val rig = Rig(this, Platform.KICK).start().greet()
             repeat(30) { n -> rig.transport.last.send(kickFrame(29).replace("000000000029", "0000000001" + (10 + n))) }
             rig.flush()
-            assertEquals((20..29).map { "10000000-0000-4000-8000-0000000001${10 + it}" }, rig.notices.paid.map { it.id })
+            assertEquals(
+                (20..29).map { "10000000-0000-4000-8000-0000000001${10 + it}" },
+                rig.notices.paid.map { it.id },
+            )
         }
 
     private fun message(text: String) =

@@ -41,12 +41,12 @@ import io.github.kemurixd.lurk.platform.twitch.discovery.topLive
 import io.github.kemurixd.lurk.platform.twitch.discovery.withPreviewKey
 import io.github.kemurixd.lurk.platform.twitch.discovery.withPreviewKeys
 import io.github.kemurixd.lurk.platform.twitch.gql.GqlClient
+import io.github.kemurixd.lurk.platform.twitch.notices.EVENTS_QUIET
+import io.github.kemurixd.lurk.platform.twitch.notices.TwitchNotices
 import io.github.kemurixd.lurk.playback.PlaybackSource
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
-import io.github.kemurixd.lurk.platform.twitch.notices.EVENTS_QUIET
-import io.github.kemurixd.lurk.platform.twitch.notices.TwitchNotices
 import kotlin.time.Clock
 
 /** Twitch behind [StreamingPlatform]. Live previews get a cache key from [clock]; see `withPreviewKey`. */

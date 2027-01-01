@@ -63,7 +63,7 @@ data class StandingNotices(
     val train: HypeTrain? = null,
 )
 
-/** An immutable view of a chat room: the buffered [items], oldest first, the [notices] above them and the connection. */
+/** A chat room at one moment: the buffered [items], oldest first, what stands above them, and the connection. */
 data class ChatSnapshot(
     val items: List<ChatItem>,
     val notices: StandingNotices,

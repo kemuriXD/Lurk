@@ -25,34 +25,61 @@ internal class TwitchEvents(
     fun read(event: JsonObject): ChatEvent? {
         val data = event.obj("data") ?: return null
         return when (event.text("type")) {
-            "POLL_CREATE", "POLL_UPDATE", "POLL_COMPLETE", "POLL_TERMINATE", "POLL_ARCHIVE" -> data.obj("poll")?.let(::poll)
-            "event-created", "event-updated" -> data.obj("event")?.let(::prediction)
-            "hype-train-progression", "hype-train-level-up" -> train(data)?.let(ChatEvent::TrainChanged)
-            "hype-train-end" -> ChatEvent.TrainChanged(null)
-            "pin-message" -> pin(data)
-            "update-message" -> data.text("id")?.let { ChatEvent.PinChanged(it, lasts(data)) }
-            "unpin-message" -> ChatEvent.Unpinned(data.text("id"))
-            else -> null
+            "POLL_CREATE", "POLL_UPDATE", "POLL_COMPLETE", "POLL_TERMINATE", "POLL_ARCHIVE" -> {
+                data
+                    .obj(
+                        "poll",
+                    )?.let(::poll)
+            }
+
+            "event-created", "event-updated" -> {
+                data.obj("event")?.let(::prediction)
+            }
+
+            "hype-train-progression", "hype-train-level-up" -> {
+                train(data)?.let(ChatEvent::TrainChanged)
+            }
+
+            "hype-train-end" -> {
+                ChatEvent.TrainChanged(null)
+            }
+
+            "pin-message" -> {
+                pin(data)
+            }
+
+            "update-message" -> {
+                data.text("id")?.let { ChatEvent.PinChanged(it, lasts(data)) }
+            }
+
+            "unpin-message" -> {
+                ChatEvent.Unpinned(data.text("id"))
+            }
+
+            else -> {
+                null
+            }
         }
     }
 
-    private fun poll(poll: JsonObject): ChatEvent? {
-        val id = poll.text("poll_id") ?: return null
-        val status = poll.text("status")
-        if (isPollGone(status)) return ChatEvent.PollChanged(null)
-        return ChatEvent.PollChanged(
-            Poll(
-                id = id,
-                title = poll.text("title").orEmpty(),
-                choices =
-                    poll.objects("choices").mapNotNull { choice ->
-                        choice.text("choice_id")?.let { PollChoice(it, choice.text("title").orEmpty(), votesOf(choice)) }
-                    },
-                endsAt = after(poll.text("started_at"), poll.number("duration_seconds"), ahead),
-                isOver = status != ACTIVE,
-            ),
-        )
-    }
+    private fun poll(poll: JsonObject): ChatEvent? =
+        poll.text("poll_id")?.let { id ->
+            val status = poll.text("status")
+            val known =
+                Poll(
+                    id = id,
+                    title = poll.text("title").orEmpty(),
+                    choices =
+                        poll.objects("choices").mapNotNull { choice ->
+                            choice.text("choice_id")?.let {
+                                PollChoice(it, choice.text("title").orEmpty(), votesOf(choice))
+                            }
+                        },
+                    endsAt = after(poll.text("started_at"), poll.number("duration_seconds"), ahead),
+                    isOver = status != ACTIVE,
+                )
+            ChatEvent.PollChanged(known.takeIf { !isPollGone(status) })
+        }
 
     private fun prediction(event: JsonObject): ChatEvent? {
         val id = event.text("id") ?: return null
@@ -100,7 +127,10 @@ internal class TwitchEvents(
             message?.let {
                 pinnedMessage(
                     message = it,
-                    sender = it.obj("sender")?.let { sender -> personOf(sender, "display_name", "chat_color", "badges", "id") },
+                    sender =
+                        it.obj("sender")?.let { sender ->
+                            personOf(sender, "display_name", "chat_color", "badges", "id")
+                        },
                     sentAt = it.number("sent_at")?.let(Instant::fromEpochSeconds),
                     emoteOf = { piece -> piece.obj("emoticon")?.text("emoticonID") },
                 )
@@ -126,8 +156,12 @@ internal fun isPollGone(status: String?): Boolean = status == "ARCHIVED" || stat
 internal fun predictionState(status: String?): PredictionState =
     when (status) {
         ACTIVE -> PredictionState.OPEN
-        "RESOLVED" -> PredictionState.RESOLVED
+
+        // Pending means that the points are being given out.
+        "RESOLVED", "RESOLVE_PENDING" -> PredictionState.RESOLVED
+
         "CANCELED", "CANCEL_PENDING" -> PredictionState.CANCELLED
+
         else -> PredictionState.LOCKED
     }
 

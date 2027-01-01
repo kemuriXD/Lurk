@@ -25,7 +25,9 @@ internal fun pinnedMessage(
     val emotes = mutableListOf<NativeEmoteSpan>()
     for (piece in message.obj("content")?.objects("fragments").orEmpty()) {
         val words = piece.text("text").orEmpty()
-        emoteOf(piece)?.let { emotes += NativeEmoteSpan(text.length, text.length + words.length, twitchEmote(it, words)) }
+        emoteOf(
+            piece,
+        )?.let { emotes += NativeEmoteSpan(text.length, text.length + words.length, twitchEmote(it, words)) }
         text.append(words)
     }
     return ChatMessage(

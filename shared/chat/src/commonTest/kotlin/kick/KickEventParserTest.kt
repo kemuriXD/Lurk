@@ -9,6 +9,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Prediction
 import io.github.kemurixd.lurk.core.model.PredictionOutcome
 import io.github.kemurixd.lurk.core.model.PredictionState
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -17,7 +18,6 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlinx.serialization.json.Json
 
 class KickEventParserTest {
     private val frames: List<String> =

@@ -62,7 +62,8 @@ class ChatSession(
     private val time: TimeSource = DeviceTime,
     private val notices: NoticeSource? = null,
 ) {
-    private val mutableState = MutableStateFlow(ChatSnapshot(emptyList(), StandingNotices(), ConnectionState.CONNECTING))
+    private val mutableState =
+        MutableStateFlow(ChatSnapshot(emptyList(), StandingNotices(), ConnectionState.CONNECTING))
 
     val state: StateFlow<ChatSnapshot> = mutableState.asStateFlow()
 
