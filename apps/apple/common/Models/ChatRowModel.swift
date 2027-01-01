@@ -9,7 +9,7 @@ struct ChatRowModel: Identifiable {
     let isLine: Bool
     let sentAt: Date?
     let author: ChatAuthorModel?
-    let pieces: [ChatPieceModel]
+    var pieces: [ChatPieceModel]
     let heading: String?
     /// Set when the row is to stand out.
     let style: ChatStyle?
@@ -206,7 +206,7 @@ struct ChatEmoteModel {
     /// Drawn on top of it, in order, each centred.
     let overlays: [ChatEmoteModel]
     /// FrankerFaceZ's own bits.
-    let effects: Int
+    var effects: Int
     /// Blurred until it is asked for, unless the viewer chose otherwise.
     let flagged: Bool
     /// Kept still until it is asked for.
