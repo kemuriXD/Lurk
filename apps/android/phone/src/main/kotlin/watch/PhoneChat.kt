@@ -23,15 +23,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.chat.ChatList
 import io.github.kemurixd.lurk.android.common.ui.chat.ChatListState
@@ -52,11 +59,9 @@ import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import kotlin.time.Instant
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
-private val SIDE = SpaceTokens.Phone.margin
 private const val LINE_GAP = 15
-private const val CARD_STRENGTH = 0.15f
 
-/** Chat under the picture of an upright phone. */
+/** Chat as it is laid out in its place on a phone: under the picture, or with [ChatRoom] beside or over it. */
 @Composable
 internal fun PhoneChat(
     state: ChatUiState,
@@ -65,27 +70,53 @@ internal fun PhoneChat(
     now: () -> Instant,
     modifier: Modifier = Modifier,
     list: ChatListState = rememberChatListState(),
+    room: ChatRoom = ChatRoom.Under,
 ) {
+    val trouble = state.emotes.sevenTvTrouble
+    // Only until the next time 7TV has trouble, so the app needn't remember it.
+    var isPutAway by remember(trouble == null) { mutableStateOf(false) }
+    val shownTrouble = trouble.takeUnless { isPutAway }
+    val hasCards = state.notices.isNotEmpty() || shownTrouble != null
     Column(modifier) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             val links = LocalUriHandler.current
             ChatList(
                 state.rows,
-                chatStyle(settings, LINE_GAP, CARD_STRENGTH, Tokens.color == Tokens.light, canBeTapped = true),
-                Modifier.fillMaxSize(),
+                chatStyle(settings, LINE_GAP, room.cardStrength, Tokens.color == Tokens.light, canBeTapped = true),
+                Modifier.fillMaxSize().then(
+                    if (hasCards) Modifier.notAbove(room.noticeTop + BEHIND_CARD) else Modifier,
+                ),
                 list,
-                padding = PaddingValues(start = SIDE, top = 12.dp, end = SIDE, bottom = 16.dp),
+                padding = PaddingValues(start = room.start, top = 12.dp, end = room.end, bottom = room.bottom),
                 // Nothing on this phone may be able to open it.
                 onLink = { link -> if (link.isOfTheWeb) runCatching { links.openUri(link) } },
             )
-            if (state.rows.isEmpty()) Empty(state.connection)
-            AtTheEnd(state.connection, list, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
-            PhoneNotices(state, onIntent, now, Modifier.padding(start = SIDE, top = 8.dp, end = SIDE))
+            if (state.rows.isEmpty()) Empty(state.connection, room)
+            AtTheEnd(
+                state.connection,
+                list,
+                Modifier.align(Alignment.BottomCenter).padding(start = room.start, end = room.end, bottom = 12.dp),
+            )
+            PhoneNotices(
+                state.notices,
+                shownTrouble,
+                { isPutAway = true },
+                onIntent,
+                now,
+                Modifier.padding(room.start, room.noticeTop, room.end),
+            )
         }
-        Rules(state.rules)
-        Composer()
+        Rules(state.rules, room)
+        if (room.composer != null) Composer(room, room.composer)
     }
 }
+
+/** Somewhere behind the first card, past its round corners. */
+private val BEHIND_CARD = 24.dp
+
+/** Leaves out the pieces of lines that would show between the top and the first card. */
+private fun Modifier.notAbove(top: Dp): Modifier =
+    drawWithContent { clipRect(top = top.toPx()) { this@drawWithContent.drawContent() } }
 
 private val String.isOfTheWeb: Boolean get() = startsWith("https://", true) || startsWith("http://", true)
 
@@ -128,12 +159,15 @@ private fun NewMessages(
 }
 
 @Composable
-private fun BoxScope.Empty(connection: ChatConnection) {
+private fun BoxScope.Empty(
+    connection: ChatConnection,
+    room: ChatRoom,
+) {
     when (connection) {
         // It goes on trying to join when it can't.
         ChatConnection.JOINING, ChatConnection.CANT_CONNECT -> {
             Row(
-                Modifier.align(Alignment.BottomStart).padding(start = SIDE, end = SIDE, bottom = 16.dp),
+                Modifier.align(Alignment.BottomStart).padding(start = room.start, end = room.end, bottom = room.bottom),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -151,7 +185,7 @@ private fun BoxScope.Empty(connection: ChatConnection) {
             QuietChat(
                 painterResource(R.drawable.ic_chat),
                 Tokens.color.textQuiet,
-                Modifier.align(Alignment.Center).padding(horizontal = SIDE),
+                Modifier.align(Alignment.Center).padding(start = room.start, end = room.end),
                 iconColor = Tokens.color.textQuiet,
                 width = 320.dp,
             )
@@ -165,7 +199,10 @@ private fun BoxScope.Empty(connection: ChatConnection) {
 
 /** Who may write at the moment, if not everybody. */
 @Composable
-private fun Rules(rules: ChatRules) {
+private fun Rules(
+    rules: ChatRules,
+    room: ChatRoom,
+) {
     val parts =
         listOfNotNull(
             stringResource(R.string.chat_rule_emotes).takeIf { rules.emotesOnly },
@@ -175,7 +212,7 @@ private fun Rules(rules: ChatRules) {
         )
     if (parts.isEmpty()) return
     Row(
-        Modifier.padding(start = SIDE + 4.dp, top = 9.dp, end = SIDE, bottom = 5.dp),
+        Modifier.padding(start = room.start + 4.dp, top = 9.dp, end = room.end, bottom = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -196,22 +233,24 @@ private fun Rules(rules: ChatRules) {
 
 /** Where messages are written, and the way to what can be set. Neither has anything behind it yet. */
 @Composable
-private fun Composer() {
-    val drawn = WindowInsets(bottom = 24.dp)
+private fun Composer(
+    room: ChatRoom,
+    shape: ComposerShape,
+) {
     Row(
         Modifier
-            .windowInsetsPadding(WindowInsets.navigationBars.union(drawn).only(WindowInsetsSides.Bottom))
-            .padding(start = SIDE, top = 12.dp, end = SIDE, bottom = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .windowInsetsPadding(shape.below.only(WindowInsetsSides.Bottom))
+            .padding(start = room.start, top = shape.top, end = room.end, bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(shape.gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .weight(1f)
-                .heightIn(min = 52.dp)
+                .heightIn(min = shape.height)
                 .notYet()
                 .background(Tokens.color.surface, CircleShape)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = shape.inside, vertical = 12.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(stringResource(R.string.chat_sign_in), color = Tokens.color.textQuiet, style = ChatText.line)
@@ -219,7 +258,7 @@ private fun Composer() {
         val settings = stringResource(R.string.chat_settings)
         Box(
             Modifier
-                .size(52.dp)
+                .size(shape.height)
                 .notYet()
                 .semantics { contentDescription = settings }
                 .background(Tokens.color.surface, CircleShape),

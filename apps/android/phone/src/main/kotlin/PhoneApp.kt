@@ -41,7 +41,6 @@ import io.github.kemurixd.lurk.android.common.ui.video.VideoPlace
 import io.github.kemurixd.lurk.android.common.ui.video.VideoSurface
 import io.github.kemurixd.lurk.android.common.ui.video.rememberVideoPlace
 import io.github.kemurixd.lurk.android.common.ui.video.videoHole
-import io.github.kemurixd.lurk.android.phone.watch.PhoneChat
 import io.github.kemurixd.lurk.android.phone.watch.WatchScreen
 import io.github.kemurixd.lurk.android.phone.watch.Way
 import io.github.kemurixd.lurk.android.phone.watch.isPhone
@@ -184,9 +183,6 @@ private fun Watching(
     val state = shown.state ?: return
     val clock = koinInject<Clock>()
     val chat = koinInject<ChatSource>().chat()
-    // Collected here but read further in: a turned phone stays connected, and new lines leave the page alone.
-    val lines = chat.state.collectAsStateWithLifecycle()
-    val settings = chat.settings.collectAsStateWithLifecycle()
     rememberScreenAwake(playing = flight.isOpen && state.view.isOnItsWay)
     key(shown.id) {
         WatchScreen(
@@ -198,7 +194,7 @@ private fun Watching(
             videoModifier = Modifier.videoHole(place),
             isActive = flight.isOpen,
             isOnItsWay = { flight.isBetween },
-            chat = { PhoneChat(lines.value, settings.value, chat.onIntent, clock::now) },
+            chat = chat,
         )
     }
 }

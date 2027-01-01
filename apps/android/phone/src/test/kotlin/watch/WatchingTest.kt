@@ -180,7 +180,7 @@ class WatchingTest {
 
         compose.runOnUiThread { size = SIDEWAYS }
         settle()
-        compose.onNodeWithText("Sign in to chat").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Chat over the video").assertExists()
         assertEquals(1, app.chat.subscriptionCount.value)
 
         compose.runOnUiThread { size = UPRIGHT }
@@ -217,7 +217,7 @@ class WatchingTest {
         settle()
         compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
         assertSame(before, surface())
-        assertEquals(915, surface()!!.width)
+        assertEquals("beside chat", 559, surface()!!.width)
 
         size = UPRIGHT
         settle()
@@ -541,7 +541,7 @@ class WatchingTest {
         settle()
         assertNull(flying())
         compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
-        assertEquals(915, surface()!!.width)
+        assertEquals("beside chat", 559, surface()!!.width)
         assertEquals(1, engine.prepared.size)
     }
 }

@@ -9,19 +9,27 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ApplicationProvider
+import io.github.kemurixd.lurk.android.common.app.ShownChat
 import io.github.kemurixd.lurk.android.phone.Pictured
 import io.github.kemurixd.lurk.android.phone.capturePicture
 import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.core.model.HighlightType
+import io.github.kemurixd.lurk.core.model.PredictionState
+import io.github.kemurixd.lurk.core.model.SidewaysChat
 import io.github.kemurixd.lurk.feature.chat.ChatConnection
 import io.github.kemurixd.lurk.feature.chat.ChatEmotes
 import io.github.kemurixd.lurk.feature.chat.ChatNotice
+import io.github.kemurixd.lurk.feature.chat.ChatOutcome
 import io.github.kemurixd.lurk.feature.chat.ChatPollChoice
 import io.github.kemurixd.lurk.feature.chat.ChatRow
 import io.github.kemurixd.lurk.feature.chat.ChatRowKind
@@ -29,6 +37,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatRules
 import io.github.kemurixd.lurk.feature.chat.ChatSevenTvTrouble
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +50,9 @@ private const val PIN =
     "Giveaway closes at half time. Type !giveaway in chat to join, one entry each. " +
         "The winner is picked live after the shootout."
 
+private val Pinned = ChatNotice.Pin("pin", line(99, Maple, PIN), by = "softserve", paid = false, endsAt = null)
+private const val SIDEWAYS = "w915dp-h412dp-land-xhdpi"
+
 /** Chat under the picture as it was signed off, with made-up people. Emotes have no network to come from. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -49,7 +61,8 @@ class PhoneChatScreenshotTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private var shown by mutableStateOf(ChatUiState())
+    private val shown = MutableStateFlow(ChatUiState())
+    private val settings = MutableStateFlow(ChatSettings())
 
     private val long = Said + Said.map { it.copy(id = "again ${it.id}") }
 
@@ -58,22 +71,24 @@ class PhoneChatScreenshotTest {
         state: ChatUiState,
         light: Boolean = false,
         fontScale: Float = 1f,
+        controls: Boolean = true,
         before: () -> Unit = {},
     ) {
         val resolver = ApplicationProvider.getApplicationContext<Application>().contentResolver
         Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        shown = state
+        shown.value = state
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Pictured(light, fontScale) {
                 WatchScreen(
-                    watching(WatchView.PLAYING),
+                    watching(WatchView.PLAYING, controls),
                     onIntent = {},
                     onTurn = {},
                     hasPicture = true,
                     now = { NOW },
+                    videoModifier = if (LocalConfiguration.current.screenWidthDp > 600) MadeUpVideo else Modifier,
                     insets = WindowInsets(top = 50.dp),
-                    chat = { PhoneChat(shown, ChatSettings(), onIntent = {}, now = { NOW }) },
+                    chat = ShownChat(shown, settings, onIntent = {}),
                 )
             }
         }
@@ -155,9 +170,7 @@ class PhoneChatScreenshotTest {
             "A39_pin_opened",
             chat(
                 notices =
-                    arrayOf(
-                        ChatNotice.Pin("pin", line(99, Maple, PIN), by = "softserve", paid = false, endsAt = null),
-                    ),
+                    arrayOf(Pinned),
             ),
         ) { compose.onNodeWithContentDescription("Show all of it").performClick() }
 
@@ -221,7 +234,93 @@ class PhoneChatScreenshotTest {
     fun a31ScrolledUp() {
         shoot("A31_scrolled_up", chat()) {
             compose.runOnUiThread { find(compose.activity.window.decorView)!!.scrollBy(0, -200) }
-            shown = chat(long + Said.take(12).map { it.copy(id = "new ${it.id}") })
+            shown.value = chat(long + Said.take(12).map { it.copy(id = "new ${it.id}") })
         }
     }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as20Beside() = shoot("AS20_beside", chat(Said.take(3) + Given + Said[5]))
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as20InTheLightTheme() = shoot("AS20_beside_light", chat(), light = true)
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as21ScrolledUp() =
+        shoot("AS21_scrolled_up", chat()) {
+            compose.runOnUiThread { find(compose.activity.window.decorView)!!.scrollBy(0, -200) }
+            shown.value = chat(long + Said.take(12).map { it.copy(id = "new ${it.id}") })
+        }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as22Pinned() =
+        shoot(
+            "AS22_pinned",
+            chat(notices = arrayOf(Pinned)),
+        )
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as23Over() {
+        settings.value = ChatSettings(sideways = SidewaysChat.OVER)
+        shoot("AS23_over", chat(Said.take(3) + Given + Said[5]), controls = false)
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as23OverWithControls() {
+        settings.value = ChatSettings(sideways = SidewaysChat.OVER)
+        shoot("AS23_over_controls", chat(Said.take(3) + Given + Said[5]))
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as24ConnectionLost() = shoot("AS24_connection_lost", chat(connection = ChatConnection.RECONNECTING))
+
+    private fun holdTheEdge(by: Float = 0f) {
+        compose.onNodeWithContentDescription("Width of chat").performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(700)
+        compose.onNodeWithContentDescription("Width of chat").performTouchInput { moveBy(Offset(by, 0f)) }
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as30HoldingTheEdge() = shoot("AS30_width", chat()) { holdTheEdge() }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as31Widest() = shoot("AS31_width_widest", chat()) { holdTheEdge(by = -800f) }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as32Narrowest() = shoot("AS32_width_narrowest", chat()) { holdTheEdge(by = 400f) }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as33OverThePicture() {
+        settings.value = ChatSettings(sideways = SidewaysChat.OVER)
+        shoot("AS33_width_over", chat(), controls = false) { holdTheEdge(by = -80f) }
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS)
+    fun as35Prediction() =
+        shoot(
+            "AS35_prediction",
+            chat(
+                notices =
+                    arrayOf(
+                        ChatNotice.Prediction(
+                            "p",
+                            "Do they win the shootout?",
+                            listOf(ChatOutcome("1", "Yes", 9_000, 40, 62), ChatOutcome("2", "No", 5_000, 31, 38)),
+                            PredictionState.OPEN,
+                            NOW + 48.seconds,
+                        ),
+                    ),
+            ),
+        )
 }

@@ -201,26 +201,28 @@ class PhoneChatTest {
 
     /** The same with and without lines behind them. */
     @Test
-    fun noLineShowsBetweenTwoCards() {
+    fun noLineShowsAboveOrBetweenTwoCards() {
         val pin = ChatNotice.Pin("pin", line(1, Maple, PIN), by = "softserve", paid = false, endsAt = null)
         show(show(1..60).copy(notices = listOf(pin, pin.copy(id = "other"))))
         val withLines =
             (0..30 step 6).map {
                 compose.runOnUiThread { list.scrollBy(0, -6) }
                 compose.waitForChat()
-                betweenTheCards()
+                aroundTheCards()
             }
         state = state.copy(rows = emptyList())
         compose.waitForChat()
-        val without = betweenTheCards()
+        val without = aroundTheCards()
         withLines.forEach { assertEquals(without, it) }
     }
 
-    private fun betweenTheCards(): List<Color> {
+    private fun aroundTheCards(): List<Color> {
         val picture = compose.onRoot().captureToImage().toPixelMap()
         val (first, second) =
             compose.onAllNodesWithText("Pinned by softserve").fetchSemanticsNodes().map { it.boundsInRoot }
-        return (first.bottom.toInt() until second.top.toInt()).flatMap { y -> (40 until 370).map { picture[it, y] } }
+        return ((0 until 8) + (first.bottom.toInt() until second.top.toInt())).flatMap { y ->
+            (40 until 370).map { picture[it, y] }
+        }
     }
 
     @Test

@@ -42,7 +42,7 @@ import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.R
 import io.github.kemurixd.lurk.feature.chat.ChatIntent
 import io.github.kemurixd.lurk.feature.chat.ChatNotice
-import io.github.kemurixd.lurk.feature.chat.ChatUiState
+import io.github.kemurixd.lurk.feature.chat.ChatSevenTvTrouble
 import kotlin.time.Instant
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
@@ -54,18 +54,17 @@ private val CardShape = RoundedCornerShape(16.dp)
 internal fun Modifier.casting(shape: Shape): Modifier =
     dropShadow(shape, Shadow(radius = 7.dp, color = Color.Black.copy(alpha = 0.35f), offset = DpOffset(0.dp, 4.dp)))
 
-/** What stands above the chat, over its oldest lines. Each can be put away. */
+/** What stands above the chat, over its oldest lines. Each can be put away; with [trouble] the one about 7TV. */
 @Composable
 internal fun PhoneNotices(
-    state: ChatUiState,
+    notices: List<ChatNotice>,
+    trouble: ChatSevenTvTrouble?,
+    onPutAway: () -> Unit,
     onIntent: (ChatIntent) -> Unit,
     now: () -> Instant,
     modifier: Modifier = Modifier,
 ) {
-    val trouble = state.emotes.sevenTvTrouble
-    // Only until the next time 7TV has trouble, so the app needn't remember it.
-    var isPutAway by remember(trouble == null) { mutableStateOf(false) }
-    if (state.notices.isEmpty() && (trouble == null || isPutAway)) return
+    if (notices.isEmpty() && trouble == null) return
     val look = NoticeLook.overLines(Tokens.color.surfaceHigh)
     BoxWithConstraints(modifier) {
         Column(
@@ -78,14 +77,14 @@ internal fun PhoneNotices(
                 .background(Tokens.color.background, CardShape),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (trouble != null && !isPutAway) {
+            if (trouble != null) {
                 val title = stringResource(R.string.chat_seven_tv_trying)
                 SevenTvCard(trouble.message, title, look, Modifier.casting(CardShape)) {
                     Reload { onIntent(ChatIntent.ReloadEmotes) }
-                    Press(CommonR.drawable.ic_chat_close, R.string.chat_notice_hide) { isPutAway = true }
+                    Press(CommonR.drawable.ic_chat_close, R.string.chat_notice_hide, onPutAway)
                 }
             }
-            state.notices.forEach { notice ->
+            notices.forEach { notice ->
                 key(notice.id) { Notice(notice, now, look) { onIntent(ChatIntent.Dismiss(notice.id)) } }
             }
         }

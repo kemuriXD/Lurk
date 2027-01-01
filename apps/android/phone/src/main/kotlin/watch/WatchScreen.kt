@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -37,10 +38,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.kemurixd.lurk.android.common.app.ShownChat
+import io.github.kemurixd.lurk.android.common.ui.chat.rememberChatListState
 import io.github.kemurixd.lurk.android.common.ui.images.Preview
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.R
+import io.github.kemurixd.lurk.core.model.ChatSettings
+import io.github.kemurixd.lurk.core.model.SidewaysChat
+import io.github.kemurixd.lurk.core.model.Stream
+import io.github.kemurixd.lurk.feature.chat.ChatIntent
 import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
@@ -56,8 +64,7 @@ private val SWIPE = 40.dp
  * One stream: the picture with the channel under it, or the picture alone once the phone is turned. [onTurn]
  * asks for the phone to be turned. [hasPicture] says whether the stream has shown one since it was opened.
  * [videoModifier] goes on the place for the picture. [insets] are the parts at the top of an upright phone that the
- * system draws on, also while it has hidden what it draws there, so that nothing moves as the phone turns. [chat] goes
- * under the channel, as long as the phone is upright.
+ * system draws on, also while it has hidden what it X
  *
  * Unless it [isActive] it is on the way back to the lists. While the preview [isOnItsWay] the page has nothing in the
  * place of the video.
@@ -75,56 +82,106 @@ internal fun WatchScreen(
     isActive: Boolean = true,
     isOnItsWay: () -> Boolean = { false },
     insets: WindowInsets = WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout),
-    chat: @Composable () -> Unit = {},
+    chat: ShownChat? = null,
 ) {
     val stream = state.stream ?: return
     BackHandler(isActive) { onIntent(WatchIntent.Close) }
     BoxWithConstraints(modifier.fillMaxSize().background(Tokens.color.background)) {
         // From the size of the page itself, so that everything turns in the same frame as the window.
-        if (constraints.maxWidth > constraints.maxHeight) {
-            if (isActive) FullScreen()
-            Picture(state, onIntent, hasPicture, isOnItsWay, Modifier.fillMaxSize().then(videoModifier)) {
-                SidewaysPicture(stream, state, onIntent, onTurn = { onTurn(Way.UPRIGHT) }, now)
-            }
-        } else {
-            Column {
-                Box(Modifier.windowInsetsTopHeight(insets))
-                val picture = Modifier.fillMaxWidth().aspectRatio(WIDE).then(videoModifier)
-                Picture(state, onIntent, hasPicture, isOnItsWay, picture) {
-                    UprightPicture(stream, state, onIntent, onTurn = { onTurn(Way.SIDEWAYS) }, now)
+        val isSideways = constraints.maxWidth > constraints.maxHeight
+        val settings = chat?.settings?.collectAsStateWithLifecycle()?.value
+        val isHidden = settings == null || (isSideways && settings.sideways == SidewaysChat.HIDDEN)
+        // Read further in, so that new lines leave the page alone. A phone that turns stays connected.
+        val lines = if (isHidden) null else chat?.state?.collectAsStateWithLifecycle()
+        val list = rememberChatListState()
+        val shown =
+            chat?.let {
+                PageChat(settings, chat.onIntent) { room ->
+                    if (lines != null && settings != null) {
+                        PhoneChat(lines.value, settings, chat.onIntent, now, list = list, room = room)
+                    }
                 }
-                ChannelBar(stream, live = state.view != WatchView.WONT_PLAY && state.view != WatchView.ENDED)
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.color.surfaceHigh))
-                Box(Modifier.fillMaxWidth().weight(1f)) { chat() }
             }
+        val page = WatchPage(stream, state, onIntent, onTurn, hasPicture, isOnItsWay, now, videoModifier)
+        if (isSideways) {
+            if (isActive) FullScreen()
+            SidewaysPage(page, shown, maxWidth)
+        } else {
+            UprightPage(page, shown, insets)
         }
     }
+}
+
+/** What the page shows, for each way the phone can be held. */
+@Immutable
+internal class WatchPage(
+    val stream: Stream,
+    val state: WatchUiState,
+    val onIntent: (WatchIntent) -> Unit,
+    val onTurn: (Way) -> Unit,
+    val hasPicture: Boolean,
+    val isOnItsWay: () -> Boolean,
+    val now: () -> Instant,
+    val videoModifier: Modifier,
+)
+
+/** Chat for a place on the page. [settings] are null until they are known. */
+@Immutable
+internal class PageChat(
+    val settings: ChatSettings?,
+    val onIntent: (ChatIntent) -> Unit,
+    val content: @Composable (ChatRoom) -> Unit,
+)
+
+@Composable
+private fun UprightPage(
+    page: WatchPage,
+    chat: PageChat?,
+    insets: WindowInsets,
+) = Column {
+    val view = page.state.view
+    Box(Modifier.windowInsetsTopHeight(insets))
+    Picture(page, Modifier.fillMaxWidth().aspectRatio(WIDE)) {
+        UprightPicture(page.stream, page.state, page.onIntent, onTurn = { page.onTurn(Way.SIDEWAYS) }, page.now)
+    }
+    ChannelBar(page.stream, live = view != WatchView.WONT_PLAY && view != WatchView.ENDED)
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Tokens.color.surfaceHigh))
+    Box(Modifier.fillMaxWidth().weight(1f)) { chat?.content?.invoke(ChatRoom.Under) }
 }
 
 /** Names for tests to find parts of the page by. */
 internal object WatchTags {
     const val BLANK = "blank"
     const val PREVIEW = "preview"
+    const val CHAT = "chat"
 }
 
-/** The place of the picture with [over] on it. A tap shows or hides the controls, a swipe down leaves. */
+/**
+ * The place of the picture with [over] on it. A tap shows or hides the controls, two taps do [onDoubleTap], a swipe
+ * down leaves. The video itself may have less room, with [videoModifier].
+ */
 @Composable
-private fun Picture(
-    state: WatchUiState,
-    onIntent: (WatchIntent) -> Unit,
-    hasPicture: Boolean,
-    isOnItsWay: () -> Boolean,
+internal fun Picture(
+    page: WatchPage,
     modifier: Modifier = Modifier,
+    videoModifier: Modifier = Modifier,
+    onDoubleTap: (() -> Unit)? = null,
     over: @Composable BoxScope.() -> Unit,
 ) {
-    val send by rememberUpdatedState(onIntent)
+    val state = page.state
+    val send by rememberUpdatedState(page.onIntent)
+    val twice by rememberUpdatedState(onDoubleTap)
     val name = stringResource(CommonR.string.video)
     val change = stringResource(if (state.controls) R.string.controls_hide else R.string.controls_show)
     Box(
         modifier
             .semantics { isTraversalGroup = true }
-            .pointerInput(Unit) { detectTapGestures { send(WatchIntent.Tap) } }
-            .pointerInput(Unit) {
+            // Where two taps mean something, one has to wait for the other.
+            .pointerInput(onDoubleTap == null) {
+                detectTapGestures(
+                    onDoubleTap = if (twice == null) null else ({ twice?.invoke() }),
+                ) { send(WatchIntent.Tap) }
+            }.pointerInput(Unit) {
                 var down = 0f
                 detectVerticalDragGestures(
                     onDragStart = { down = 0f },
@@ -145,7 +202,9 @@ private fun Picture(
                 }
             },
         )
-        Backdrop(state, hasPicture, Modifier.graphicsLayer { alpha = if (isOnItsWay()) 0f else 1f })
+        Box(Modifier.matchParentSize().then(videoModifier).then(page.videoModifier)) {
+            Backdrop(state, page.hasPicture, Modifier.graphicsLayer { alpha = if (page.isOnItsWay()) 0f else 1f })
+        }
         OnVideo { over() }
     }
 }

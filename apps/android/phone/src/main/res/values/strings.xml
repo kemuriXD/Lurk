@@ -23,6 +23,8 @@
     </plurals>
     <string name="chat_sign_in">Sign in to chat</string>
     <string name="chat_settings">Chat settings</string>
+    <string name="chat_over">Chat over the video</string>
+    <string name="chat_width">Width of chat</string>
     <string name="chat_notice_open">Show all of it</string>
     <string name="chat_notice_close">Show less</string>
     <string name="chat_notice_hide">Hide</string>
