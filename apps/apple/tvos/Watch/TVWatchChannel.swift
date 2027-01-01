@@ -29,7 +29,7 @@ struct TVWatchChannel: View {
     private var name: some View {
         HStack(spacing: CGFloat(9).onTV) {
             Text(channel.name).textStyle(Tokens.Text.TV.watching).foregroundStyle(colors.onVideo)
-            PlatformBadge(service: channel.service, side: CGFloat(15).onTV)
+            PlatformLogo(service: channel.service, side: CGFloat(18).onTV)
             HStack(spacing: CGFloat(8).onTV) {
                 LiveDot(moving: true, side: CGFloat(7).onTV)
                 Text(channel.viewers)

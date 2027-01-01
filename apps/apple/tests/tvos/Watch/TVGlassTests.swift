@@ -55,6 +55,7 @@ struct TVGlassTests {
         let isDrawn = look == nil
         let paused = try await brightness(behind, over: .white, look: look, picture: isDrawn ? "WS-white" : nil)
         check(paused, "name", CGRect(x: 100, y: 30, width: 90, height: 27))
+        check(paused, "logo", CGRect(x: 206, y: 34, width: 32, height: 20), atLeast: 3)
         check(paused, "viewers", CGRect(x: 252, y: 34, width: 30, height: 18))
         check(paused, "title", CGRect(x: 100, y: 60, width: 192, height: 20))
         check(paused, "time", CGRect(x: 850, y: 37, width: 50, height: 20))

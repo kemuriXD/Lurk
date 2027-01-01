@@ -35,7 +35,7 @@ struct TVSpotlight: View {
     /// Only the message fades. Around the whole page, the rows would lose a press right after it has opened.
     private var message: some View {
         ZStack {
-            ServiceMessage(failed: page.failed, top: 20, focus: focus) { page.tryAgain() }
+            ServiceMessage(failed: page.failed, top: 17, focus: focus) { page.tryAgain() }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: page.failed)
     }

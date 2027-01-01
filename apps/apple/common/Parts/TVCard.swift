@@ -69,7 +69,7 @@ struct TVCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: CGFloat(6).onTV) {
                 Text(row.name).textStyle(Tokens.Text.TV.name).foregroundStyle(colors.text)
-                PlatformBadge(service: row.service, side: CGFloat(14).onTV)
+                PlatformLogo(service: row.service, side: CGFloat(18).onTV)
             }
             .frame(height: CGFloat(19).onTV)
             Text(row.category ?? "")

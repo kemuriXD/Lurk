@@ -49,7 +49,15 @@ struct VideoGlassTests {
         let isSideways = size.width > size.height
         try check(["3:46:12", "Back to live"], in: page, atLeast: 4.5)
         try check(["Play", "Close stream", isSideways ? "Exit full screen" : "Full screen"], in: page, atLeast: 3)
-        if isSideways { try check([page.labels()[2]], in: page, atLeast: 4.5) }
+        if isSideways {
+            try check([page.labels()[2]], in: page, atLeast: 4.5)
+            let picture = page.screen.image()
+            let logo = try #require(picture.points(in: .twitchOnDark).frame)
+            #expect(abs(logo.height - 18) <= 1.5)
+            let contrast = try Brightness(picture).contrast(in: logo.insetBy(dx: -6, dy: 0))
+            print("contrast logo: \(contrast)")
+            #expect(contrast >= 3)
+        }
         if PictureSystem.isThisOne, look == nil {
             page.screen.compare(isSideways ? "IS-white" : "I339-white", testName: "readableOnWhite")
         }

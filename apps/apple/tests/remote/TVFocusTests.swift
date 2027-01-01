@@ -142,7 +142,7 @@ final class TVFocusTests: XCTestCase {
 
     func testTryAgainIsAboveEveryColumnAndTheMessageLeavesTheFocusOnTheFirstCard() {
         let remote = Remote("oneDown", on: card(0))
-        remote.expectTop(of: card(0), at: 264)
+        remote.expectTop(of: card(0), at: 288)
         for index in [0, 1, 3] {
             if index > 0 { remote.press(.right, to: card(index)) }
             remote.press(.up, to: "try again")
