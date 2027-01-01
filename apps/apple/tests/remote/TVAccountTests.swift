@@ -5,27 +5,29 @@ import XCTest
 final class TVAccountTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false }
 
-    /// On a screen with two points to each of the drawing, where the menu begins at 36.
-    func testSignInIsABoxAsWideAsTheMenuWithItsPictureInTheCorner() throws {
+    /// The row that has the focus is the white one.
+    func testSignInIsAsLargeAsARowAndInLineWithIt() throws {
         guard #available(tvOS 27, *) else { throw XCTSkip("The menu has no room for it") }
         let remote = Remote("channels", on: card(0))
         remote.press(.menu, toMenu: "Browse")
         // It still grows when the focus is already there.
-        var found: Box?
+        var found: [Box] = []
         XCTAssert(
             remote.wait {
                 let before = found
-                found = frames(in: remote).flatMap { _ in box(in: remote) }
-                return found != nil && found == before
+                found = boxes(in: remote)
+                return found.count == 2 && found == before
             })
-        let box = try XCTUnwrap(found)
-        XCTAssertEqual(box.left, 52, accuracy: 2)
-        XCTAssertEqual(box.right, 376, accuracy: 2)
-        XCTAssertEqual(box.top, 52, accuracy: 2)
-        XCTAssertEqual(box.bottom, 148, accuracy: 2)
-        XCTAssertEqual(box.picture, box.left + 16, accuracy: 2)
-        // The letter has some room of its own before it.
-        XCTAssertEqual(box.name, box.left + 104 + 6, accuracy: 3)
+        let (box, row) = try (XCTUnwrap(found.first), XCTUnwrap(found.last))
+        XCTAssertEqual(box.left, row.left, accuracy: 1)
+        XCTAssertEqual(box.right, row.right, accuracy: 1)
+        // The white ends softly.
+        XCTAssertEqual(box.bottom - box.top, row.bottom - row.top, accuracy: 2)
+        XCTAssertEqual(box.corner, row.corner, accuracy: 2)
+        XCTAssertEqual(box.picture, row.picture, accuracy: 4)
+        XCTAssertEqual(box.name, row.name, accuracy: 2)
+        // Three steps of 86.
+        XCTAssertEqual(row.top - box.top, 258, accuracy: 2)
     }
 
     /// White for the focus, and grey for the current page right below it.
@@ -53,21 +55,26 @@ final class TVAccountTests: XCTestCase {
         let right: Int
         let top: Int
         let bottom: Int
+        /// How far in its side is, 4 below its upper edge.
+        let corner: Int
         /// Where the picture and the name begin.
         let picture: Int
         let name: Int
     }
 
-    private func box(in remote: Remote) -> Box? {
-        guard let seen = Pixels(remote.app.screenshot().image) else { return nil }
-        // Left of the picture, between it and the name, and right of the name.
-        let before = seen.across(from: 60, at: 100)
-        let between = seen.across(from: 142, at: 100)
-        let after = seen.across(from: 320, at: 100)
-        let high = seen.down(from: 100, at: 320)
-        return Box(
-            left: before.lowerBound, right: after.upperBound + 1, top: high.lowerBound, bottom: high.upperBound + 1,
-            picture: before.upperBound + 1, name: between.upperBound + 1)
+    /// The account and the white row.
+    private func boxes(in remote: Remote) -> [Box] {
+        guard let rows = frames(in: remote), let seen = Pixels(remote.app.screenshot().image) else { return [] }
+        return [rows[0], rows[3]].map { row in
+            let middle = Int(row.midY)
+            let high = seen.down(from: middle, at: 320)
+            let sides = seen.across(from: 320, at: middle)
+            return Box(
+                left: seen.across(from: 60, at: middle).lowerBound, right: sides.upperBound, top: high.lowerBound,
+                bottom: high.upperBound, corner: seen.across(from: 320, at: high.lowerBound + 4).lowerBound,
+                picture: seen.start(in: 66..<104, lines: high, ground: 320),
+                name: seen.start(in: 110..<160, lines: high, ground: 320))
+        }
     }
 
     /// Where the first letter of each row begins, and how much there is between the white and the grey one.

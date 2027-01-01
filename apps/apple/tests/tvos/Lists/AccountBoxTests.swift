@@ -15,9 +15,9 @@ struct AccountBoxTests {
         let above = try #require(focused.whiteDown(at: 300, in: 0..<60))
         #expect(abs(above.lowerBound - 35) <= 1 && above.upperBound == 40)
         let below = try #require(focused.whiteDown(at: 300, in: 60..<200))
-        #expect(below.lowerBound == 136 && abs(below.upperBound - 141) <= 1)
+        #expect(below.lowerBound == 114 && abs(below.upperBound - 119) <= 1)
         #expect(!focused.isWhite(at: CGPoint(x: 300, y: 42)))
-        #expect(!focused.isWhite(at: CGPoint(x: 300, y: 100)))
+        #expect(!focused.isWhite(at: CGPoint(x: 300, y: 77)))
     }
 
     private func brightness(isFocused: Bool) throws -> Brightness {

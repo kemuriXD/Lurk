@@ -29,11 +29,11 @@ private struct MenuTop: ViewModifier {
     func body(content: Content) -> some View {
         if #available(tvOS 27, *) {
             content.tabViewSidebarHeader {
-                // 8 from the edges of the menu. The system keeps more room than this on all sides.
+                // In the place of one more row above the others. The system keeps more room than this on all sides.
                 AccountBox()
-                    .padding(.horizontal, CGFloat(-1).onTV)
+                    .padding(.horizontal, CGFloat(-2).onTV)
                     .padding(.top, CGFloat(-1.5).onTV)
-                    .padding(.bottom, CGFloat(-16.5).onTV)
+                    .padding(.bottom, CGFloat(-23).onTV)
             }
             .environment(\.defaultMinListRowHeight, CGFloat(38).onTV)
         } else {
@@ -42,33 +42,31 @@ private struct MenuTop: ViewModifier {
     }
 }
 
-/// The box at the top of the menu. Unlike the system's rows it keeps its colours with the focus and gets a line around
-/// it.
+/// The box at the top of the menu, as large as a row of the system that has the focus, with its icon and its name in
+/// the same places. Unlike those it keeps its colours with the focus and gets a line around it.
 struct AccountBox: View {
     var isFocused = false
     @Environment(\.colors) private var colors
 
-    private static let corner = CGFloat(18).onTV
+    private static let height = CGFloat(37).onTV
     private static let line = CGFloat(2.5).onTV
 
     var body: some View {
-        HStack(spacing: CGFloat(12).onTV) {
-            Icon(name: .person, side: CGFloat(18).onTV)
-                .frame(width: CGFloat(32).onTV, height: CGFloat(32).onTV)
-                .background(.white.opacity(0.12), in: Circle())
+        HStack(spacing: CGFloat(7.75).onTV) {
+            Icon(name: .person, side: CGFloat(17.25).onTV)
             Text("Sign in")
-                .textStyle(TextToken(size: 16, weight: .medium, line: nil, tracking: 0))
+                .font(.system(size: 25, weight: .medium))
                 .lineLimit(1)
                 .later(.signIn)
         }
         .foregroundStyle(colors.text)
-        .padding(.leading, CGFloat(8).onTV)
+        .padding(.leading, CGFloat(9.875).onTV)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: CGFloat(48).onTV)
-        .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: Self.corner))
+        .frame(height: Self.height)
+        .background(.white.opacity(0.09), in: Capsule(style: .continuous))
         .overlay {
             if isFocused {
-                RoundedRectangle(cornerRadius: Self.corner + Self.line)
+                Capsule(style: .continuous)
                     .strokeBorder(colors.text, lineWidth: Self.line)
                     .padding(-Self.line)
             }

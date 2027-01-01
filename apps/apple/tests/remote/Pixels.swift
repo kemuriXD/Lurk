@@ -44,6 +44,12 @@ struct Pixels {
         }
     }
 
+    /// The first of `columns` where something in `lines` differs from the ground in the column `ground`.
+    func start(in columns: Range<Int>, lines: ClosedRange<Int>, ground: Int) -> Int {
+        let inner = lines.lowerBound + 14...lines.upperBound - 14
+        return columns.first { column in inner.contains { abs(self[column, $0] - self[ground, $0]) > 50 } } ?? 0
+    }
+
     /// The lines between a white row and the grey one below it, from the middle of each.
     func room(at column: Int, from white: Int, to grey: Int) -> Int? {
         guard self[column, white] > 200, self[column, grey] < 100,
