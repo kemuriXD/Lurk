@@ -2,8 +2,10 @@ package io.github.kemurixd.lurk.apple
 
 import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.core.model.ChatHighlight
+import io.github.kemurixd.lurk.core.model.ChatPlace
 import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.core.model.ChatSize
+import io.github.kemurixd.lurk.core.model.ChatWidth
 import io.github.kemurixd.lurk.core.model.Paint
 import io.github.kemurixd.lurk.feature.chat.ChatHistory
 import io.github.kemurixd.lurk.feature.chat.ChatNotice
@@ -50,6 +52,15 @@ fun emoteSizeOf(settings: ChatSettings): String = settings.emoteSize.name
 /** The name of where chat is on a phone held sideways, such as "BESIDE". */
 fun sidewaysOf(settings: ChatSettings): String = settings.sideways.name
 
+/** The name of where the box is on a TV, such as "TOP_RIGHT". */
+fun placeOf(settings: ChatSettings): String = settings.place.name
+
+/** The name of how wide the box is, such as "MEDIUM". */
+fun widthOf(settings: ChatSettings): String = settings.width.name
+
+/** The same for chat that is docked. */
+fun dockedWidthOf(settings: ChatSettings): String = settings.dockedWidth.name
+
 /** The names of the highlights that are on. */
 fun highlightsOf(settings: ChatSettings): List<String> = ChatHighlight.entries.filter(settings::isOn).map { it.name }
 
@@ -69,6 +80,12 @@ fun turnHighlight(
 fun chooseTextSize(name: String): ChatSettingsIntent = ChatSettingsIntent.SetTextSize(ChatSize.valueOf(name))
 
 fun chooseEmoteSize(name: String): ChatSettingsIntent = ChatSettingsIntent.SetEmoteSize(ChatSize.valueOf(name))
+
+fun choosePlace(name: String): ChatSettingsIntent = ChatSettingsIntent.SetPlace(ChatPlace.valueOf(name))
+
+fun chooseWidth(name: String): ChatSettingsIntent = ChatSettingsIntent.SetWidth(ChatWidth.valueOf(name))
+
+fun chooseDockedWidth(name: String): ChatSettingsIntent = ChatSettingsIntent.SetDockedWidth(ChatWidth.valueOf(name))
 
 /** Takes back a [ChatPersonIntent.Hide] in the chat of [channel]. */
 fun showAgain(
