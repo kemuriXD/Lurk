@@ -33,9 +33,6 @@ struct ChatRowModel: Identifiable {
         action = row.action
         self.row = row
     }
-
-    /// What turns off rows like this one. nil when nothing does.
-    var highlight: ChatSwitch? { apple.switchOf(row: row).flatMap(ChatSwitch.init) }
 }
 
 /// Why a row stands out. The names are those of the core's `HighlightType`.

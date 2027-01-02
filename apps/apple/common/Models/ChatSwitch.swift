@@ -1,3 +1,5 @@
+import LurkShared
+
 /// What can stand out in a chat or not. The names are those of the core's `ChatHighlight`, in the same order.
 enum ChatSwitch: String, CaseIterable {
     case yourName = "YOUR_NAME"
@@ -71,4 +73,9 @@ enum ChatSwitch: String, CaseIterable {
         case .chatMoving: .move
         }
     }
+}
+
+extension ChatRowModel {
+    /// What turns off rows like this one. nil when nothing does.
+    var highlight: ChatSwitch? { apple.switchOf(row: row).flatMap(ChatSwitch.init) }
 }
