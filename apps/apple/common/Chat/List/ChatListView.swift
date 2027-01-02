@@ -217,7 +217,7 @@ final class ChatListView: UIView {
     private func anchor(in new: [ChatRowDrawing]) -> Anchor? {
         guard !following.isOn else { return nil }
         let ids = Set(new.map(\.model.id))
-        let first = places.first(below: list.contentOffset.y)
+        let first = places.firstShown(from: list.contentOffset.y)
         guard let index = (first..<rows.count).first(where: { ids.contains(rows[$0].model.id) }) else { return nil }
         return Anchor(id: rows[index].model.id, from: places.tops[index] - list.contentOffset.y)
     }

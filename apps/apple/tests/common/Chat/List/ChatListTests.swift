@@ -68,8 +68,10 @@ struct ChatListTests {
     }
 
     private var onScreen: [ChatCell] {
-        view.list.visibleCells.compactMap { $0 as? ChatCell }.filter { $0.frame.intersects(view.list.bounds) }
-            .sorted { $0.frame.minY < $1.frame.minY }
+        view.list.visibleCells.compactMap { $0 as? ChatCell }.filter {
+            !$0.isHidden && $0.frame.intersects(view.list.bounds)
+        }
+        .sorted { $0.frame.minY < $1.frame.minY }
     }
 
     @Test func aFewRowsStandAtTheBottom() async throws {
@@ -87,6 +89,19 @@ struct ChatListTests {
         #expect(onScreen.last?.row?.model.id == "m59")
         #expect(told.following == ChatFollowing())
     }
+
+    #if os(tvOS)
+        /// Nobody can scroll there, so half a message would stay half a message.
+        @Test func theOldestRowIsLeftOutWhenItDoesNotFit() async {
+            func text(_ index: Int) -> String { String(repeating: "a word ", count: index * 7 % 23 + 1) }
+            for count in 40..<60 {
+                await show(models(0..<count, text: text))
+                #expect(atEnd)
+                #expect(onScreen.allSatisfy { $0.frame.minY > view.list.contentOffset.y - 1 })
+                #expect(onScreen.count > 2)
+            }
+        }
+    #endif
 
     @Test func aThousandAtOnceAreThereInOneStep() async {
         await show(models(0..<1000))

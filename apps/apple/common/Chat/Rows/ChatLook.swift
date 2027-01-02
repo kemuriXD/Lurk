@@ -36,14 +36,19 @@ struct ChatLook: Equatable {
     /// Emotes the viewer has asked to see, by their `id`.
     var revealed: Set<String> = []
 
-    /// Apple TV draws on twice as many points as the measures are written for, and its text is smaller to begin with.
+    /// Apple TV draws on twice as many points as the measures are written for, and its rows stand a little closer.
     #if os(tvOS)
         static let unit: CGFloat = 2
-        static let usualText: CGFloat = 14
+        static let gap: CGFloat = 14
     #else
         static let unit: CGFloat = 1
-        static let usualText: CGFloat = 16
+        static let gap: CGFloat = 15
     #endif
+}
+
+extension CGFloat {
+    /// A measure of a drawing of chat in points.
+    var inChat: CGFloat { self * ChatLook.unit }
 }
 
 /// The fonts, colours and measures of a look, made once for all rows. `width` is that of a row.
@@ -62,7 +67,7 @@ final class ChatTools {
     let emote: CGFloat
     let badge: CGFloat
 
-    let gap = 15 * ChatLook.unit
+    let gap = ChatLook.gap * ChatLook.unit
     let betweenLines = 2 * ChatLook.unit
     let cardPad = 12 * ChatLook.unit
     let cardGap = 8 * ChatLook.unit
@@ -84,7 +89,7 @@ final class ChatTools {
         func font(_ size: CGFloat, _ weight: String) -> UIFont {
             UIFont(name: "Geist-\(weight)", size: size) ?? .systemFont(ofSize: size)
         }
-        let usual = ChatLook.usualText
+        let usual: CGFloat = 16
         text = font(usual * grown, "Regular")
         name = font(usual * grown, "SemiBold")
         head = font((usual - 2) * grown, "SemiBold")

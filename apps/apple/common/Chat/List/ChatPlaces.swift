@@ -54,6 +54,21 @@ final class ChatPlaces: UICollectionViewLayout {
         return low
     }
 
+    /// The first row on screen when the list starts at `line`. On Apple TV the oldest one is left out if it doesn't fit
+    /// whole, unless it is all there is.
+    func firstShown(from line: CGFloat) -> Int {
+        let first = first(below: line)
+        #if os(tvOS)
+            if first < heights.count - 1, tops[first] < line - 0.5 { return first + 1 }
+        #endif
+        return first
+    }
+
+    #if os(tvOS)
+        /// Which row is left out depends on where the list stands.
+        override func shouldInvalidateLayout(forBoundsChange _: CGRect) -> Bool { true }
+    #endif
+
     override func targetContentOffset(forProposedContentOffset offset: CGPoint) -> CGPoint {
         target.map { CGPoint(x: 0, y: $0) } ?? offset
     }
@@ -66,10 +81,7 @@ final class ChatPlaces: UICollectionViewLayout {
         guard path.item < heights.count else { return nil }
         let place = UICollectionViewLayoutAttributes(forCellWith: path)
         place.frame = frame(path.item)
-        #if os(tvOS)
-            // The oldest row that doesn't fit whole is left out.
-            place.isHidden = place.frame.minY < (collectionView?.contentOffset.y ?? 0) - 0.5
-        #endif
+        place.isHidden = path.item < firstShown(from: collectionView?.contentOffset.y ?? 0)
         return place
     }
 
