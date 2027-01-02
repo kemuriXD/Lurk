@@ -72,6 +72,7 @@ struct ChatChoices: Equatable {
         place = Place(rawValue: apple.placeOf(settings: settings)) ?? .right
         spot = CGPoint(x: CGFloat(settings.spot.x), y: CGFloat(settings.spot.y))
         isDocked = settings.docked
+        isDockedOver = settings.dockedOver
         messages = Int(settings.messages)
         width = Width(rawValue: apple.widthOf(settings: settings)) ?? .medium
         dockedWidth = Width(rawValue: apple.dockedWidthOf(settings: settings)) ?? .medium
@@ -94,6 +95,7 @@ enum ChatChoice: Equatable {
     case place(ChatChoices.Place)
     case spot(CGPoint)
     case docked
+    case dockedOver(Bool)
     case messages(Int)
     case width(ChatChoices.Width)
     case dockedWidth(ChatChoices.Width)
@@ -114,6 +116,7 @@ enum ChatChoice: Equatable {
         case let .place(place): apple.choosePlace(name: place.rawValue)
         case let .spot(spot): Intent.PutAt(spot: Lurk.core.model.ChatSpot(x: Float(spot.x), y: Float(spot.y)))
         case .docked: Intent.SetDocked(on: true)
+        case let .dockedOver(isOn): Intent.SetDockedOver(on: isOn)
         case let .messages(count): Intent.SetMessages(count: Int32(count))
         case let .width(width): apple.chooseWidth(name: width.rawValue)
         case let .dockedWidth(width): apple.chooseDockedWidth(name: width.rawValue)

@@ -62,7 +62,10 @@ extension ChatChoices {
         case .settings:
             // Beside the picture there is nothing behind chat that could be seen.
             let ground: [TVChatRow] = pictureBeside == nil ? [.background, .frosted] : []
-            return [isDocked ? [.position, .width] : [.position, .messages, .width], ground + [.text, .highlights]]
+            return [
+                isDocked ? [.position, .overVideo, .width] : [.position, .messages, .width],
+                ground + [.text, .highlights],
+            ]
         case .position:
             return [[.docked], Place.allCases.filter { $0 != .free }.map(TVChatRow.place), [.byHand]]
         case .background:
@@ -105,6 +108,7 @@ extension ChatChoices {
         switch row {
         case .frosted: [.frosted(!isFrosted)]
         case .docked: [.docked]
+        case .overVideo: [.dockedOver(!isDockedOver)]
         case let .place(next):
             [.place(next)]
                 + (next.usualMessages == place.usualMessages ? [] : next.usualMessages.map { [.messages($0)] } ?? [])

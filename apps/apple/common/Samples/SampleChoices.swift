@@ -16,6 +16,7 @@
         var place = Model.ChatPlace.RIGHT
         var spot = Model.ChatSpot(x: 1, y: 0)
         var isDocked = false
+        var isDockedOver = false
         var messages: Int32 = 10
         var width = Model.ChatWidth.MEDIUM
         var dockedWidth = Model.ChatWidth.MEDIUM
@@ -26,7 +27,8 @@
             Model.ChatSettings(
                 textSize: text, emoteSize: emotes, showTimes: showsTimes, blurSensitive: true, blurUnlisted: false,
                 background: background, frosted: isFrosted, place: place, spot: spot,
-                docked: isDocked, messages: messages, width: width, dockedWidth: dockedWidth, sideways: sideways,
+                docked: isDocked, dockedOver: isDockedOver, messages: messages, width: width, dockedWidth: dockedWidth,
+                sideways: sideways,
                 sidewaysWidth: sidewaysWidth, highlights: highlights)
         }
 
@@ -58,6 +60,7 @@
                 spot = change.spot
                 isDocked = false
             case let change as Intent.SetDocked: isDocked = change.on
+            case let change as Intent.SetDockedOver: isDockedOver = change.on
             case let change as Intent.SetMessages: messages = change.count
             case let change as Intent.SetWidth: width = change.width
             case let change as Intent.SetDockedWidth: dockedWidth = change.width

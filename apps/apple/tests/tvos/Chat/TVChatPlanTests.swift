@@ -119,7 +119,16 @@ struct TVChatPlanTests {
             rows(choices(), .settings) == [
                 [.position, .messages, .width], [.background, .frosted, .text, .highlights],
             ])
-        #expect(rows(choices { $0.isDocked = true }, .settings) == [[.position, .width], [.text, .highlights]])
+        #expect(
+            rows(choices { $0.isDocked = true }, .settings) == [
+                [.position, .overVideo, .width], [.text, .highlights],
+            ])
+        let over = choices {
+            $0.isDocked = true
+            $0.isDockedOver = true
+        }
+        #expect(rows(over, .settings)[1] == [.background, .frosted, .text, .highlights])
+        #expect(over.choose(.overVideo) == [.dockedOver(false)])
         #expect(rows(choices(), .position).map(\.count) == [1, 7, 1])
         #expect(
             rows(choices(), .highlights) == [

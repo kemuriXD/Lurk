@@ -119,6 +119,15 @@ struct TVChatPictures {
         try await picture(said, "W97-narrow", controls: true, choices: Self.docked(.NARROW)) { $0.chat.opens(.size) }
     }
 
+    @Test func overThePicture() async throws {
+        var over = Self.docked()
+        over.isDockedOver = true
+        let said = Sample.state(Self.usual)
+        try await picture(said, "W93-over", choices: over)
+        try await picture(said, "over-controls", controls: true, on: .chat, choices: over)
+        try await picture(said, "W94-over-settings", controls: true, choices: over) { $0.chat.opens() }
+    }
+
     @Test func settings() async throws {
         let said = Sample.state(Self.usual)
         try await picture(said, "W42-settings", controls: true) { $0.chat.opens() }

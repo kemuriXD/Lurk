@@ -70,6 +70,7 @@
                 let words = Self.settings["LURK_BOX"]?.split(separator: ",").map(String.init) ?? []
                 chat.choose(.frosted(!words.contains("clear")))
                 if words.contains("docked") { chat.choose(.docked) }
+                if words.contains("over") { [.docked, .dockedOver(true)].forEach(chat.choose) }
                 if words.contains("wide") { [.width(.wide), .dockedWidth(.wide)].forEach(chat.choose) }
             }
         #endif
