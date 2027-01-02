@@ -125,6 +125,55 @@ class ChatTapTest {
         assertEquals(List<ChatTap>(2) { ChatTap.Held(row) }, tapped)
     }
 
+    private fun finger(
+        action: Int,
+        y: Float = 390f,
+    ) {
+        val at = SystemClock.uptimeMillis()
+        list.dispatchTouchEvent(MotionEvent.obtain(at, at, action, 70f, y, 0))
+    }
+
+    private val last: String
+        get() = list.getChildAt(list.childCount - 1).createAccessibilityNodeInfo().text.toString()
+
+    @Test
+    fun `lines that come under a resting finger wait until it is gone`() {
+        val rows = (1..40).map { message(it) }
+        list.show(rows.take(30), style)
+        settle()
+
+        finger(MotionEvent.ACTION_DOWN)
+        (31..40).forEach { count ->
+            list.show(rows.take(count), style)
+            settle()
+            finger(MotionEvent.ACTION_MOVE, y = 391f)
+        }
+        settle()
+        assertEquals(listOf<ChatTap>(ChatTap.Held(rows[29])), tapped)
+
+        finger(MotionEvent.ACTION_UP)
+        settle()
+        assertEquals("pinto: message 40", last)
+    }
+
+    @Test
+    fun `lines still come while somebody drags`() {
+        val rows = (1..40).map { message(it) }
+        list.show(rows.take(30), style)
+        settle()
+        var unseen = 0
+        list.onPlace = { _, count -> unseen = count }
+
+        finger(MotionEvent.ACTION_DOWN, y = 100f)
+        finger(MotionEvent.ACTION_MOVE, y = 200f)
+        finger(MotionEvent.ACTION_MOVE, y = 300f)
+        list.show(rows, style)
+        settle()
+
+        assertEquals(10, unseen)
+        finger(MotionEvent.ACTION_UP, y = 300f)
+    }
+
     @Test
     fun `a quiet line about the chat can't be held`() {
         show(ChatRow("1", ChatRowKind.LINE, null, null, emptyList(), heading = "cup was timed out"))

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Trace
 import android.util.LruCache
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -19,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -76,6 +78,9 @@ internal class ChatListView(
     private val rows = Rows()
     private val lines = LinearLayoutManager(context).apply { stackFromEnd = true }
     private val asked = MutableStateFlow<Asked?>(null)
+
+    /** Under a finger that doesn't scroll. New lines wait for it, or what it is on would move away before it is held. */
+    private val isUnderFinger = MutableStateFlow(false)
     private var scope: CoroutineScope? = null
     private val fast = FAST * resources.displayMetrics.density
 
@@ -131,13 +136,19 @@ internal class ChatListView(
         super.onAttachedToWindow()
         scope =
             CoroutineScope(main).also {
-                it.launch { asked.filterNotNull().collect { asked -> if (asked.width > 0) layOut(asked) } }
+                it.launch {
+                    asked.filterNotNull().collect {
+                        isUnderFinger.first { isIt -> !isIt }
+                        asked.value?.let { newest -> if (newest.width > 0) layOut(newest) }
+                    }
+                }
             }
     }
 
     override fun onDetachedFromWindow() {
         scope?.cancel()
         scope = null
+        isUnderFinger.value = false
         super.onDetachedFromWindow()
     }
 
@@ -236,7 +247,15 @@ internal class ChatListView(
     }
 
     override fun onScrollStateChanged(state: Int) {
-        if (state == SCROLL_STATE_IDLE) clock.isHeld = false
+        if (state == SCROLL_STATE_IDLE) clock.isHeld = false else isUnderFinger.value = false
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) isUnderFinger.value = canBeTapped
+        return super.dispatchTouchEvent(event).also {
+            val isGone = event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL
+            if (isGone) isUnderFinger.value = false
+        }
     }
 
     override fun onLayout(
