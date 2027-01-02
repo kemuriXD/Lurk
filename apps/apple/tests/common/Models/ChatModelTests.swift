@@ -93,8 +93,8 @@ struct ChatModelTests {
                 Lurk.core.model.ChatSettings(
                     textSize: .LARGEST, emoteSize: .SMALL, showTimes: true, blurSensitive: false, blurUnlisted: true,
                     background: 70, frosted: true, place: .RIGHT, spot: Lurk.core.model.ChatSpot(x: 1, y: 0),
-                    docked: false, messages: 10, width: .MEDIUM, dockedWidth: .MEDIUM, sideways: .BESIDE,
-                    sidewaysWidth: nil, highlights: [:]))
+                    docked: false, dockedOver: false, messages: 10, width: .MEDIUM, dockedWidth: .MEDIUM,
+                    sideways: .BESIDE, sidewaysWidth: nil, highlights: [:]))
             await settle(until: { chat.look.showsTimes })
             #expect(chat.look.text == .largest && chat.look.emotes == .small)
             #expect(!chat.look.blursSensitive && chat.look.blursUnlisted)
