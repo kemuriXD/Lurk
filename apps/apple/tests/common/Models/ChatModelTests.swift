@@ -61,6 +61,32 @@ struct ChatModelTests {
         }
     }
 
+    @Test func whatIsStillBeingCopiedWhenAStreamOpensIsDropped() async throws {
+        await followed {
+            let many = (0..<1000).map { message("\($0)") }
+            feed.push(Sample.state(many, login: "one"))
+            // Until the model has it, which is before it is copied.
+            await settle(until: { chat.isCopying })
+            chat.opens()
+            await settle(until: { !chat.isCopying })
+            #expect(chat.snapshot == ChatSnapshot() && chat.rows.isEmpty)
+            feed.push(Sample.state([message("1")], login: "two"))
+            await settle(until: { chat.hasRows })
+            #expect(chat.rows.map(\.id) == ["1"])
+        }
+    }
+
+    @Test func ofManyStatesTheLastOneStays() async throws {
+        await followed {
+            let many = (0..<1000).map { message("\($0)") }
+            for count in stride(from: 100, through: 1000, by: 100) {
+                feed.push(Sample.state(Array(many.prefix(count)), count == 1000 ? .RECONNECTING : .CONNECTED))
+            }
+            await settle(until: { chat.snapshot.connection == .reconnecting })
+            #expect(chat.rows.count == 1000)
+        }
+    }
+
     @Test func theViewersChoicesAreInTheLook() async throws {
         await followed {
             feed.push(

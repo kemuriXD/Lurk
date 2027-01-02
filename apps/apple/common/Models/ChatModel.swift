@@ -35,6 +35,11 @@ final class ChatModel {
     @ObservationIgnored let clock: EmoteClock
     @ObservationIgnored private let feed: any ChatFeed
     @ObservationIgnored private var copies = ChatRows()
+    /// The newest state that hasn't been copied yet.
+    @ObservationIgnored private var waiting: Lurk.feature.chat.ChatUiState?
+    @ObservationIgnored private(set) var isCopying = false
+    /// Goes up when a stream opens. What was copied for an earlier one is late then.
+    @ObservationIgnored private var opening = 0
     @ObservationIgnored private var forgetting: Task<Void, Never>?
 
     init(feed: any ChatFeed, clock: EmoteClock? = nil) {
@@ -62,19 +67,56 @@ final class ChatModel {
         if ground != self.ground { self.ground = ground }
     }
 
+    /// A state as plain values.
+    private struct Copied: @unchecked Sendable {
+        let snapshot: ChatSnapshot
+        let rows: ChatRows
+        let hasChanged: Bool
+    }
+
+    /// Copies a state away from the main thread: now and then a thousand rows change at once. What comes meanwhile
+    /// waits, and only the last of it counts.
     private func take(_ state: Lurk.feature.chat.ChatUiState) {
-        let next = ChatSnapshot(state)
-        if next.channel != snapshot.channel { forget() }
+        waiting = state
+        guard !isCopying else { return }
+        isCopying = true
+        Task {
+            while let state = waiting {
+                waiting = nil
+                let opening = opening
+                let copied = await Self.copy(state, copies)
+                if opening == self.opening { take(copied) }
+            }
+            isCopying = false
+        }
+    }
+
+    nonisolated private static func copy(
+        _ state: Lurk.feature.chat.ChatUiState, _ copies: ChatRows
+    ) async -> Copied {
+        var rows = copies
+        let count = rows.models.count
+        let changed = rows.show(state.rows)
+        return Copied(
+            snapshot: ChatSnapshot(state), rows: rows, hasChanged: changed > 0 || rows.models.count != count)
+    }
+
+    private func take(_ copied: Copied) {
+        let next = copied.snapshot
+        let isAnother = next.channel != snapshot.channel
+        if isAnother { forget() }
         if !next.sevenTvFails { hidesTrouble = false }
         if next != snapshot { snapshot = next }
-        let count = copies.models.count
-        guard copies.show(state.rows) > 0 || copies.models.count != count else { return }
+        guard copied.hasChanged || isAnother else { return }
+        copies = copied.rows
         rows = copies.models
         if hasRows == rows.isEmpty { hasRows = !rows.isEmpty }
     }
 
     /// A stream opens. Until the core has its chat, nothing of the last one shows.
     func opens() {
+        opening += 1
+        waiting = nil
         forget()
         snapshot = ChatSnapshot()
     }
