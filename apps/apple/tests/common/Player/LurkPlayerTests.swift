@@ -45,6 +45,23 @@ class PlayerStage {
         }
     }
 
+    /// The same for what has to last: it counts once it has been so for a whole moment without a break. How long it
+    /// takes until then is up to the machine.
+    func untilItStays(
+        _ what: String, _ location: SourceLocation = #_sourceLocation, _ met: @escaping () -> Bool
+    ) async throws {
+        var since: ContinuousClock.Instant?
+        try await until(what, location) {
+            guard met() else {
+                since = nil
+                return false
+            }
+            let from = since ?? .now
+            since = from
+            return from.duration(to: .now) > .milliseconds(1200)
+        }
+    }
+
     /// Long enough for something wrong to show itself.
     func aMoment() async throws { try await Task.sleep(for: .milliseconds(1200)) }
 }

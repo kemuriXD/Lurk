@@ -46,6 +46,9 @@ final class Broadcast: @unchecked Sendable {
         }
     }
 
+    /// More pieces while it is `stuck`, as when a channel gets going again bit by bit.
+    func addPieces(_ more: Int) { lock.withLock { frozenAt = frozenAt.map { min(12, $0 + more) } } }
+
     func playlist(_ address: String) async throws -> String? {
         while mood == .silent { try await Task.sleep(for: .milliseconds(20)) }
         if mood == .unreachable { return nil }
