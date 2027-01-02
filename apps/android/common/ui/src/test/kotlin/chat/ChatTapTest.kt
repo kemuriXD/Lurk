@@ -134,7 +134,12 @@ class ChatTapTest {
     }
 
     private val last: String
-        get() = list.getChildAt(list.childCount - 1).createAccessibilityNodeInfo().text.toString()
+        get() =
+            list
+                .getChildAt(list.childCount - 1)
+                .createAccessibilityNodeInfo()
+                .text
+                .toString()
 
     @Test
     fun `lines that come under a resting finger wait until it is gone`() {

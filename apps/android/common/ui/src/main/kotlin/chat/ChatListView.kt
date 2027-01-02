@@ -79,7 +79,7 @@ internal class ChatListView(
     private val lines = LinearLayoutManager(context).apply { stackFromEnd = true }
     private val asked = MutableStateFlow<Asked?>(null)
 
-    /** Under a finger that doesn't scroll. New lines wait for it, or what it is on would move away before it is held. */
+    /** A finger rests on it. New lines wait then, or the one under it would be gone before it is held. */
     private val isUnderFinger = MutableStateFlow(false)
     private var scope: CoroutineScope? = null
     private val fast = FAST * resources.displayMetrics.density
