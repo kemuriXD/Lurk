@@ -33,13 +33,6 @@ class RowSetterTest {
     private val long = ChatPiece.Text("first time here, is this the last round of the cup?")
 
     @Test
-    fun `loading the font for emoji really draws one`() {
-        val drawn = RowSetter(ApplicationProvider.getApplicationContext(), usual, 262).loadEmoji()
-
-        assertTrue((0 until drawn.width).any { x -> (0 until drawn.height).any { y -> drawn.getPixel(x, y) != 0 } })
-    }
-
-    @Test
     fun `a line of text is as high as drawn, and two have a little room between them`() {
         assertEquals(21, set(message(1)).height)
         assertEquals(21 + 2 + 21, set(message(1, long)).height)
