@@ -26,6 +26,8 @@ data class ChatStyle(
     val moves: Boolean = true,
     /** False on a TV, where nothing in a line can be pressed: no links, and hidden emotes stay hidden. */
     val canBeTapped: Boolean = false,
+    /** False where all lines are one person's. Badges go with the name. */
+    val showNames: Boolean = true,
 ) {
     /** What one dp of the drawings comes to in pixels, for everything that grows with the text. */
     val scale: Float get() = density * fontScale * textSize.factor

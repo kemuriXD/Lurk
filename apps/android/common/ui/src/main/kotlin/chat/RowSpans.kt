@@ -92,6 +92,13 @@ internal class FontSpan(
     }
 }
 
+/** Marks the name of who wrote a line. */
+internal class NameSpan :
+    CharacterStyle(),
+    UpdateAppearance {
+    override fun updateDrawState(paint: TextPaint) = Unit
+}
+
 /** Text that leads to [url]. */
 internal class LinkSpan(
     val url: String,

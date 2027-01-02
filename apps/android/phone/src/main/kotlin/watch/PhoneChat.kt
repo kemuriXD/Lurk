@@ -32,10 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -51,9 +51,11 @@ import io.github.kemurixd.lurk.android.common.ui.notYet
 import io.github.kemurixd.lurk.android.common.ui.theme.SpaceTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.R
+import io.github.kemurixd.lurk.android.phone.chat.ChatPage
+import io.github.kemurixd.lurk.android.phone.chat.ChatPanels
+import io.github.kemurixd.lurk.android.phone.chat.NoteBar
 import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.feature.chat.ChatConnection
-import io.github.kemurixd.lurk.feature.chat.ChatIntent
 import io.github.kemurixd.lurk.feature.chat.ChatRules
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import kotlin.time.Instant
@@ -66,7 +68,7 @@ private const val LINE_GAP = 15
 internal fun PhoneChat(
     state: ChatUiState,
     settings: ChatSettings,
-    onIntent: (ChatIntent) -> Unit,
+    panels: ChatPanels,
     now: () -> Instant,
     modifier: Modifier = Modifier,
     list: ChatListState = rememberChatListState(),
@@ -79,7 +81,6 @@ internal fun PhoneChat(
     val hasCards = state.notices.isNotEmpty() || shownTrouble != null
     Column(modifier) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            val links = LocalUriHandler.current
             ChatList(
                 state.rows,
                 chatStyle(settings, LINE_GAP, room.cardStrength, Tokens.color == Tokens.light, canBeTapped = true),
@@ -88,8 +89,7 @@ internal fun PhoneChat(
                 ),
                 list,
                 padding = PaddingValues(start = room.start, top = 12.dp, end = room.end, bottom = room.bottom),
-                // Nothing on this phone may be able to open it.
-                onLink = { link -> if (link.isOfTheWeb) runCatching { links.openUri(link) } },
+                onTap = panels::onTap,
             )
             if (state.rows.isEmpty()) Empty(state.connection, room)
             AtTheEnd(
@@ -101,13 +101,14 @@ internal fun PhoneChat(
                 state.notices,
                 shownTrouble,
                 { isPutAway = true },
-                onIntent,
+                panels,
                 now,
                 Modifier.padding(room.start, room.noticeTop, room.end),
             )
+            if (room == ChatRoom.Under) NoteBar(panels, Modifier.padding(room.start, 12.dp, room.end))
         }
         Rules(state.rules, room)
-        if (room.composer != null) Composer(room, room.composer)
+        if (room.composer != null) Composer(room, room.composer) { panels.open(ChatPage.Settings) }
     }
 }
 
@@ -117,8 +118,6 @@ private val BEHIND_CARD = 24.dp
 /** Leaves out the pieces of lines that would show between the top and the first card. */
 private fun Modifier.notAbove(top: Dp): Modifier =
     drawWithContent { clipRect(top = top.toPx()) { this@drawWithContent.drawContent() } }
-
-private val String.isOfTheWeb: Boolean get() = startsWith("https://", true) || startsWith("http://", true)
 
 /** What lies over the last lines. That chat is gone is more important than what is new in it. */
 @Composable
@@ -231,11 +230,12 @@ private fun Rules(
     }
 }
 
-/** Where messages are written, and the way to what can be set. Neither has anything behind it yet. */
+/** Where messages are written, which has nothing behind it yet, and the way to what can be set. */
 @Composable
 private fun Composer(
     room: ChatRoom,
     shape: ComposerShape,
+    onSettings: () -> Unit,
 ) {
     Row(
         Modifier
@@ -255,13 +255,14 @@ private fun Composer(
         ) {
             Text(stringResource(R.string.chat_sign_in), color = Tokens.color.textQuiet, style = ChatText.line)
         }
-        val settings = stringResource(R.string.chat_settings)
+        val settings = stringResource(CommonR.string.chat_settings)
         Box(
             Modifier
                 .size(shape.height)
-                .notYet()
-                .semantics { contentDescription = settings }
-                .background(Tokens.color.surface, CircleShape),
+                .clip(CircleShape)
+                .background(Tokens.color.surface)
+                .clickable(role = Role.Button, onClick = onSettings)
+                .semantics { contentDescription = settings },
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(CommonR.drawable.ic_chat_more), null, Modifier.size(22.dp), tint = Tokens.color.text)

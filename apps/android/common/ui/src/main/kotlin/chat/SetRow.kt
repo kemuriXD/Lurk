@@ -8,6 +8,7 @@ import android.text.Layout
 import android.text.Spanned
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.PictureKey
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.Sheet
+import io.github.kemurixd.lurk.feature.chat.ChatPiece
 
 /** A line of chat laid out for one width: everything has its place, and only the pictures still have to come. */
 internal class SetRow(
@@ -21,9 +22,37 @@ internal class SetRow(
     val description: String,
     /** Some of its emotes are hidden until somebody taps it. */
     val isHiding: Boolean = false,
+    /** Somebody wrote it, or it tells of something that can be turned off. */
+    val canBeHeld: Boolean = false,
 ) {
     /** Where the links in it lead to, in reading order. */
     val links: List<String> = texts.flatMap { it.linksIn(0, it.layout.text.length) }
+
+    private val hasName = texts.any { it.hasName(0, it.layout.text.length) }
+
+    val canBeOpened: Boolean get() = firstTap != null
+
+    /** For who can't say where they tap. */
+    val firstTap: RowTap?
+        get() =
+            when {
+                links.isNotEmpty() -> RowTap.Link(links.first())
+                isHiding -> RowTap.Reveal
+                else -> RowTap.Name.takeIf { hasName }
+            }
+
+    fun tapAt(
+        x: Float,
+        y: Float,
+    ): RowTap? {
+        val link = texts.firstNotNullOfOrNull { text -> text.at(x, y)?.let { text.linksIn(it, it).firstOrNull() } }
+        return when {
+            link != null -> RowTap.Link(link)
+            texts.any { text -> text.at(x, y)?.let { text.hasName(it, it) } == true } -> RowTap.Name
+            isHiding -> RowTap.Reveal
+            else -> pictures.lastOrNull { it.isAt(x, y) }?.emote?.let(RowTap::Emote)
+        }
+    }
 
     class Card(
         val color: Int,
@@ -44,15 +73,21 @@ internal class SetRow(
                 .orEmpty()
                 .map(LinkSpan::url)
 
-        fun linkAt(
-            atX: Float,
-            atY: Float,
-        ): String? {
+        fun hasName(
+            from: Int,
+            to: Int,
+        ): Boolean = (layout.text as? Spanned)?.getSpans(from, to, NameSpan::class.java)?.isNotEmpty() == true
+
+        /** The letter at this place of the row. */
+        fun at(
+            rowX: Float,
+            rowY: Float,
+        ): Int? {
+            val atX = rowX - x
+            val atY = rowY - y
             val line = layout.getLineForVertical(atY.toInt())
             val isOnLine = atY >= 0 && atY < layout.height && atX in layout.getLineLeft(line)..layout.getLineRight(line)
-            if (!isOnLine) return null
-            val at = layout.getOffsetForHorizontal(line, atX)
-            return linksIn(at, at).firstOrNull()
+            return if (isOnLine) layout.getOffsetForHorizontal(line, atX) else null
         }
     }
 
@@ -67,12 +102,14 @@ internal class SetRow(
         val place: Rect,
         val flipsX: Boolean = false,
         val flipsY: Boolean = false,
-    )
-
-    fun linkAt(
-        x: Float,
-        y: Float,
-    ): String? = texts.firstNotNullOfOrNull { it.linkAt(x - it.x, y - it.y) }
+        /** The one it belongs to, if it isn't a badge. */
+        val emote: ChatPiece.Emote? = null,
+    ) {
+        fun isAt(
+            x: Float,
+            y: Float,
+        ): Boolean = place.contains(x.toInt(), y.toInt())
+    }
 
     fun drawBelow(
         canvas: Canvas,

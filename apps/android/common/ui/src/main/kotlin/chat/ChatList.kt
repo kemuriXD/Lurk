@@ -22,16 +22,16 @@ fun ChatList(
     scrolls: Boolean = true,
     /** Lines are also seen in it while they scroll. */
     padding: PaddingValues = PaddingValues(),
-    onLink: (String) -> Unit = {},
+    onTap: (ChatTap) -> Unit = {},
 ) {
-    val open by rememberUpdatedState(onLink)
+    val tapped by rememberUpdatedState(onTap)
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
 
     AndroidView(
         factory = { context ->
             ChatListView(context, canBeTapped = scrolls).apply {
-                this.onLink = { open(it) }
+                this.onTap = { tapped(it) }
                 clipToPadding = false
                 state.view = this
                 onPlace = { atEnd, unseen ->

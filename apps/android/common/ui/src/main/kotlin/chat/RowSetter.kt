@@ -27,6 +27,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatPicture
 import io.github.kemurixd.lurk.feature.chat.ChatPiece
 import io.github.kemurixd.lurk.feature.chat.ChatReply
 import io.github.kemurixd.lurk.feature.chat.ChatRow
+import io.github.kemurixd.lurk.feature.chat.ChatRowKind
 import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.min
@@ -122,7 +123,7 @@ internal class RowSetter(
             placing.message(row)
         }
         val card = look?.let { SetRow.Card(it.color.at(style.cardStrength), px(RADIUS).toFloat()) }
-        return placing.done(card, descriptionOf(row))
+        return placing.done(card, row)
     }
 
     /** Puts the parts of one row below each other. */
@@ -187,35 +188,41 @@ internal class RowSetter(
             val layout = layout(message.text, body, inner)
             texts += SetRow.SetText(layout, padding, y)
             message.place(layout)
-            message.pictures.forEach { (at, room, keys) -> place(layout, at, room, keys) }
+            message.pictures.forEach { place(layout, it) }
             y += layout.height + px(HEAD_GAP)
         }
 
         private fun place(
             layout: Layout,
-            at: Int,
-            room: RoomSpan,
-            drawn: List<Drawn>,
+            room: Room,
         ) {
+            val at = room.at
             val edge = layout.getPrimaryHorizontal(at)
-            val middleX = padding + edge + if (layout.isRtlCharAt(at)) -room.width / 2f else room.width / 2f
+            val middleX = padding + edge + if (layout.isRtlCharAt(at)) -room.span.width / 2f else room.span.width / 2f
             val middleY = y + layout.getLineBaseline(layout.getLineForOffset(at)) + middleOf(body)
-            drawn.forEach {
+            room.drawn.forEach {
                 val left = (middleX - it.key.width / 2f).roundToInt()
                 val top = middleY - it.key.height / 2
                 val place = Rect(left, top, left + it.key.width, top + it.key.height)
                 pictures +=
-                    SetRow.SetPicture(it.key, place, FfzEffect.FLIP_X in it.effects, FfzEffect.FLIP_Y in it.effects)
+                    SetRow.SetPicture(
+                        it.key,
+                        place,
+                        FfzEffect.FLIP_X in it.effects,
+                        FfzEffect.FLIP_Y in it.effects,
+                        room.emote,
+                    )
             }
         }
 
         fun done(
             card: SetRow.Card?,
-            description: String,
+            row: ChatRow,
         ): SetRow {
             // Each part left room for another one.
             val height = maxOf(0, y - px(HEAD_GAP)) + padding
-            return SetRow(width, height, card, texts, setIcons, pictures, description, isHiding)
+            val canBeHeld = row.kind == ChatRowKind.MESSAGE
+            return SetRow(width, height, card, texts, setIcons, pictures, descriptionOf(row), isHiding, canBeHeld)
         }
     }
 
@@ -232,6 +239,13 @@ internal class RowSetter(
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
             .build()
 
+    private class Room(
+        val at: Int,
+        val span: RoomSpan,
+        val drawn: List<Drawn>,
+        val emote: ChatPiece.Emote?,
+    )
+
     private class Drawn(
         val key: PictureKey,
         val effects: Set<FfzEffect> = emptySet(),
@@ -242,7 +256,7 @@ internal class RowSetter(
         row: ChatRow,
     ) {
         val text = SpannableStringBuilder()
-        val pictures = ArrayList<Triple<Int, RoomSpan, List<Drawn>>>()
+        val pictures = ArrayList<Room>()
         private val name: NamePaintSpan?
         private val isRevealed = row.id in revealed
 
@@ -253,8 +267,8 @@ internal class RowSetter(
         init {
             val author = checkNotNull(row.author)
             if (style.showTimes) row.sentAt?.let { time(it.toEpochMilliseconds()) }
-            author.badges.mapNotNull { it.picture }.forEach(::badge)
-            name = name(author)
+            if (style.showNames) author.badges.mapNotNull { it.picture }.forEach(::badge)
+            name = if (style.showNames) name(author) else null
             if (row.deleted) {
                 quietly(resources.getString(R.string.chat_deleted))
             } else {
@@ -290,6 +304,7 @@ internal class RowSetter(
             val from = text.length
             text.append(author.name)
             text.span(FontSpan(semibold, author.color.here), from)
+            text.span(NameSpan(), from)
             val paint = NamePaintSpan.of(author.paint)?.also { text.span(it, from) }
             text.append(' ')
             return paint
@@ -336,7 +351,7 @@ internal class RowSetter(
         private fun emote(emote: ChatPiece.Emote) {
             val drawn = (listOf(emote) + emote.overlays).map { Drawn(keyOf(it, isRevealed), it.effects) }
             isHiding = isHiding || (style.canBeTapped && drawn.any { it.key.look == Look.BLURRED })
-            picture(drawn, drawn.maxOf { it.key.width }, drawn.maxOf { it.key.height })
+            picture(drawn, drawn.maxOf { it.key.width }, drawn.maxOf { it.key.height }, emote)
         }
 
         private fun cheer(cheer: ChatPiece.Cheer) {
@@ -356,12 +371,13 @@ internal class RowSetter(
             drawn: List<Drawn>,
             width: Int,
             height: Int,
+            emote: ChatPiece.Emote? = null,
         ) {
             val room = RoomSpan(width, height)
             val at = text.length
             text.append(PICTURE)
             text.span(room, at)
-            pictures += Triple(at, room, drawn)
+            pictures += Room(at, room, drawn, emote)
         }
 
         /** What can only be done once the place of everything is known. */
@@ -421,7 +437,7 @@ internal class RowSetter(
 private val ChatRow.hasMessage: Boolean get() = author != null && (pieces.isNotEmpty() || deleted)
 
 /** The message as plain text, with the names of its emotes. */
-internal val ChatRow.words: String get() = pieces.joinToString("") { it.words }
+val ChatRow.words: String get() = pieces.joinToString("") { it.words }
 
 private val ChatPiece.words: String
     get() =
@@ -444,7 +460,7 @@ private fun ChatPicture.sizeIn(
 }
 
 /** The smallest that needn't be blown up to be [pixels] high. */
-private fun ChatPicture.urlFor(pixels: Int): String =
+internal fun ChatPicture.urlFor(pixels: Int): String =
     (images.firstOrNull { it.scale * height >= pixels } ?: images.lastOrNull())?.url.orEmpty()
 
 private fun Int.at(strength: Float): Int =

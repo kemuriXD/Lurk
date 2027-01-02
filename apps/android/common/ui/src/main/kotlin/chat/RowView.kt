@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
@@ -14,6 +15,7 @@ import io.github.kemurixd.lurk.android.common.ui.chat.pictures.PictureClock
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.PictureKey
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.PictureViewer
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.Sheet
+import io.github.kemurixd.lurk.feature.chat.ChatPiece
 
 private const val NOWHERE = Float.NEGATIVE_INFINITY
 
@@ -21,6 +23,15 @@ internal sealed interface RowTap {
     data class Link(
         val url: String,
     ) : RowTap
+
+    data class Emote(
+        val emote: ChatPiece.Emote,
+    ) : RowTap
+
+    /** The name of who wrote it. */
+    data object Name : RowTap
+
+    data object Held : RowTap
 
     /** Somebody wants to see what is hidden in it. */
     data object Reveal : RowTap
@@ -59,6 +70,9 @@ internal class RowView(
     /** Where the line itself begins, below the room to the one above. */
     val lineTop: Int get() = top + gap
 
+    /** Some of it is hidden until it is tapped. */
+    val isHiding: Boolean get() = row?.isHiding == true
+
     fun show(
         row: SetRow,
         gap: Int,
@@ -71,7 +85,8 @@ internal class RowView(
         this.gap = gap
         sheets = arrayOfNulls(row.pictures.size)
         frames = IntArray(row.pictures.size)
-        isClickable = canBeTapped && (row.isHiding || row.links.isNotEmpty())
+        isClickable = canBeTapped && row.canBeOpened
+        isLongClickable = canBeTapped && row.canBeHeld
         if (wasShown) start()
         if (resizes) requestLayout()
         invalidate()
@@ -159,11 +174,14 @@ internal class RowView(
         super.performClick()
         val row = row ?: return false
         val isTouched = touchY != NOWHERE
-        val link = if (isTouched) row.linkAt(touchX, touchY) else row.links.firstOrNull()
-        when {
-            link != null -> onTap(RowTap.Link(link))
-            row.isHiding -> onTap(RowTap.Reveal)
-        }
+        (if (isTouched) row.tapAt(touchX, touchY) else row.firstTap)?.let(onTap)
+        return true
+    }
+
+    override fun performLongClick(): Boolean {
+        if (!isLongClickable) return super.performLongClick()
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        onTap(RowTap.Held)
         return true
     }
 

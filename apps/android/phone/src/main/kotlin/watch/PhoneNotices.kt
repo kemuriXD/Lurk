@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -29,9 +31,14 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import io.github.kemurixd.lurk.android.common.ui.chat.ChatNoticeCard
@@ -40,6 +47,8 @@ import io.github.kemurixd.lurk.android.common.ui.chat.NoticeLook
 import io.github.kemurixd.lurk.android.common.ui.chat.SevenTvCard
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.R
+import io.github.kemurixd.lurk.android.phone.chat.ChatPage
+import io.github.kemurixd.lurk.android.phone.chat.ChatPanels
 import io.github.kemurixd.lurk.feature.chat.ChatIntent
 import io.github.kemurixd.lurk.feature.chat.ChatNotice
 import io.github.kemurixd.lurk.feature.chat.ChatSevenTvTrouble
@@ -60,7 +69,7 @@ internal fun PhoneNotices(
     notices: List<ChatNotice>,
     trouble: ChatSevenTvTrouble?,
     onPutAway: () -> Unit,
-    onIntent: (ChatIntent) -> Unit,
+    panels: ChatPanels,
     now: () -> Instant,
     modifier: Modifier = Modifier,
 ) {
@@ -80,12 +89,12 @@ internal fun PhoneNotices(
             if (trouble != null) {
                 val title = stringResource(R.string.chat_seven_tv_trying)
                 SevenTvCard(trouble.message, title, look, Modifier.casting(CardShape)) {
-                    Reload { onIntent(ChatIntent.ReloadEmotes) }
+                    Reload { panels.onIntent(ChatIntent.ReloadEmotes) }
                     Press(CommonR.drawable.ic_chat_close, R.string.chat_notice_hide, onPutAway)
                 }
             }
             notices.forEach { notice ->
-                key(notice.id) { Notice(notice, now, look) { onIntent(ChatIntent.Dismiss(notice.id)) } }
+                key(notice.id) { Notice(notice, now, look, panels) }
             }
         }
     }
@@ -96,18 +105,40 @@ private fun Notice(
     notice: ChatNotice,
     now: () -> Instant,
     look: NoticeLook,
-    onDismiss: () -> Unit,
+    panels: ChatPanels,
 ) {
     // A pinned message can be long, and stands there for hours. The others are soon over.
     var isOpen by rememberSaveable { mutableStateOf(notice !is ChatNotice.Pin) }
-    ChatNoticeCard(notice, now, look, Modifier.casting(CardShape), isOpen) {
+    val onHold = { panels.open(ChatPage.Notice(notice.id, notice.switch, card = notice)) }
+    ChatNoticeCard(notice, now, look, Modifier.casting(CardShape).onHold(onHold), isOpen) {
         if (isOpen) {
             Press(CommonR.drawable.ic_chat_up, R.string.chat_notice_close) { isOpen = false }
         } else {
             Press(CommonR.drawable.ic_chat_down, R.string.chat_notice_open) { isOpen = true }
         }
-        Press(CommonR.drawable.ic_chat_close, R.string.chat_notice_hide, onDismiss)
+        Press(CommonR.drawable.ic_chat_close, R.string.chat_notice_hide) { panels.dismiss(notice.id, notice) }
     }
+}
+
+/** Only holding it means something, so a tap isn't shown as one. */
+@Composable
+private fun Modifier.onHold(action: () -> Unit): Modifier {
+    val hold by rememberUpdatedState(action)
+    val touch = LocalHapticFeedback.current
+    return this
+        .pointerInput(Unit) {
+            detectTapGestures(
+                onLongPress = {
+                    touch.performHapticFeedback(HapticFeedbackType.LongPress)
+                    hold()
+                },
+            )
+        }.semantics {
+            onLongClick {
+                hold()
+                true
+            }
+        }
 }
 
 @Composable

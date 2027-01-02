@@ -82,8 +82,8 @@ internal class ChatListView(
     /** Told whether the list stays at the end, and how many lines have come since it doesn't. */
     var onPlace: (atEnd: Boolean, unseen: Int) -> Unit = { _, _ -> }
 
-    /** Told where a link that was tapped leads to. */
-    var onLink: (String) -> Unit = {}
+    /** Told what was tapped or held. */
+    var onTap: (ChatTap) -> Unit = {}
 
     /** Leaves out the line at the top while it isn't all there, for lists that nobody scrolls. */
     var showsWholeLinesOnly = false
@@ -286,15 +286,13 @@ internal class ChatListView(
             position: Int,
             tap: RowTap,
         ) {
-            when (tap) {
-                is RowTap.Link -> {
-                    onLink(tap.url)
-                }
-
-                RowTap.Reveal -> {
-                    lines?.reveal(shown.getOrNull(position) ?: return)
-                    notifyItemChanged(position, Unit)
-                }
+            val row = shown.getOrNull(position) ?: return
+            val asked = tap.on(row)
+            if (asked != null) {
+                this@ChatListView.onTap(asked)
+            } else {
+                lines?.reveal(row)
+                notifyItemChanged(position, Unit)
             }
         }
 

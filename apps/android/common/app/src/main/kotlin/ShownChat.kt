@@ -4,8 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.feature.chat.ChatIntent
+import io.github.kemurixd.lurk.feature.chat.ChatPerson
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import io.github.kemurixd.lurk.feature.chat.ChatViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -15,6 +17,8 @@ class ShownChat(
     val state: StateFlow<ChatUiState>,
     val settings: StateFlow<ChatSettings>,
     val onIntent: (ChatIntent) -> Unit,
+    /** The card about somebody, for as long as it is open. */
+    val person: StateFlow<ChatPerson?> = MutableStateFlow(null),
 )
 
 /** Where screens get their chat from. Builds for measuring and tests put a made-up one in the place of the real one. */
@@ -27,6 +31,6 @@ internal object RealChat : ChatSource {
     @Composable
     override fun chat(): ShownChat {
         val model = koinViewModel<ChatViewModel>()
-        return ShownChat(model.state, model.settings, model::onIntent)
+        return ShownChat(model.state, model.settings, model::onIntent, model.person)
     }
 }

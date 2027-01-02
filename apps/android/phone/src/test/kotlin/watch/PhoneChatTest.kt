@@ -29,10 +29,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.recyclerview.widget.RecyclerView
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
+import io.github.kemurixd.lurk.android.phone.chat.ChatPage
+import io.github.kemurixd.lurk.android.phone.chat.ChatPanels
+import io.github.kemurixd.lurk.android.phone.chat.rememberChatPanels
+import io.github.kemurixd.lurk.core.model.ChannelRef
 import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
+import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.chat.ChatConnection
 import io.github.kemurixd.lurk.feature.chat.ChatEmotes
 import io.github.kemurixd.lurk.feature.chat.ChatIntent
@@ -43,8 +48,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatRules
 import io.github.kemurixd.lurk.feature.chat.ChatSevenTvTrouble
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +58,8 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.time.Duration.Companion.seconds
 
 private const val PIN = "Giveaway closes at half time."
+
+private val Channel = ChannelRef(Platform.TWITCH, "softserve")
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -65,6 +71,7 @@ class PhoneChatTest {
     private var state by mutableStateOf(ChatUiState())
     private val asked = mutableListOf<ChatIntent>()
     private val opened = mutableListOf<String>()
+    private lateinit var panels: ChatPanels
 
     private fun show(first: ChatUiState) {
         state = first.copy(connection = ChatConnection.CONNECTED)
@@ -77,7 +84,10 @@ class PhoneChatTest {
         compose.setContent {
             CompositionLocalProvider(LocalUriHandler provides links) {
                 LurkTheme {
-                    Box(Modifier.size(412.dp, 500.dp)) { PhoneChat(state, ChatSettings(), asked::add, now = { NOW }) }
+                    Box(Modifier.size(412.dp, 500.dp)) {
+                        panels = rememberChatPanels(Channel, asked::add)
+                        PhoneChat(state, ChatSettings(), panels, now = { NOW })
+                    }
                 }
             }
         }
@@ -234,10 +244,9 @@ class PhoneChatTest {
     }
 
     @Test
-    fun writingAndSettingsComeLater() {
+    fun writingComesLater() {
         show(show(1..5))
         compose.onNodeWithText("Sign in to chat").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Chat settings").assertIsNotEnabled()
     }
 
     @Test
@@ -266,13 +275,14 @@ class PhoneChatTest {
     }
 
     @Test
-    fun aHiddenEmoteIsShownOnATap() {
+    fun aHiddenEmoteIsShownOnATapAndOpensOnTheNext() {
         val picture = ChatPicture(32, 32, listOf(EmoteImage(1, "https://pictures.invalid/a.webp")))
         val hidden =
             ChatPiece.Emote("a", "a", EmoteProvider.SEVENTV, EmoteScope.CHANNEL, picture, flagged = true)
         show(ChatUiState(rows = listOf(line(1, Dashh, hidden))))
-        assertTrue(last.isClickable)
         tap(last, x = 70f)
-        assertFalse(last.isClickable)
+        assertNull(panels.top)
+        tap(last, x = 70f)
+        assertEquals(ChatPage.Emote(hidden), panels.top)
     }
 }

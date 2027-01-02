@@ -15,14 +15,17 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,6 +48,12 @@ import io.github.kemurixd.lurk.android.common.ui.images.Preview
 import io.github.kemurixd.lurk.android.common.ui.theme.LurkTheme
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.phone.R
+import io.github.kemurixd.lurk.android.phone.chat.ChatPanels
+import io.github.kemurixd.lurk.android.phone.chat.NoteBar
+import io.github.kemurixd.lurk.android.phone.chat.PanelAtTheSide
+import io.github.kemurixd.lurk.android.phone.chat.PanelSheet
+import io.github.kemurixd.lurk.android.phone.chat.PanelSubject
+import io.github.kemurixd.lurk.android.phone.chat.rememberChatPanels
 import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.core.model.SidewaysChat
 import io.github.kemurixd.lurk.core.model.Stream
@@ -59,6 +68,9 @@ private const val WIDE = 16f / 9f
 
 /** How far a swipe has to go to count, so that a tap with a restless finger doesn't leave the stream. */
 private val SWIPE = 40.dp
+
+/** What was just done with chat, on a phone held sideways. */
+private val NOTE = 372.dp
 
 /**
  * One stream: the picture with the channel under it, or the picture alone once the phone is turned. [onTurn]
@@ -94,11 +106,12 @@ internal fun WatchScreen(
         // Read further in, so that new lines leave the page alone. A phone that turns stays connected.
         val lines = if (isHidden) null else chat?.state?.collectAsStateWithLifecycle()
         val list = rememberChatListState()
+        val panels = rememberChatPanels(stream.channel, chat?.onIntent ?: {})
         val shown =
             chat?.let {
                 PageChat(settings, chat.onIntent) { room ->
                     if (lines != null && settings != null) {
-                        PhoneChat(lines.value, settings, chat.onIntent, now, list = list, room = room)
+                        PhoneChat(lines.value, settings, panels, now, list = list, room = room)
                     }
                 }
             }
@@ -109,6 +122,26 @@ internal fun WatchScreen(
         } else {
             UprightPage(page, shown, insets)
         }
+        if (chat != null && settings != null && isActive) {
+            val subject =
+                PanelSubject(stream, settings, now) { chat.person.collectAsStateWithLifecycle().value }
+            Panels(panels, subject, isSideways)
+        }
+    }
+}
+
+/** What is open over chat, or was just done with it. */
+@Composable
+private fun BoxScope.Panels(
+    panels: ChatPanels,
+    subject: PanelSubject,
+    isSideways: Boolean,
+) {
+    if (isSideways) {
+        PanelAtTheSide(panels, subject, isOver = subject.settings.sideways == SidewaysChat.OVER)
+        NoteBar(panels, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).width(NOTE))
+    } else {
+        PanelSheet(panels, subject)
     }
 }
 
