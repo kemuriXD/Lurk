@@ -35,8 +35,11 @@ extension LurkPlayerTests {
             player.pause()
             player.play()
             player.pause()
-            try await aMoment()
-            #expect(engine.states(of: 1).last == .PAUSED)
+            // AVPlayer may still carry out the play, on a busy machine more than a second later. The pause comes after.
+            try await untilItStays("is paused") {
+                self.engine.states(of: 1).last == .PAUSED && self.player.current?.player.timeControlStatus == .paused
+            }
+            #expect(player.current?.player.rate == 0)
             player.unload()
         }
 
