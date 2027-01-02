@@ -58,6 +58,11 @@ sealed interface ChatSettingsIntent : ChatIntent {
         val on: Boolean,
     ) : ChatSettingsIntent
 
+    /** For chat that is docked: over the picture or beside it. */
+    data class SetDockedOver(
+        val on: Boolean,
+    ) : ChatSettingsIntent
+
     data class SetMessages(
         val count: Int,
     ) : ChatSettingsIntent
@@ -93,6 +98,7 @@ internal fun ChatSettings.with(change: ChatSettingsIntent): ChatSettings =
         is ChatSettingsIntent.SetPlace -> copy(place = change.place, docked = false)
         is ChatSettingsIntent.PutAt -> copy(place = ChatPlace.FREE, spot = change.spot.onScreen(), docked = false)
         is ChatSettingsIntent.SetDocked -> copy(docked = change.on)
+        is ChatSettingsIntent.SetDockedOver -> copy(dockedOver = change.on)
         is ChatSettingsIntent.SetMessages -> copy(messages = change.count.coerceIn(MESSAGES))
         is ChatSettingsIntent.SetWidth -> copy(width = change.width)
         is ChatSettingsIntent.SetDockedWidth -> copy(dockedWidth = change.width)

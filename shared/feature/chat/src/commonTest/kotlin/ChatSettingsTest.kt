@@ -115,6 +115,7 @@ class ChatSettingsTest {
         assertEquals(ChatPlace.FREE, put.place)
         assertEquals(false, put.docked)
         assertEquals(false, changed(ChatSettingsIntent.SetPlace(ChatPlace.LEFT)).docked)
+        assertEquals(true, changed(ChatSettingsIntent.SetDockedOver(true)).dockedOver)
     }
 
     /** As drawn: what is on, what is off, and nothing of the other service. */
