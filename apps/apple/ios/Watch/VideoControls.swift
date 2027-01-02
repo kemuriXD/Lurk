@@ -1,12 +1,34 @@
 import SwiftUI
 
+/// The room that the controls of a video have.
+struct VideoRoom: Equatable {
+    let isSideways: Bool
+    let insets: EdgeInsets
+    let column: ChatColumn?
+
+    /// What the picture leaves free at the left.
+    var margin: CGFloat { VideoPlace.margin(insets, beside: column) }
+    /// What of the picture chat lies on.
+    var underChat: CGFloat { column.map { $0.isOver ? $0.width : 0 } ?? 0 }
+
+    var leading: CGFloat { isSideways ? max(insets.leading, insets.trailing, column == nil ? 24 : 18) - 10 : 14 }
+
+    var trailing: CGFloat {
+        guard isSideways else { return 14 }
+        return column == nil ? max(insets.leading, insets.trailing, 22) - 8 : 16
+    }
+
+    /// What is in the middle stands in the middle of what can be seen.
+    var middle: CGFloat { column == nil ? 0 : insets.leading }
+}
+
 /// Everything over the picture while the controls are up, and the message there when it doesn't play.
 struct VideoControls: View {
     let watch: WatchModel
+    let chat: ChatModel
     let snapshot: WatchSnapshot
     let turning: Turning
-    let isSideways: Bool
-    let insets: EdgeInsets
+    let room: VideoRoom
     @Environment(\.flight) private var flight
 
     var body: some View {
@@ -17,17 +39,22 @@ struct VideoControls: View {
                 Spacer(minLength: 0)
                 if isSideways || snapshot.stage.hasControls { bottom }
             }
-            .padding(.leading, isSideways ? max(insets.leading, insets.trailing, 24) - 10 : 14)
-            .padding(.trailing, isSideways ? max(insets.leading, insets.trailing, 22) - 8 : 14)
+            .padding(.leading, room.leading)
+            .padding(.trailing, room.trailing)
             .padding(.top, isSideways ? 13 : 12)
             .padding(.bottom, isSideways ? 18 : 12)
-            if snapshot.stage.hasControls {
-                playPause
-            } else {
-                VideoMessage(watch: watch, snapshot: snapshot, gap: isSideways ? 20 : 16)
+            Group {
+                if snapshot.stage.hasControls {
+                    playPause
+                } else {
+                    VideoMessage(watch: watch, snapshot: snapshot, gap: isSideways ? 20 : 16)
+                }
             }
+            .padding(.leading, room.middle)
         }
     }
+
+    private var isSideways: Bool { room.isSideways }
 
     private var side: CGFloat { isSideways ? 44 : 40 }
 
@@ -75,6 +102,7 @@ struct VideoControls: View {
                     .padding(.bottom, isSideways ? 6 : 2)
             }
             Spacer(minLength: 0)
+            if isSideways { chatButton }
             GlassButton(
                 name: isSideways ? .fullScreenExit : .fullScreen, icon: isSideways ? 21 : 20, side: side,
                 label: isSideways ? "Exit full screen" : "Full screen"
@@ -83,6 +111,18 @@ struct VideoControls: View {
             }
             .reads(.fullScreen)
         }
+    }
+
+    /// Takes chat from beside the picture to over it, then away, then back.
+    private var chatButton: some View {
+        let (next, label): (ChatChoices.Sideways, String) =
+            switch chat.choices.sideways {
+            case .beside: (.over, "Chat over the video")
+            case .over: (.hidden, "Hide chat")
+            case .hidden: (.beside, "Show chat")
+            }
+        return GlassButton(name: .chat, icon: 21, side: side, label: label) { chat.choose(.sideways(next)) }
+            .reads(.chatButton)
     }
 
     private var liveGroup: some View {

@@ -23,6 +23,8 @@ struct Control {
 
     /// A double tap with VoiceOver, which does what a tap does.
     func press() -> Bool { element.accessibilityActivate() }
+    /// A swipe up or down with VoiceOver, on what has a value.
+    func step(up: Bool) { if up { element.accessibilityIncrement() } else { element.accessibilityDecrement() } }
 }
 
 extension Screen {

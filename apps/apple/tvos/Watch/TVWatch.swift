@@ -54,6 +54,9 @@ struct TVWatch: View {
         .task(id: watch.isFollowed) {
             if watch.isFollowed { await watch.follow() }
         }
+        .task(id: watch.isFollowed) {
+            if watch.isFollowed { await chat.chat.followChoices() }
+        }
         .task(id: followsChat) {
             if followsChat { await chat.chat.follow() }
         }

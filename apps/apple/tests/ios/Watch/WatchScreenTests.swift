@@ -120,7 +120,7 @@ struct WatchScreenTests {
         #expect(
             page.labels() == [
                 "Video", "Close stream", said, "Picture in picture", "Player settings", "Pause", "3:46:12",
-                "Back to live", "Exit full screen",
+                "Back to live", "Show chat", "Exit full screen",
             ])
     }
 
@@ -146,7 +146,7 @@ struct WatchScreenTests {
         defer { page.close() }
         let names: Set = [
             "Close stream", "Picture in picture", "Player settings", "Play", "Pause", "Back to live", "Full screen",
-            "Exit full screen", "Follow", "Reload", "Try again", "Go to channel",
+            "Exit full screen", "Follow", "Show chat", "Reload", "Try again", "Go to channel",
         ]
         var seen: Set<String> = []
         for view in [Watch.WatchView.PLAYING, .PAUSED, .RECONNECTING, .WONT_PLAY, .ENDED] {
@@ -157,7 +157,7 @@ struct WatchScreenTests {
                 #expect(control.frame.height >= 48, "\(control.label)")
             }
         }
-        let missing: Set = size.width > size.height ? ["Full screen", "Follow"] : ["Exit full screen"]
+        let missing: Set = size.width > size.height ? ["Full screen", "Follow"] : ["Exit full screen", "Show chat"]
         #expect(seen == names.subtracting(missing))
     }
 

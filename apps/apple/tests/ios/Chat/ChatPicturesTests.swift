@@ -9,10 +9,10 @@ import Testing
 @Suite(.enabled(if: PictureSystem.isThisOne, "Skipped: the pictures are compared on iOS 27.2 only"), .serialized)
 struct ChatPictures {
     private typealias Sample = SampleChat
-    private typealias Row = Sample.Row
+    typealias Row = SampleChat.Row
 
     private static let longWords = "first time here, is this the last round of the cup?"
-    private static let usual: [Row] = [
+    static let usual: [Row] = [
         Sample.row("1", Sample.wren, [Sample.text("keeper is staring "), Sample.emote("moon-5")]),
         Sample.row("2", Sample.pinto, [Sample.text(longWords)]),
         Sample.row("3", Sample.dashh, [Sample.emote("ball-9"), Sample.text(" "), Sample.emote("ball-9")]),
@@ -24,7 +24,7 @@ struct ChatPictures {
     ]
     private static let end = RunningTime.stillAt.timeIntervalSince1970
 
-    private static let special: [Row] = [
+    static let special: [Row] = [
         Sample.row(
             "a", Sample.wren, [Sample.me("@you"), Sample.text(" did you see that one?")],
             heading: "wren mentioned you", style: .MENTION),

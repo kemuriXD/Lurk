@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// Chat under the video: the messages, what stands above them, and the line to write in.
+/// Chat under, beside or over the video: the messages, what stands above them, and the line to write in.
 struct ChatPage: View {
     let chat: ChatModel
-    /// What the device keeps at the bottom.
-    let bottom: CGFloat
+    let room: ChatRoom
     /// How often the viewer has asked for the newest message.
     @State private var toEnd = 0
     /// How high everything above the messages is.
@@ -15,14 +14,19 @@ struct ChatPage: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                ChatList(chat: chat, margin: Tokens.Space.Phone.margin, edges: edges, toEnd: toEnd)
+                ChatList(chat: chat, margin: room.leading, edges: edges, toEnd: toEnd, isOverVideo: room.isOverVideo)
+                    .padding(.trailing, room.trailing - room.leading)
                     .reads(.chat)
-                if let quiet { quiet }
+                if let quiet { quiet.padding(.leading, room.leading).padding(.trailing, room.trailing) }
             }
             .clipped()
             .overlay(alignment: .bottom) { below }
             .overlay(alignment: .top) { above }
-            ChatComposer(bottom: bottom)
+            if let composer = room.composer {
+                ChatComposer(shape: composer)
+                    .padding(.leading, room.leading)
+                    .padding(.trailing, room.trailing)
+            }
         }
         .frame(maxHeight: .infinity)
         .animation(holdsStill ? nil : .easeOut(duration: 0.2), value: chat.snapshot)
@@ -31,7 +35,9 @@ struct ChatPage: View {
     }
 
     private var edges: UIEdgeInsets {
-        UIEdgeInsets(top: hasAbove ? top + 20 : 12, left: 0, bottom: chat.snapshot.rules == nil ? 16 : 48, right: 0)
+        UIEdgeInsets(
+            top: hasAbove ? top + room.noticeTop + 12 : 12, left: 0,
+            bottom: room.bottom + (chat.snapshot.rules == nil ? 0 : 32), right: 0)
     }
 
     private var hasAbove: Bool { chat.dismissed != nil || chat.showsTrouble || !chat.snapshot.notices.isEmpty }
@@ -45,9 +51,10 @@ struct ChatPage: View {
                 }
                 ChatNotices(chat: chat)
             }
-            .padding(.horizontal, Tokens.Space.Phone.margin)
+            .padding(.leading, room.leading)
+            .padding(.trailing, room.trailing)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { top = $0 }
-            .padding(.top, 8)
+            .padding(.top, room.noticeTop)
             .reads(.notices)
         }
     }
@@ -61,9 +68,11 @@ struct ChatPage: View {
                 }
                 if isReconnecting { ReconnectingPill() }
                 if let rules = chat.snapshot.rules {
-                    ChatLine(icon: .people, text: rules, style: ChatText.rules, gap: 8).padding(.horizontal, 24)
+                    ChatLine(icon: .people, text: rules, style: ChatText.rules, gap: 8).padding(.horizontal, 4)
                 }
             }
+            .padding(.leading, room.leading)
+            .padding(.trailing, room.trailing)
             .padding(.bottom, 12)
             .reads(.newMessages)
         }
@@ -96,7 +105,6 @@ private struct ChatBeginning: View {
 
     var body: some View {
         ChatLine(icon: icon, text: text, style: ChatText.small, gap: 8, iconColour: isLively ? colors.accent : nil)
-            .padding(.horizontal, Tokens.Space.Phone.margin)
             .padding(.bottom, 16)
             .frame(maxHeight: .infinity, alignment: .bottom)
     }
@@ -104,19 +112,19 @@ private struct ChatBeginning: View {
 
 /// The line to write in. Both controls wait for their pages.
 struct ChatComposer: View {
-    let bottom: CGFloat
+    let shape: ChatRoom.Composer
     @Environment(\.colors) private var colors
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: shape.gap) {
             Button {
             } label: {
                 Text("Sign in to chat")
-                    .textStyle(ChatText.message)
+                    .textStyle(shape.side > 48 ? ChatText.message : Tokens.Text.Phone.body)
                     .foregroundStyle(colors.textQuiet)
                     .lineLimit(1)
-                    .padding(.horizontal, 20)
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    .padding(.horizontal, shape.inside)
+                    .frame(maxWidth: .infinity, minHeight: shape.side, alignment: .leading)
                     .contentShape(Capsule())
             }
             .buttonStyle(PressStyle(kind: .button))
@@ -126,7 +134,7 @@ struct ChatComposer: View {
             } label: {
                 Icon(name: .more, side: 22)
                     .foregroundStyle(colors.text)
-                    .frame(width: 52, height: 52)
+                    .frame(width: shape.side, height: shape.side)
                     .contentShape(Circle())
             }
             .buttonStyle(PressStyle(kind: .button))
@@ -134,9 +142,8 @@ struct ChatComposer: View {
             .later(.settings)
             .lurkGlass(in: Circle(), over: .page)
         }
-        .padding(.horizontal, Tokens.Space.Phone.margin)
-        .padding(.top, 12)
-        .padding(.bottom, max(12, bottom - 4))
+        .padding(.top, shape.top)
+        .padding(.bottom, shape.bottom)
         .reads(.composer)
     }
 }

@@ -39,6 +39,9 @@ struct PhoneRoot: View {
         .task(id: model.watch.isFollowed) {
             if model.watch.isFollowed { await model.watch.follow() }
         }
+        .task(id: model.watch.isFollowed) {
+            if model.watch.isFollowed { await model.chat.followChoices() }
+        }
         .task(id: model.followsChat) {
             if model.followsChat { await model.chat.follow() }
         }
@@ -56,7 +59,9 @@ struct PhoneRoot: View {
     private func over(_ space: PhoneSpace) -> some View {
         ZStack(alignment: .topLeading) {
             FlightLayer(
-                flight: model.flight, video: VideoPlace.preview(on: space.size, insets: space.insets),
+                flight: model.flight,
+                video: VideoPlace.preview(
+                    on: space.size, insets: space.insets, beside: ChatColumn(model.chat.choices, on: space.size)),
                 corner: Tokens.Space.Phone.pictureCorner
             ) {
                 if let snapshot = model.shown {
@@ -82,6 +87,15 @@ struct PhoneRoot: View {
 
     private func phoneMoved() {
         model.turning.isHeld(Way(UIDevice.current.orientation))
+        Task {
+            // The screen follows the phone a moment later, and from one side to the other it keeps its size.
+            for _ in 0..<2 {
+                let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+                let isRight = scene?.effectiveGeometry.interfaceOrientation == .landscapeLeft
+                if isRight != model.turning.cameraIsRight { model.turning.cameraIsRight = isRight }
+                try? await Task.sleep(for: .milliseconds(600))
+            }
+        }
     }
 }
 

@@ -17,12 +17,19 @@ final class ChatModel {
         var isFrosted = true
         /// From 0 to 1.
         var strength = 0.7
+
+        fileprivate init() {}
+        fileprivate init(_ choices: ChatChoices) {
+            isFrosted = choices.isFrosted
+            strength = Double(choices.background) / 100
+        }
     }
 
     private(set) var snapshot = ChatSnapshot()
     private(set) var rows: [ChatRowModel] = []
     private(set) var hasRows = false
-    /// What the viewer has chosen for how chat looks. The rest of a look comes from the page.
+    private(set) var choices = ChatChoices()
+    /// What the viewer has chosen for how rows look. The rest of a look comes from the page.
     private(set) var look = ChatLook()
     private(set) var ground = Ground()
     private(set) var dismissed: Dismissed?
@@ -40,6 +47,8 @@ final class ChatModel {
     @ObservationIgnored private(set) var isCopying = false
     /// Goes up when a stream opens. What was copied for an earlier one is late then.
     @ObservationIgnored private var opening = 0
+    /// Where chat was before it was hidden.
+    @ObservationIgnored private var lastSideways = ChatChoices.Sideways.beside
     @ObservationIgnored private var forgetting: Task<Void, Never>?
 
     init(feed: any ChatFeed, clock: EmoteClock? = nil) {
@@ -48,22 +57,24 @@ final class ChatModel {
     }
 
     /// Takes in every state until cancelled. The core is connected to the chat meanwhile.
-    func follow() async {
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { @MainActor in await self.feed.followSettings { self.take($0) } }
-            group.addTask { @MainActor in await self.feed.follow { self.take($0) } }
-        }
-    }
+    func follow() async { await feed.follow { take($0) } }
+
+    /// Takes in what the viewer chooses, also while chat is hidden: that is how it comes back.
+    func followChoices() async { await feed.followSettings { take($0) } }
 
     private func take(_ settings: Lurk.core.model.ChatSettings) {
-        var next = look
-        next.text = ChatLook.Size(rawValue: apple.textSizeOf(settings: settings)) ?? .normal
-        next.emotes = ChatLook.Size(rawValue: apple.emoteSizeOf(settings: settings)) ?? .normal
-        next.showsTimes = settings.showTimes
-        next.blursSensitive = settings.blurSensitive
-        next.blursUnlisted = settings.blurUnlisted
-        if next != look { look = next }
-        let ground = Ground(isFrosted: settings.frosted, strength: Double(settings.background) / 100)
+        let next = ChatChoices(settings)
+        if next.sideways != .hidden { lastSideways = next.sideways }
+        guard next != choices else { return }
+        choices = next
+        var look = look
+        look.text = next.text
+        look.emotes = next.emotes
+        look.showsTimes = next.showsTimes
+        look.blursSensitive = next.blursSensitive
+        look.blursUnlisted = next.blursUnlisted
+        if look != self.look { self.look = look }
+        let ground = Ground(next)
         if ground != self.ground { self.ground = ground }
     }
 
@@ -134,6 +145,11 @@ final class ChatModel {
     }
 
     // MARK: What the viewer does
+
+    func choose(_ choice: ChatChoice) { feed.send(choice.intent) }
+
+    /// Hides chat on a phone that lies sideways, or brings it back to where it was.
+    func toggleSideways() { choose(.sideways(choices.sideways == .hidden ? lastSideways : .hidden)) }
 
     /// Shows a hidden emote wherever it is in this chat.
     func reveal(_ emote: String) { look.revealed.insert(emote) }

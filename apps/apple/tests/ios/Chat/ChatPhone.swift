@@ -9,17 +9,18 @@ import UIKit
 @MainActor
 struct ChatPhone {
     let feed = FakeWatchFeed()
-    let chat = FakeChatFeed()
+    let chat: FakeChatFeed
     let phone: PhoneModel
     let screen: Screen
     private let folder = OwnFolder()
+    private static let video = UIColor(red: 0.25, green: 0.45, blue: 0.2, alpha: 1)
 
     init(
         look: GlassLook? = nil, light: Bool = false, textSize: DynamicTypeSize = .large,
-        size: CGSize = WatchPage.upright
+        size: CGSize = WatchPage.upright, sideways: Lurk.core.model.SidewaysChat = .BESIDE
     ) async throws {
-        let video = UIColor(red: 0.25, green: 0.45, blue: 0.2, alpha: 1)
-        let pictures = Pictures { _ in await plainPicture(width: 396, height: 222, colour: video) }
+        chat = FakeChatFeed(choices: SampleChoices(sideways: sideways))
+        let pictures = Pictures { _ in await plainPicture(width: 396, height: 222, colour: Self.video) }
         let stream = sampleStream(
             title: "Christmas giveaway stream", viewers: 4200, picture: "https://pictures.example/preview.png",
             startedAt: RunningTime.stillAt.addingTimeInterval(-13572))
@@ -42,7 +43,7 @@ struct ChatPhone {
                 .environment(\.dynamicTypeSize, textSize)
                 .environment(\.locale, Locale(identifier: "en_GB"))
                 .environment(\.timeZone, .gmt), size: size, top: isUpright ? 62 : 0, bottom: isUpright ? 34 : 20,
-            sides: isUpright ? 0 : 62, light: light)
+            sides: isUpright || size.width < 700 ? 0 : 62, light: light)
         phone.live.onWatch(stream)
         await settle(until: { [self] in feed.isFollowed })
         feed.push(watchState(stream, .STARTING, controls: false))
@@ -54,6 +55,19 @@ struct ChatPhone {
         chat.push(state)
         await settle(until: {
             phone.chat.snapshot == ChatSnapshot(state) && screen.window.hasDrawn(state)
+        })
+        await screen.rest()
+    }
+
+    /// The stream plays, with one plain colour as its picture.
+    func play(controls: Bool = true) async {
+        let picture = CALayer()
+        picture.contents = UIImage(data: await plainPicture(width: 160, height: 90, colour: Self.video))?.cgImage
+        picture.contentsGravity = .resizeAspect
+        phone.watch.player.screen.put(picture, behind: nil)
+        feed.push(watchState(feed.current.stream, controls: controls))
+        await settle(until: {
+            phone.watch.snapshot?.stage == .playing && phone.watch.snapshot?.hasControlsUp == controls
         })
         await screen.rest()
     }

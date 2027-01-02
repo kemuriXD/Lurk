@@ -12,9 +12,17 @@ final class FakeChatFeed: ChatFeed {
     private var followers = 0
     private var settings: AsyncStream<Lurk.core.model.ChatSettings>.Continuation?
 
+    /// What the core keeps of the viewer's choices. Each of them is in `asked` too.
+    var choices: SampleChoices {
+        didSet { settings?.yield(choices.settings) }
+    }
+
     var isFollowed: Bool { follower != nil }
 
-    init(_ state: Lurk.feature.chat.ChatUiState? = nil) { current = state }
+    init(_ state: Lurk.feature.chat.ChatUiState? = nil, choices: SampleChoices = SampleChoices()) {
+        current = state
+        self.choices = choices
+    }
 
     func push(_ state: Lurk.feature.chat.ChatUiState) {
         current = state
@@ -36,10 +44,15 @@ final class FakeChatFeed: ChatFeed {
     func followSettings(_ receive: (Lurk.core.model.ChatSettings) -> Void) async {
         let (all, continuation) = AsyncStream.makeStream(of: Lurk.core.model.ChatSettings.self)
         settings = continuation
+        receive(choices.settings)
         for await next in all { receive(next) }
     }
 
     func send(_ intent: any Lurk.feature.chat.ChatIntent) {
+        if choices.take(intent) {
+            asked.append("choose \(type(of: intent))")
+            return
+        }
         switch intent {
         case let dismiss as Lurk.feature.chat.ChatIntent.Dismiss: asked.append("dismiss \(dismiss.id)")
         case let undo as Lurk.feature.chat.ChatIntent.UndoDismiss: asked.append("undo \(undo.id)")

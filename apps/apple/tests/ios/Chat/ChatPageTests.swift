@@ -21,6 +21,8 @@ struct ChatPageTests {
         #expect(page.chat.isFollowed)
 
         await page.turn(WatchPage.sideways)
+        #expect(page.chat.isFollowed)
+        page.phone.chat.toggleSideways()
         await settle(until: { !page.chat.isFollowed })
         #expect(!page.chat.isFollowed)
         await page.turn(WatchPage.upright)
@@ -33,7 +35,7 @@ struct ChatPageTests {
         page.phone.cameBack()
         await settle(until: { page.chat.isFollowed })
         #expect(page.chat.isFollowed)
-        #expect(page.chat.asked == ["app left", "app returned"])
+        #expect(page.chat.asked.suffix(2) == ["app left", "app returned"])
 
         page.phone.watch.close()
         await settle(until: { !page.chat.isFollowed })

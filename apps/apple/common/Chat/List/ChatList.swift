@@ -7,6 +7,7 @@ struct ChatList: View {
     let edges: UIEdgeInsets
     /// Goes up each time the viewer asks for the newest message.
     var toEnd = 0
+    var isOverVideo = ChatLook().isOverVideo
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var scale
     @Environment(\.holdsStill) private var holdsStill
@@ -25,6 +26,7 @@ struct ChatList: View {
     private var look: ChatLook {
         var look = chat.look
         look.isLight = scheme == .light
+        look.isOverVideo = isOverVideo
         look.system = system
         look.scale = scale
         look.locale = locale

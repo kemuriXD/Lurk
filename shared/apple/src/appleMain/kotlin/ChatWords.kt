@@ -40,3 +40,6 @@ fun textSizeOf(settings: ChatSettings): String = settings.textSize.name
 
 /** The name of its emote size, such as "NORMAL". */
 fun emoteSizeOf(settings: ChatSettings): String = settings.emoteSize.name
+
+/** The name of where chat is on a phone held sideways, such as "BESIDE". */
+fun sidewaysOf(settings: ChatSettings): String = settings.sideways.name

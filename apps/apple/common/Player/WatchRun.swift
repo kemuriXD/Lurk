@@ -38,7 +38,7 @@
         }
 
         var body: some View {
-            picture.task {
+            picture.task { await chat.followChoices() }.task {
                 if let platform { await run(on: platform) } else { await runChat() }
             }
         }
@@ -57,7 +57,7 @@
             #else
                 VStack(spacing: 0) {
                     PlayerSurface(player: core.player).aspectRatio(16 / 9, contentMode: .fit)
-                    if Self.hasChat { ChatPage(chat: chat, bottom: 34).task { await followChat() } }
+                    if Self.hasChat { ChatPage(chat: chat, room: .under(bottom: 34)).task { await followChat() } }
                 }
                 .ignoresSafeArea(edges: .bottom)
             #endif

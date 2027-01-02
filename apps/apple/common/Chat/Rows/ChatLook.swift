@@ -27,6 +27,8 @@ struct ChatLook: Equatable {
     var blursSensitive = true
     var blursUnlisted = false
     var isLight = false
+    /// Chat always is on a TV. What lies under a card has to be stronger then.
+    var isOverVideo = ChatLook.isOnTV
     /// How much larger the viewer has the text of every app.
     var system: CGFloat = 1
     /// Pixels to a point.
@@ -38,9 +40,11 @@ struct ChatLook: Equatable {
 
     /// Apple TV draws on twice as many points as the measures are written for, and its rows stand a little closer.
     #if os(tvOS)
+        private static let isOnTV = true
         static let unit: CGFloat = 2
         static let gap: CGFloat = 14
     #else
+        private static let isOnTV = false
         static let unit: CGFloat = 1
         static let gap: CGFloat = 15
     #endif

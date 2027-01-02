@@ -17,9 +17,11 @@ struct ChatModelTests {
     /// Runs `body` while the chat is followed.
     private func followed(_ body: () async throws -> Void) async rethrows {
         let following = Task { await chat.follow() }
+        let choosing = Task { await chat.followChoices() }
         await settle(until: { feed.isFollowed })
         try await body()
         following.cancel()
+        choosing.cancel()
         await settle(until: { !feed.isFollowed })
     }
 
@@ -98,6 +100,21 @@ struct ChatModelTests {
             await settle(until: { chat.look.showsTimes })
             #expect(chat.look.text == .largest && chat.look.emotes == .small)
             #expect(!chat.look.blursSensitive && chat.look.blursUnlisted)
+        }
+    }
+
+    @Test func hiddenChatComesBackToWhereItWas() async throws {
+        await followed {
+            chat.choose(.sideways(.over))
+            await settle(until: { chat.choices.sideways == .over })
+            chat.toggleSideways()
+            await settle(until: { chat.choices.sideways == .hidden })
+            chat.toggleSideways()
+            await settle(until: { chat.choices.sideways == .over })
+            #expect(chat.choices.sideways == .over)
+            chat.choose(.sidewaysWidth(300))
+            await settle(until: { chat.choices.sidewaysWidth != nil })
+            #expect(chat.choices.sidewaysWidth == 300)
         }
     }
 

@@ -39,7 +39,7 @@ final class ChatCell: UICollectionViewCell {
         CATransaction.setDisableActions(true)
         card.isHidden = row.card == nil
         if let style = row.model.style, let frame = row.card {
-            card.backgroundColor = row.tools.colours.card(style)
+            card.backgroundColor = row.tools.colours.card(style, isOverVideo: row.tools.look.isOverVideo)
             card.cornerRadius = 12 * ChatLook.unit
             card.cornerCurve = .continuous
             card.frame = frame.offsetBy(dx: margin, dy: 0)

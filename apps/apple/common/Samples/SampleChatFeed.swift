@@ -8,6 +8,8 @@
         private let perSecond: Int
         private let writer = Writer()
         private var rows: [SampleChat.Row] = []
+        private var choices = SampleChoices()
+        private var chosen: AsyncStream<Lurk.core.model.ChatSettings>.Continuation?
 
         init() {
             perSecond = ProcessInfo.processInfo.environment["LURK_CHAT"].flatMap { Int($0) } ?? 2
@@ -31,7 +33,15 @@
             func next(_ count: Int) -> [SampleChat.Row] { stream.next(count) }
         }
 
-        func followSettings(_: (Lurk.core.model.ChatSettings) -> Void) async {}
-        func send(_: any Lurk.feature.chat.ChatIntent) {}
+        func followSettings(_ receive: (Lurk.core.model.ChatSettings) -> Void) async {
+            let (all, continuation) = AsyncStream.makeStream(of: Lurk.core.model.ChatSettings.self)
+            chosen = continuation
+            receive(choices.settings)
+            for await next in all { receive(next) }
+        }
+
+        func send(_ intent: any Lurk.feature.chat.ChatIntent) {
+            if choices.take(intent) { chosen?.yield(choices.settings) }
+        }
     }
 #endif
