@@ -21,6 +21,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import io.github.kemurixd.lurk.feature.player.WatchUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +94,10 @@ class WatchScreenshotTest {
         compose.mainClock.advanceTimeBy(300)
         capturePicture(name)
     }
+
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
 
     @Test
     fun a359Controls() = shoot("A359_watching", watching(WatchView.PLAYING))

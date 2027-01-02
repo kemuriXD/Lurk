@@ -29,6 +29,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatPollChoice
 import io.github.kemurixd.lurk.feature.chat.ChatRow
 import io.github.kemurixd.lurk.feature.chat.ChatSevenTvTrouble
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +72,10 @@ class TvChatScreenshotTest {
         connection: ChatConnection = ChatConnection.CONNECTED,
         vararg notices: ChatNotice,
     ) = ChatUiState(rows = rows, connection = connection, notices = notices.toList())
+
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
 
     @Test
     fun w8ChatWithTheControls() {

@@ -29,6 +29,7 @@ import io.github.kemurixd.lurk.android.tv.tag
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.common.key
 import io.github.kemurixd.lurk.feature.player.EngineState
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -168,6 +169,10 @@ class TvWatchingTest {
             is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).find() }
             else -> null
         }
+
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
 
     @Test
     fun aCardOpensItsStreamAndBackLandsOnTheCard() {

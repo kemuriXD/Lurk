@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import io.github.kemurixd.lurk.android.common.ui.chat.chatWaitsFor
+import io.github.kemurixd.lurk.android.common.ui.chat.isChatLaidOut
 import io.github.kemurixd.lurk.android.tv.NOW
 import io.github.kemurixd.lurk.core.model.HighlightType
 import io.github.kemurixd.lurk.feature.chat.ChatAuthor
@@ -130,9 +131,9 @@ internal fun ComposeTestRule.waitForChat() {
         waitForIdle()
         val missing =
             onAllNodes(isRoot())
-                .fetchSemanticsNodes()
+                .fetchSemanticsNodes(atLeastOneRootRequired = false)
                 .firstNotNullOfOrNull { chatWaitsFor((it.root as ViewRootForTest).view) }
-                ?: return
+                ?: if (isChatLaidOut) return else "lines of a list that is gone"
         check(System.nanoTime() < end) { "Chat still doesn't show $missing after $MOST_MILLIS ms" }
         Thread.sleep(5)
     }

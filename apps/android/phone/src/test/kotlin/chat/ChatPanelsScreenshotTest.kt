@@ -199,6 +199,10 @@ class ChatPanelsScreenshotTest {
         person.value = person.value!!.copy(history = change(history))
     }
 
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
+
     @Test
     fun a47Message() = shoot("A47_message") { hold() }
 
