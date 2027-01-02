@@ -8,6 +8,8 @@ final class FakeChatFeed: ChatFeed {
     private(set) var current: Lurk.feature.chat.ChatUiState?
     private(set) var asked: [String] = []
     private var follower: AsyncStream<Lurk.feature.chat.ChatUiState>.Continuation?
+    /// Counts who has followed. One that ends late doesn't take the next one away.
+    private var followers = 0
     private var settings: AsyncStream<Lurk.core.model.ChatSettings>.Continuation?
 
     var isFollowed: Bool { follower != nil }
@@ -24,7 +26,9 @@ final class FakeChatFeed: ChatFeed {
     func follow(_ receive: (Lurk.feature.chat.ChatUiState) -> Void) async {
         let (states, continuation) = AsyncStream.makeStream(of: Lurk.feature.chat.ChatUiState.self)
         follower = continuation
-        defer { follower = nil }
+        followers += 1
+        let own = followers
+        defer { if own == followers { follower = nil } }
         if let current { receive(current) }
         for await state in states { receive(state) }
     }
