@@ -52,7 +52,8 @@ internal class ChatListView(
     private val setting: CoroutineDispatcher = Dispatchers.Default,
     private val main: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val canBeTapped: Boolean = false,
-) : RecyclerView(context) {
+) : RecyclerView(context),
+    Waiting {
     private class Asked(
         val rows: List<ChatRow>,
         val style: ChatStyle,
@@ -78,6 +79,7 @@ internal class ChatListView(
     private val rows = Rows()
     private val lines = LinearLayoutManager(context).apply { stackFromEnd = true }
     private val asked = MutableStateFlow<Asked?>(null)
+    private var done: Asked? = null
 
     /** A finger rests on it. New lines wait then, or the one under it would be gone before it is held. */
     private val isUnderFinger = MutableStateFlow(false)
@@ -113,6 +115,13 @@ internal class ChatListView(
         val last = asked.value
         if (last?.rows !== rows || last.style != style) asked.value = Asked(rows, style, innerWidth)
     }
+
+    override val waitsFor: String?
+        get() {
+            val asked = asked.value?.takeIf { isAttachedToWindow && it.width > 0 && height > 0 } ?: return null
+            val isBehind = asked !== done || hasPendingAdapterUpdates() || (childCount == 0 && asked.rows.isNotEmpty())
+            return if (isBehind) "${asked.rows.size} lines" else null
+        }
 
     private val innerWidth: Int get() = width - paddingLeft - paddingRight
 
@@ -168,6 +177,7 @@ internal class ChatListView(
             }
         Trace.beginSection("Chat lines")
         change(asked.rows, lines, changes, isOtherLook = before == null)
+        done = asked
         Trace.endSection()
     }
 

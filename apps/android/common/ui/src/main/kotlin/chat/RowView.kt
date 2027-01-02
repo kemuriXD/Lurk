@@ -49,7 +49,8 @@ internal class RowView(
     private val canBeTapped: Boolean = false,
 ) : View(context),
     PictureViewer,
-    Moving {
+    Moving,
+    Waiting {
     private var row: SetRow? = null
     private var gap = 0
     private var sheets = emptyArray<Sheet?>()
@@ -72,6 +73,9 @@ internal class RowView(
 
     /** Some of it is hidden until it is tapped. */
     val isHiding: Boolean get() = row?.isHiding == true
+
+    override val waitsFor: String?
+        get() = row?.pictures?.find { isShown && pictures.isComing(it.key) }?.let { "the picture ${it.key.url}" }
 
     fun show(
         row: SetRow,

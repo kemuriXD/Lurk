@@ -1,7 +1,10 @@
 package io.github.kemurixd.lurk.android.phone.watch
 
 import android.os.Looper
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import io.github.kemurixd.lurk.android.common.ui.chat.chatWaitsFor
 import io.github.kemurixd.lurk.core.model.EmoteImage
 import io.github.kemurixd.lurk.core.model.EmoteProvider
 import io.github.kemurixd.lurk.core.model.EmoteScope
@@ -14,6 +17,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatReply
 import io.github.kemurixd.lurk.feature.chat.ChatRow
 import io.github.kemurixd.lurk.feature.chat.ChatRowKind
 import org.robolectric.Shadows.shadowOf
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 
 private fun person(
@@ -129,12 +133,20 @@ internal val Hidden =
         flagged = true,
     )
 
-/** Lines are laid out on a thread of their own, which the test's clock knows nothing of. */
+private const val MOST_MILLIS = 30_000L
+
+/** Lines and their pictures are made on threads of their own, which the test's clock knows nothing of. */
 internal fun ComposeTestRule.waitForChat() {
-    waitForIdle()
-    repeat(10) {
-        Thread.sleep(50)
+    val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(MOST_MILLIS)
+    while (true) {
         shadowOf(Looper.getMainLooper()).idle()
+        waitForIdle()
+        val missing =
+            onAllNodes(isRoot())
+                .fetchSemanticsNodes()
+                .firstNotNullOfOrNull { chatWaitsFor((it.root as ViewRootForTest).view) }
+                ?: return
+        check(System.nanoTime() < end) { "Chat still doesn't show $missing after $MOST_MILLIS ms" }
+        Thread.sleep(5)
     }
-    waitForIdle()
 }

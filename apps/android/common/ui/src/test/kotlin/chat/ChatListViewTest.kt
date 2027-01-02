@@ -11,10 +11,12 @@ import io.github.kemurixd.lurk.android.common.ui.chat.pictures.SheetLimits
 import io.github.kemurixd.lurk.android.common.ui.chat.pictures.pictureFile
 import io.github.kemurixd.lurk.feature.chat.ChatPiece
 import io.github.kemurixd.lurk.feature.chat.ChatRow
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,6 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.coroutines.CoroutineContext
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -202,5 +205,89 @@ class ChatListViewTest {
         show(rows(200..300))
 
         assertEquals("pinto: message 300", seen().last())
+    }
+
+    /** Lays out when a test says so, as a slow device would. */
+    private class Later : CoroutineDispatcher() {
+        private val works = ArrayDeque<Runnable>()
+
+        override fun dispatch(
+            context: CoroutineContext,
+            block: Runnable,
+        ) {
+            works += block
+        }
+
+        fun run() {
+            while (works.isNotEmpty()) works.removeFirst().run()
+        }
+    }
+
+    private val later = Later()
+    private val page by lazy { FrameLayout(activity.get()).also { activity.get().setContentView(it) } }
+    private val slow =
+        ChatListView(activity.get(), setting = later, main = Dispatchers.Unconfined)
+
+    private fun catchUp() {
+        settle()
+        later.run()
+        settle()
+    }
+
+    private fun assertShows(last: String) {
+        assertNull(chatWaitsFor(page))
+        assertEquals(last, textOf(slow.getChildAt(slow.childCount - 1)))
+    }
+
+    @Test
+    fun `it says what it waits for until the lines are there`() {
+        page.addView(slow, 262, 400)
+        slow.show(hundred, style)
+        settle()
+        assertEquals("100 lines", chatWaitsFor(page))
+
+        catchUp()
+        assertShows("pinto: message 100")
+    }
+
+    @Test
+    fun `lines that come before there is a place for them are shown in it`() {
+        slow.show(hundred, style)
+        catchUp()
+        page.addView(slow, 0, 400)
+        catchUp()
+        slow.layoutParams = FrameLayout.LayoutParams(262, 400)
+        catchUp()
+        assertShows("pinto: message 100")
+    }
+
+    @Test
+    fun `a width that changes while they are laid out is the one they have in the end`() {
+        page.addView(slow, 262, 400)
+        slow.show(hundred, style)
+        settle()
+        slow.layoutParams = FrameLayout.LayoutParams(200, 400)
+        catchUp()
+        assertShows("pinto: message 100")
+        assertEquals(200, slow.getChildAt(0).width)
+    }
+
+    @Test
+    fun `taken away while they are laid out, they are there when it comes back`() {
+        page.addView(slow, 262, 400)
+        slow.show(hundred, style)
+        settle()
+        page.removeView(slow)
+        catchUp()
+        page.addView(slow, 262, 400)
+        catchUp()
+        assertShows("pinto: message 100")
+
+        page.removeView(slow)
+        slow.show(hundred + message(101), style)
+        catchUp()
+        page.addView(slow, 262, 400)
+        catchUp()
+        assertShows("pinto: message 101")
     }
 }

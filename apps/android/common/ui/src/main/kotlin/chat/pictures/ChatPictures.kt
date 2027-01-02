@@ -113,6 +113,9 @@ internal class ChatPictures(
     /** What the pictures at hand take in memory. */
     val bytes: Int get() = atHand.size()
 
+    /** Whether it is still on its way. Not any more once it has come, or can't. */
+    fun isComing(key: PictureKey): Boolean = key in loading
+
     /** Returns the picture if it is at hand. If not, [viewer] is told once it is, unless it has left by then. */
     fun watch(
         key: PictureKey,
