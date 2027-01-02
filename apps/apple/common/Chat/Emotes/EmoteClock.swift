@@ -20,6 +20,11 @@ final class EmoteClock: NSObject {
     private var moving: Set<EmoteLayer> = []
     private var pauses: Set<Pause> = []
     private var link: CADisplayLink?
+    #if DEBUG
+        /// How often it has ticked, and how often something looked different after that, for measurements.
+        private(set) var ticks = 0
+        private(set) var draws = 0
+    #endif
 
     init(store: EmoteStore, reduceMotion: Bool) {
         self.store = store
@@ -103,10 +108,20 @@ final class EmoteClock: NSObject {
         self.link = link
     }
 
-    @objc private func tick(_ link: CADisplayLink) { move(to: link.targetTimestamp) }
+    @objc private func tick(_ link: CADisplayLink) {
+        #if DEBUG
+            ticks += 1
+            if move(to: link.targetTimestamp) { draws += 1 }
+        #else
+            move(to: link.targetTimestamp)
+        #endif
+    }
 
     /// Shows what is due at `time`. Only what has changed is touched.
-    func move(to time: Double) {
+    /// Returns whether there was any.
+    @discardableResult
+    func move(to time: Double) -> Bool {
+        var hasChanged = !moving.isEmpty
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for group in groups.values {
@@ -114,10 +129,12 @@ final class EmoteClock: NSObject {
             let picture = sheet.picture(at: time)
             guard picture != group.picture else { continue }
             group.picture = picture
+            hasChanged = true
             for layer in group.layers { layer.contentsRect = sheet.windows[picture] }
         }
         for layer in moving { layer.take(EmotePose(layer.effects, size: layer.bounds.size, at: time)) }
         CATransaction.commit()
+        return hasChanged
     }
 
     /// Every emote back to its first picture.

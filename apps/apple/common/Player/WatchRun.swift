@@ -11,6 +11,7 @@
     /// - `LURK_SECONDS`: how long, 60 without it
     /// - `LURK_CHAT`: how many messages that nobody wrote come each second, or `core` for the stream's own. Without it
     ///   there is no chat.
+    /// - `LURK_STILL`: after how many seconds no message comes any more. Their emotes go on moving.
     /// - `LURK_PAUSES`: how often to pause, and `LURK_PAUSED` for how many seconds, 15 without it
     /// - `LURK_SILENT`: no sound
     struct WatchRun: View {
@@ -49,17 +50,30 @@
             #if os(tvOS)
                 ZStack(alignment: .topLeading) {
                     PlayerSurface(player: core.player)
-                    if Self.hasChat { TVChatBox(chat: chat).task { await chat.follow() } }
+                    if Self.hasChat { TVChatBox(chat: chat).task { await followChat() } }
                 }
                 .ignoresSafeArea()
                 .environment(\.colors, Tokens.dark)
             #else
                 VStack(spacing: 0) {
                     PlayerSurface(player: core.player).aspectRatio(16 / 9, contentMode: .fit)
-                    if Self.hasChat { ChatPage(chat: chat, bottom: 34).task { await chat.follow() } }
+                    if Self.hasChat { ChatPage(chat: chat, bottom: 34).task { await followChat() } }
                 }
                 .ignoresSafeArea(edges: .bottom)
             #endif
+        }
+
+        private func followChat() async {
+            let following = Task { await chat.follow() }
+            await withTaskCancellationHandler {
+                if let still = Self.settings["LURK_STILL"].flatMap(Int.init) {
+                    try? await Task.sleep(for: .seconds(still))
+                    following.cancel()
+                }
+                await following.value
+            } onCancel: {
+                following.cancel()
+            }
         }
 
         /// After the first messages have settled.
@@ -71,12 +85,15 @@
 
         private func measure(_ seconds: Int) async {
             let meter = FrameMeter()
+            let (ticks, draws) = (chat.clock.ticks, chat.clock.draws)
             meter.begin()
             for second in 1...max(1, seconds) {
                 try? await Task.sleep(for: .seconds(1))
                 if second % 60 == 0 { log("after \(second) s: \(Int(FrameMeter.footprint)) MB") }
             }
             log("frames: \(meter.end())")
+            let (ticked, drew) = ((chat.clock.ticks - ticks) / seconds, (chat.clock.draws - draws) / seconds)
+            log("emotes: \(ticked) ticks a second, \(drew) of them drew")
         }
 
         private func run(on platform: Lurk.core.model.Platform) async {
