@@ -47,7 +47,8 @@ import org.koin.core.component.inject
  * - The notification (and so the platform session System UI and Bluetooth read) offers play or pause and Stop only:
  *   a live stream has no previous or next item and nothing to skip through. The session plays through a [LivePlayer],
  *   since the notification reads its buttons from the session player's commands.
- * - Media3 asks for a new notification with every playlist; only one that looks different is made ([QuietNotification]).
+ * - Media3 asks for a new notification with every playlist. Only one that looks different is made
+ *   ([QuietNotification]).
  * - Unplugged headphones and another app that takes the sound pause it, and only the viewer starts it again.
  * - Paused, the service leaves the foreground after a minute but keeps its notification, and a refused foreground
  *   start pauses again. The notification goes with the service, and one left by a killed process is cleared at the

@@ -212,6 +212,11 @@ class QuietNotificationTest {
 
     private class Stream : SimpleBasePlayer(Looper.getMainLooper()) {
         private var now = Now(state = STATE_IDLE)
+        private val everything =
+            Player.Commands
+                .Builder()
+                .addAllCommands()
+                .build()
 
         fun change(to: (Now) -> Now) {
             now = to(now)
@@ -221,7 +226,7 @@ class QuietNotificationTest {
         override fun getState(): State =
             State
                 .Builder()
-                .setAvailableCommands(Player.Commands.Builder().addAllCommands().build())
+                .setAvailableCommands(everything)
                 .setPlayWhenReady(now.isPlaying, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
                 .setPlaybackState(now.state)
                 .setPlaylist(listOfNotNull(now.item?.let(::live)))
