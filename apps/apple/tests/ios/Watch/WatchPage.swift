@@ -6,6 +6,14 @@ import UIKit
 @testable import LurkApple
 
 extension PhoneModel {
+    /// The phone with a chat that the core says nothing of.
+    convenience init(
+        live: LiveModel, watch: WatchModel, flight: PreviewFlight? = nil,
+        now: @escaping () -> ContinuousClock.Instant = { .now }
+    ) {
+        self.init(live: live, watch: watch, chat: ChatModel(feed: FakeChatFeed()), flight: flight, now: now)
+    }
+
     /// The phone with nothing to watch.
     convenience init(live: LiveModel, now: @escaping () -> ContinuousClock.Instant = { .now }) {
         let watch = WatchModel(feed: FakeWatchFeed(), player: LurkPlayer(engine: FakeEngine()))

@@ -71,6 +71,58 @@
             Chat.ChatColor(onDark: Int32(bitPattern: onDark), onLight: Int32(bitPattern: onLight))
         }
 
+        // MARK: The whole chat
+
+        static func state(
+            _ rows: [Row], _ connection: Chat.ChatConnection = .CONNECTED, notices: [any Chat.ChatNotice] = [],
+            rules: Chat.ChatRules = noRules, sevenTvFails: Bool = false, login: String = "somechannel"
+        ) -> Chat.ChatUiState {
+            let trouble = sevenTvFails ? Chat.ChatSevenTvTrouble(announced: false, message: nil) : nil
+            return Chat.ChatUiState(
+                channel: Lurk.core.model.ChannelRef(platform: .TWITCH, login: login), rows: rows, notices: notices,
+                connection: connection, rules: rules, atLive: true,
+                emotes: Chat.ChatEmotes(sources: [], sevenTvTrouble: trouble))
+        }
+
+        static let noRules = Chat.ChatRules(
+            slowSeconds: 0, followersOnlyMinutes: nil, emotesOnly: false, subscribersOnly: false)
+
+        static func time(_ seconds: Double) -> ExportedKotlinPackages.kotlin.time.Instant {
+            ExportedKotlinPackages.kotlin.time.Instant.Companion.shared
+                .fromEpochMilliseconds(epochMilliseconds: Int64(seconds * 1000))
+        }
+
+        static func pin(_ row: Row, by name: String? = "softserve") -> any Chat.ChatNotice {
+            Chat.ChatNotice.Pin(id: "pin:\(row.id)", row: row, by: name, paid: false, endsAt: nil)
+        }
+
+        static func poll(
+            _ title: String, _ shares: [(String, Int32?)], isOver: Bool = false, endsAt: Double? = nil
+        ) -> any Chat.ChatNotice {
+            let most = shares.compactMap(\.1).max()
+            return Chat.ChatNotice.Poll(
+                id: "poll", title: title,
+                choices: shares.map {
+                    Chat.ChatPollChoice(
+                        id: $0.0, title: $0.0, votes: $0.1, percent: $0.1, won: isOver && $0.1 == most)
+                }, isOver: isOver, endsAt: endsAt.map(time))
+        }
+
+        static func prediction(
+            _ title: String, _ shares: [(String, Int32?)], _ state: Lurk.core.model.PredictionState = .OPEN,
+            endsAt: Double? = nil
+        ) -> any Chat.ChatNotice {
+            Chat.ChatNotice.Prediction(
+                id: "prediction", title: title,
+                outcomes: shares.map {
+                    Chat.ChatOutcome(id: $0.0, title: $0.0, points: nil, people: nil, percent: $0.1, won: false)
+                }, state: state, endsAt: endsAt.map(time))
+        }
+
+        static func train(level: Int32, percent: Int32, endsAt: Double? = nil) -> any Chat.ChatNotice {
+            Chat.ChatNotice.HypeTrain(id: "train", level: level, percent: percent, endsAt: endsAt.map(time))
+        }
+
         // MARK: Rows
 
         static func row(
@@ -78,10 +130,9 @@
             reply: (String, String)? = nil, deleted: Bool = false, action: Bool = false, isLine: Bool = false,
             minute: Int = 0
         ) -> Row {
-            let sentAt = ExportedKotlinPackages.kotlin.time.Instant.Companion.shared
-                .fromEpochMilliseconds(epochMilliseconds: 1_800_000_000_000 + Int64(minute) * 60000)
-            return Row(
-                id: id, kind: isLine ? .LINE : .MESSAGE, sentAt: sentAt, author: person.map(author), pieces: pieces,
+            Row(
+                id: id, kind: isLine ? .LINE : .MESSAGE, sentAt: time(1_800_000_000 + Double(minute) * 60),
+                author: person.map(author), pieces: pieces,
                 heading: heading, highlight: style, reply: reply.map { Chat.ChatReply(name: $0.0, text: $0.1) },
                 deleted: deleted, action: action)
         }
@@ -163,6 +214,14 @@
         static func names() -> [String] {
             let files = folder.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? []
             return files.filter { $0.hasSuffix(".webp") || $0.hasSuffix(".gif") }.sorted()
+        }
+
+        /// Moves the emotes of a chat that nobody wrote.
+        @MainActor
+        static func clock() -> EmoteClock {
+            let folder = FileManager.default.temporaryDirectory.appending(path: "sample-emotes")
+            let store = EmoteStore(files: EmoteFiles(folder: folder) { try data($0) })
+            return EmoteClock(store: store, reduceMotion: UIAccessibility.isReduceMotionEnabled)
         }
 
         static func data(_ url: URL) throws -> Data {

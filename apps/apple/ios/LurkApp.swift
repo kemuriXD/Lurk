@@ -11,11 +11,12 @@ struct LurkApp: App {
         let core = Core(tv: false)
         let live = LiveModel(feed: CoreLiveFeed(list: core.shared.topLive()))
         let watch = WatchModel(feed: CoreWatchFeed(watch: core.shared.watch()), player: core.player)
+        let chat = ChatModel(feed: CoreChatFeed(chat: core.shared.chat()))
         self.core = core
         #if DEBUG
-            phone = SamplePhone.make(player: core.player) ?? PhoneModel(live: live, watch: watch)
+            phone = SamplePhone.make(player: core.player) ?? PhoneModel(live: live, watch: watch, chat: chat)
         #else
-            phone = PhoneModel(live: live, watch: watch)
+            phone = PhoneModel(live: live, watch: watch, chat: chat)
         #endif
         BarLetters.use()
     }

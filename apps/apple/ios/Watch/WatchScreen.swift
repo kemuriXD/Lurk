@@ -4,6 +4,7 @@ import SwiftUI
 /// layout for both, so the picture stays where it is in the page and plays on while the phone turns.
 struct WatchScreen: View {
     let watch: WatchModel
+    let chat: ChatModel
     let snapshot: WatchSnapshot
     let turning: Turning
     /// The whole screen, with what the insets take of it.
@@ -19,9 +20,12 @@ struct WatchScreen: View {
                 .frame(width: video.width, height: video.height)
                 .padding(.top, video.minY)
             if !isSideways {
-                ChannelBar(channel: snapshot.channel, isOver: snapshot.stage.isOver)
-                    .padding(.top, video.maxY)
-                    .opacity(flight?.page ?? 1)
+                VStack(spacing: 0) {
+                    ChannelBar(channel: snapshot.channel, isOver: snapshot.stage.isOver)
+                    ChatPage(chat: chat, bottom: insets.bottom).id(snapshot.channel.id)
+                }
+                .padding(.top, video.maxY)
+                .opacity(flight?.page ?? 1)
             }
         }
         .frame(width: screen.width, height: screen.height)
@@ -138,6 +142,7 @@ enum SwipeDown {
 /// nothing about it.
 enum ReadingOrder: Int {
     case video, close, channelOverVideo, pip, settings, middle, action, time, backToLive, fullScreen, channel, follow
+    case notices, chat, newMessages, composer
 }
 
 extension View {

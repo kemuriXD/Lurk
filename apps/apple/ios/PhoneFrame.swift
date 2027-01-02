@@ -39,6 +39,9 @@ struct PhoneRoot: View {
         .task(id: model.watch.isFollowed) {
             if model.watch.isFollowed { await model.watch.follow() }
         }
+        .task(id: model.followsChat) {
+            if model.followsChat { await model.chat.follow() }
+        }
         .onChange(of: phase) { _, now in
             if now == .background { model.wentAway() }
             if now == .active { model.cameBack() }
@@ -58,8 +61,8 @@ struct PhoneRoot: View {
             ) {
                 if let snapshot = model.shown {
                     WatchScreen(
-                        watch: model.watch, snapshot: snapshot, turning: model.turning, screen: space.size,
-                        insets: space.insets
+                        watch: model.watch, chat: model.chat, snapshot: snapshot, turning: model.turning,
+                        screen: space.size, insets: space.insets
                     )
                     .allowsHitTesting(model.watch.isOpen)
                     .accessibilityHidden(true, isEnabled: !model.watch.isOpen)

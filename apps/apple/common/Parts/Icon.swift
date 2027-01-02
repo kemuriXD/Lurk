@@ -34,6 +34,7 @@ enum IconName: String {
     case more = "icon-more"
     case move = "icon-move"
     case people = "icon-people"
+    case phone = "icon-phone"
     case pin = "icon-pin"
     case poll = "icon-poll"
     case raid = "icon-raid"

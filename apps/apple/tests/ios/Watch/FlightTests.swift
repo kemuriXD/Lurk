@@ -198,7 +198,8 @@ struct FlightTests {
         await land(phone)
         func isEmpty() throws -> Bool {
             let image = try #require(screen.window.picture(scale: 1).cgImage)
-            let below = try #require(image.cropping(to: CGRect(x: 0, y: 400, width: 402, height: 474)))
+            // Under the channel and above the line to write in, where a chat without messages is empty.
+            let below = try #require(image.cropping(to: CGRect(x: 0, y: 400, width: 402, height: 350)))
             return Set(try colours(below)).count == 1
         }
         await settle(until: { (try? isEmpty()) == true }, for: 20)

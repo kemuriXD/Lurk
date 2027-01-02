@@ -1,0 +1,71 @@
+import LurkShared
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import LurkApple
+
+/// The phone app with a stream open and its chat under it.
+@MainActor
+struct ChatPhone {
+    let feed = FakeWatchFeed()
+    let chat = FakeChatFeed()
+    let phone: PhoneModel
+    let screen: Screen
+    private let folder = OwnFolder()
+
+    init(
+        look: GlassLook? = nil, light: Bool = false, textSize: DynamicTypeSize = .large,
+        size: CGSize = WatchPage.upright
+    ) async throws {
+        let video = UIColor(red: 0.25, green: 0.45, blue: 0.2, alpha: 1)
+        let pictures = Pictures { _ in await plainPicture(width: 396, height: 222, colour: video) }
+        let stream = sampleStream(
+            title: "Christmas giveaway stream", viewers: 4200, picture: "https://pictures.example/preview.png",
+            startedAt: RunningTime.stillAt.addingTimeInterval(-13572))
+        if let preview = stream.thumbnailUrl.flatMap(URL.init(string:)) {
+            _ = await pictures.load(preview, pixels: 396)
+        }
+        let store = EmoteStore(files: EmoteFiles(folder: folder.url) { try SampleFiles.data($0) })
+        phone = PhoneModel(
+            live: LiveModel(feed: FakeFeed()),
+            watch: WatchModel(feed: feed, player: LurkPlayer(engine: FakeEngine())),
+            chat: ChatModel(feed: chat, clock: EmoteClock(store: store, reduceMotion: false)),
+            flight: PreviewFlight(atOnce: true))
+        phone.openingEnded()
+        let isUpright = size.height > size.width
+        screen = try Screen(
+            PhoneRoot(model: phone)
+                .environment(\.holdsStill, true)
+                .environment(\.glassLook, look)
+                .environment(\.pictures, pictures)
+                .environment(\.dynamicTypeSize, textSize)
+                .environment(\.locale, Locale(identifier: "en_GB"))
+                .environment(\.timeZone, .gmt), size: size, top: isUpright ? 62 : 0, bottom: isUpright ? 34 : 20,
+            sides: isUpright ? 0 : 62, light: light)
+        phone.live.onWatch(stream)
+        await settle(until: { [self] in feed.isFollowed })
+        feed.push(watchState(stream, .STARTING, controls: false))
+    }
+
+    /// Shows a chat, and waits until all of it is drawn.
+    func show(_ state: Lurk.feature.chat.ChatUiState) async {
+        await settle(until: { chat.isFollowed })
+        chat.push(state)
+        await settle(until: {
+            phone.chat.snapshot == ChatSnapshot(state) && screen.window.hasDrawn(state)
+        })
+        await screen.rest()
+    }
+
+    var list: ChatListView? { screen.window.chatList }
+
+    func turn(_ size: CGSize) async {
+        screen.window.frame = CGRect(origin: .zero, size: size)
+        screen.window.layoutIfNeeded()
+        await screen.rest()
+    }
+
+    func labels() -> [String] { screen.controls().map(\.label) }
+    func close() { screen.close() }
+}
