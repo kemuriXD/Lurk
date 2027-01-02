@@ -34,6 +34,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchView
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -110,6 +111,10 @@ class SidewaysChatTest {
     }
 
     private fun assertNoChat() = compose.onAllNodesWithTag(WatchTags.CHAT).assertCountEquals(0)
+
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
 
     @Test
     fun thePictureMakesRoomForChat() {

@@ -47,6 +47,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatPiece
 import io.github.kemurixd.lurk.feature.chat.ChatRules
 import io.github.kemurixd.lurk.feature.chat.ChatSevenTvTrouble
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -121,6 +122,10 @@ class PhoneChatTest {
         }
         compose.waitForChat()
     }
+
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
 
     @Test
     fun newMessagesAreCountedWhileScrolledUpAndLeadBackToTheEnd() {

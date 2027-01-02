@@ -72,6 +72,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import io.github.kemurixd.lurk.feature.player.WatchIntent
 import io.github.kemurixd.lurk.feature.player.WatchView
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -189,6 +190,10 @@ class ChatPanelsTest {
         person.value = person.value!!.copy(history = history)
         compose.waitForChat()
     }
+
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
 
     @Test
     fun aHeldMessageCanBeCopied() {

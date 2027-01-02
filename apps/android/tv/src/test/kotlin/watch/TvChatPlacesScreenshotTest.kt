@@ -26,6 +26,7 @@ import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.feature.chat.ChatNotice
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -95,6 +96,10 @@ class TvChatPlacesScreenshotTest {
         place: ChatPlace,
         messages: Int,
     ) = ChatSettings(place = place, messages = messages)
+
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
 
     @Test
     fun w36Left() = shoot("W36_left", at(ChatPlace.LEFT, 10))

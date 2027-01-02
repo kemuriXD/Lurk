@@ -12,6 +12,7 @@ import io.github.kemurixd.lurk.android.tv.TV
 import io.github.kemurixd.lurk.android.tv.TvApp
 import io.github.kemurixd.lurk.android.tv.channel
 import io.github.kemurixd.lurk.core.model.Platform
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,6 +54,10 @@ class LessMotionTest {
             .fetchSemanticsNodes()
             .firstOrNull()
             ?.boundsInRoot
+
+    /** Lines still being laid out after a test find no app any more, and the next test is blamed for it. */
+    @After
+    fun noLineIsLeftToLayOut() = compose.waitForChat()
 
     @Test
     fun lessMotionFadesIn150() {
