@@ -52,7 +52,7 @@ extension TVScreen {
                 .environment(\.pictures, pictures)
         )
         if let given {
-            await settle(until: { [window] in window.hasDrawn(given.said) })
+            await need("chat is drawn") { [window] in window.hasDrawn(given.said) }
             given.doing(remote)
         }
         await settle(for: 0.8)

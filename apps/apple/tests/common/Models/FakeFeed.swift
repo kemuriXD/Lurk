@@ -1,4 +1,5 @@
 import LurkShared
+import Testing
 
 @testable import LurkApple
 
@@ -64,4 +65,14 @@ func sampleStreams(_ count: Int) -> [Lurk.core.model.Stream] {
 func settle(until done: () -> Bool = { false }, for seconds: Double = 2) async {
     let end = ContinuousClock.now + .seconds(seconds)
     while !done(), ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
+}
+
+/// The same for what a picture can't be taken without. A slow machine gets its time, and a page that never gets there
+/// says so, where its picture would only be another one.
+@MainActor
+func need(
+    _ what: String, for seconds: Double = 60, _ location: SourceLocation = #_sourceLocation, _ done: () -> Bool
+) async {
+    await settle(until: done, for: seconds)
+    #expect(done(), "\(what): not after \(seconds) s", sourceLocation: location)
 }

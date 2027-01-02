@@ -51,11 +51,9 @@ struct ChatPhone {
 
     /// Shows a chat, and waits until all of it is drawn.
     func show(_ state: Lurk.feature.chat.ChatUiState) async {
-        await settle(until: { chat.isFollowed })
+        await need("chat is followed") { chat.isFollowed }
         chat.push(state)
-        await settle(until: {
-            phone.chat.snapshot == ChatSnapshot(state) && screen.window.hasDrawn(state)
-        })
+        await need("chat is drawn") { phone.chat.snapshot == ChatSnapshot(state) && screen.window.hasDrawn(state) }
         await screen.rest()
     }
 

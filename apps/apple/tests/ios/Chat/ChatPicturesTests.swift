@@ -55,7 +55,7 @@ struct ChatPictures {
         list.scrolled()
         let new = (0..<12).map { Sample.row("new\($0)", Sample.tofu, [Sample.text("great save")]) }
         await page.show(Sample.state(many + new))
-        await settle(until: { page.labels().contains("12 new messages") })
+        await need("new messages are counted") { page.labels().contains("12 new messages") }
         page.screen.compare("I34-new-messages", testName: #function)
     }
 
