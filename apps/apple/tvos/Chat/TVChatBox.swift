@@ -27,6 +27,8 @@ struct TVChatBox: View {
                 }
                 .clipped()
             }
+            // Next to the newest message, which is where one looks.
+            if chat.snapshot.connection == .reconnecting { ReconnectingPill() }
             FromYourPhone()
         }
         .padding(.horizontal, CGFloat(18).onTV)
@@ -42,9 +44,8 @@ struct TVChatBox: View {
     }
 
     @ViewBuilder private var above: some View {
-        if chat.snapshot.connection == .reconnecting || chat.snapshot.sevenTvFails || !chat.snapshot.notices.isEmpty {
+        if chat.snapshot.sevenTvFails || !chat.snapshot.notices.isEmpty {
             VStack(spacing: CGFloat(8).onTV) {
-                if chat.snapshot.connection == .reconnecting { ReconnectingPill() }
                 if chat.snapshot.sevenTvFails {
                     TVNoticeHead(icon: .smile) { Text("7TV isn't responding") }.tvNotice()
                 }
