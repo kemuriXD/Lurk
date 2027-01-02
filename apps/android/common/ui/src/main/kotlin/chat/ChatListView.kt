@@ -2,6 +2,8 @@ package io.github.kemurixd.lurk.android.common.ui.chat
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.os.Build
 import android.os.Trace
 import android.util.LruCache
 import android.view.MotionEvent
@@ -281,6 +283,56 @@ internal class ChatListView(
             val child = getChildAt(index) as RowView
             child.visibility = if (child.lineTop < paddingTop) View.INVISIBLE else View.VISIBLE
         }
+    }
+
+    private var isRedrawing = false
+
+    /** Passes for the screen while a line records what it draws. Null where a line can't be drawn by itself. */
+    internal var standIn: Canvas? = StandIn.takeIf { Build.VERSION.SDK_INT < Build.VERSION_CODES.Q }
+
+    /**
+     * Draws only [row] again, for its moving pictures. Before Android 10 nothing around it may hear of that: Compose
+     * would record its layer anew, and there that costs a second picture of the screen each time.
+     */
+    fun redraw(row: RowView) {
+        val window = rootView.parent
+        val canvas = standIn
+        val isAlone = canvas != null && window != null && isHardwareAccelerated
+        // One that is left out isn't drawn, so there is nothing to record.
+        if (!isAlone || row.visibility != VISIBLE) return row.invalidate()
+        isRedrawing = true
+        row.isRecorded = false
+        row.invalidate()
+        // It fails once the line is recorded, as the stand-in can't show it. Compose records its own layers this way.
+        runCatching { drawChild(canvas, row, drawingTime) }
+        isRedrawing = false
+        if (row.isRecorded) {
+            window.onDescendantInvalidated(rootView, row)
+        } else {
+            row.invalidate()
+            // The line may count as invalid already, and then it tells nobody.
+            super.onDescendantInvalidated(row, row)
+        }
+    }
+
+    override fun onDescendantInvalidated(
+        child: View,
+        target: View,
+    ) {
+        if (!isRedrawing) super.onDescendantInvalidated(child, target)
+    }
+
+    private object StandIn : Canvas() {
+        override fun isHardwareAccelerated(): Boolean = true
+
+        @Deprecated("The versions this is for ask it")
+        override fun quickReject(
+            left: Float,
+            top: Float,
+            right: Float,
+            bottom: Float,
+            type: EdgeType,
+        ): Boolean = false
     }
 
     private class Holder(
