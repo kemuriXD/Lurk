@@ -9,13 +9,14 @@
     /// - `LURK_WATCH`: `twitch`, `kick`, or `nothing` for chat alone
     /// - `LURK_SKIP`: how many of the biggest channels to leave out, 0 without it
     /// - `LURK_SECONDS`: how long, 60 without it
-    /// - `LURK_CHAT`: how many messages that nobody wrote come each second. Without it there is no chat.
+    /// - `LURK_CHAT`: how many messages that nobody wrote come each second, or `core` for the stream's own. Without it
+    ///   there is no chat.
     /// - `LURK_PAUSES`: how often to pause, and `LURK_PAUSED` for how many seconds, 15 without it
     /// - `LURK_SILENT`: no sound
     struct WatchRun: View {
         let core: Core
         private let platform: Lurk.core.model.Platform?
-        @State private var chat = ChatModel(feed: SampleChatFeed(), clock: SampleFiles.clock())
+        @State private var chat: ChatModel
 
         private static let settings = ProcessInfo.processInfo.environment
 
@@ -28,6 +29,11 @@
             default: return nil
             }
             self.core = core
+            let chat =
+                Self.settings["LURK_CHAT"] == "core"
+                ? ChatModel(feed: CoreChatFeed(chat: core.shared.chat()))
+                : ChatModel(feed: SampleChatFeed(), clock: SampleFiles.clock())
+            _chat = State(initialValue: chat)
         }
 
         var body: some View {
@@ -115,7 +121,7 @@
                 }
             }
             await measuring.value
-            log("at the end: \(health())")
+            log("at the end: \(health()), \(chat.rows.count) messages")
             follow.cancel()
             watch.onIntent(intent: Lurk.feature.player.WatchIntent.Close.shared)
             try? await Task.sleep(for: .seconds(2))
