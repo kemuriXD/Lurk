@@ -268,7 +268,7 @@ class TvWatchingTest {
     fun anotherChannelCanBeSwitchedToAndBackStillLandsOnTheCard() {
         show()
         watch()
-        press(RIGHT, OK, OK)
+        press(RIGHT, RIGHT, OK, OK)
         play()
         val other = engine.current.channel
         assertEquals(streams.first { it.key != streams[1].key }.channel, other)
@@ -387,12 +387,29 @@ class TvWatchingTest {
         assertTrue("no second player", engine.prepared.size <= 1)
     }
 
+    @Test
+    fun hiddenChatStaysHiddenForTheNextStreamAndConnectsNoMore() {
+        show()
+        watch()
+        play()
+        compose.onNodeWithTag(TvWatchTags.CHAT).assertExists()
+        assertEquals(1, app.chat.subscriptionCount.value)
+
+        press(RIGHT, OK)
+        compose.onNodeWithTag(TvWatchTags.CHAT).assertDoesNotExist()
+        assertEquals(0, app.chat.subscriptionCount.value)
+
+        press(RIGHT, OK, OK)
+        play()
+        compose.onNodeWithTag(TvWatchTags.CHAT).assertDoesNotExist()
+    }
+
     /** After another channel was switched to, the card of the first isn't its own. */
     @Test
     fun aCardThatHasGoneMeansAFade() {
         show()
         watch()
-        press(RIGHT, OK, OK)
+        press(RIGHT, RIGHT, OK, OK)
         play()
         back()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }

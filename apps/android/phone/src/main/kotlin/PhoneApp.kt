@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.setSingletonImageLoaderFactory
+import io.github.kemurixd.lurk.android.common.app.ChatSource
 import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
 import io.github.kemurixd.lurk.android.common.app.player.OpenNext
 import io.github.kemurixd.lurk.android.common.app.player.Presence
@@ -181,6 +182,7 @@ private fun Watching(
 ) {
     val state = shown.state ?: return
     val clock = koinInject<Clock>()
+    val chat = koinInject<ChatSource>().chat()
     rememberScreenAwake(playing = flight.isOpen && state.view.isOnItsWay)
     key(shown.id) {
         WatchScreen(
@@ -192,6 +194,7 @@ private fun Watching(
             videoModifier = Modifier.videoHole(place),
             isActive = flight.isOpen,
             isOnItsWay = { flight.isBetween },
+            chat = chat,
         )
     }
 }

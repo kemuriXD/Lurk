@@ -25,6 +25,8 @@ data class ChatSettings(
     val spot: ChatSpot = ChatSpot(),
     /** On a TV: beside the picture, which gets smaller. */
     val docked: Boolean = false,
+    /** Chat that is [docked] lies over the edge of the picture instead, which keeps its size. */
+    val dockedOver: Boolean = false,
     /** How high the box is on a TV. Large text may leave room for fewer. */
     val messages: Int = 10,
     val width: ChatWidth = ChatWidth.MEDIUM,

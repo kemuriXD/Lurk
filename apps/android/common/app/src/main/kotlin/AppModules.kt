@@ -74,6 +74,7 @@ private fun androidModule(
         single { layout.refresh }
         single { LayoutSwitch(context, layout, get(), get(named("appScope")), get()) }
         single<CodecSupport> { CodecProbe.detect() }
+        single<ChatSource> { RealChat }
         single { CurrentSession() }
         single { PlayerStatsPublisher() }
         single { Media3PlayerEngine(context, get(), get()) } bind PlayerEngine::class

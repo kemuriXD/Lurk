@@ -25,6 +25,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -170,6 +171,25 @@ class WatchingTest {
     }
 
     @Test
+    fun chatStaysConnectedAsThePhoneIsTurnedAndNoLongerThanTheStreamIsOpen() {
+        show()
+        assertEquals(0, app.chat.subscriptionCount.value)
+        watch()
+        assertEquals(1, app.chat.subscriptionCount.value)
+        compose.onNodeWithText("Sign in to chat").assertExists()
+
+        compose.runOnUiThread { size = SIDEWAYS }
+        settle()
+        compose.onNodeWithContentDescription("Chat over the video").assertExists()
+        assertEquals(1, app.chat.subscriptionCount.value)
+
+        compose.runOnUiThread { size = UPRIGHT }
+        settle()
+        back()
+        assertEquals(0, app.chat.subscriptionCount.value)
+    }
+
+    @Test
     fun aChannelInTheListOpensAndPlays() {
         show()
         assertNull(surface())
@@ -197,7 +217,7 @@ class WatchingTest {
         settle()
         compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
         assertSame(before, surface())
-        assertEquals(915, surface()!!.width)
+        assertEquals("beside chat", 559, surface()!!.width)
 
         size = UPRIGHT
         settle()
@@ -521,7 +541,7 @@ class WatchingTest {
         settle()
         assertNull(flying())
         compose.onNodeWithContentDescription("Exit full screen").assertIsDisplayed()
-        assertEquals(915, surface()!!.width)
+        assertEquals("beside chat", 559, surface()!!.width)
         assertEquals(1, engine.prepared.size)
     }
 }

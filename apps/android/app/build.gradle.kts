@@ -25,6 +25,10 @@ android {
 }
 
 dependencies {
+    // The made-up chat of the build that is measured.
+    "benchmarkImplementation"(project(":shared:feature:chat"))
+    "benchmarkImplementation"(project(":shared:core:model"))
+    "benchmarkImplementation"(libs.koin.core.viewmodel)
     implementation(project(":apps:android:common:ui"))
     implementation(project(":apps:android:common:app"))
     implementation(project(":apps:android:phone"))

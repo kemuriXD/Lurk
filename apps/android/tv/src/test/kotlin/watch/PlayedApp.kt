@@ -4,12 +4,15 @@ import androidx.test.core.app.ApplicationProvider
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
+import io.github.kemurixd.lurk.android.common.app.ChatSource
+import io.github.kemurixd.lurk.android.common.app.ShownChat
 import io.github.kemurixd.lurk.android.common.app.player.CurrentSession
 import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
 import io.github.kemurixd.lurk.android.common.app.player.PlayerStatsPublisher
 import io.github.kemurixd.lurk.core.common.DispatcherProvider
 import io.github.kemurixd.lurk.core.common.Outcome
 import io.github.kemurixd.lurk.core.config.RemoteConfigRepository
+import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.core.model.Page
 import io.github.kemurixd.lurk.core.model.Platform
 import io.github.kemurixd.lurk.core.model.Stream
@@ -19,6 +22,7 @@ import io.github.kemurixd.lurk.core.storage.db.LurkDatabase
 import io.github.kemurixd.lurk.feature.browse.LIVE_NOW
 import io.github.kemurixd.lurk.feature.browse.RefreshStyle
 import io.github.kemurixd.lurk.feature.browse.browseModule
+import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import io.github.kemurixd.lurk.feature.player.PlayerEngine
 import io.github.kemurixd.lurk.feature.player.WatchViewModel
 import io.github.kemurixd.lurk.feature.player.playerModule
@@ -65,6 +69,7 @@ internal class PlayedApp(
     private val streams: List<Stream>,
 ) : ExternalResource() {
     val engine = FakePlayerEngine()
+    val chat = MutableStateFlow(ChatUiState())
     val twitch = FakePlaybackSource(Platform.TWITCH)
     val service = FakeStreamingPlatform(Platform.TWITCH)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -112,6 +117,7 @@ internal class PlayedApp(
             single { CodecSupport.H264_ONLY }
             single(named("appScope")) { scope }
             single<PlayerEngine> { engine }
+            single { ChatSource { ShownChat(chat, MutableStateFlow(ChatSettings()), onIntent = {}) } }
             // Only asked for its player, which there is none of.
             single {
                 Media3PlayerEngine(

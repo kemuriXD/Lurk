@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -28,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.setSingletonImageLoaderFactory
+import io.github.kemurixd.lurk.android.common.app.ChatSource
 import io.github.kemurixd.lurk.android.common.app.player.Media3PlayerEngine
 import io.github.kemurixd.lurk.android.common.app.player.OpenNext
 import io.github.kemurixd.lurk.android.common.app.player.Presence
@@ -47,7 +49,9 @@ import io.github.kemurixd.lurk.android.common.ui.video.VideoSurface
 import io.github.kemurixd.lurk.android.common.ui.video.rememberVideoPlace
 import io.github.kemurixd.lurk.android.common.ui.video.videoHole
 import io.github.kemurixd.lurk.android.tv.spotlight.SpotlightPage
+import io.github.kemurixd.lurk.android.tv.watch.TvChat
 import io.github.kemurixd.lurk.android.tv.watch.TvWatch
+import io.github.kemurixd.lurk.android.tv.watch.rememberChatRemote
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
@@ -87,6 +91,7 @@ private fun Screens(
     var watched by remember { mutableStateOf(model.isWatching) }
     var next by remember { mutableStateOf<Stream?>(null) }
     val watch = if (watched) koinViewModel<WatchViewModel>() else null
+    var hasChat by rememberSaveable { mutableStateOf(true) }
     if (watch != null) OpenNext(watch, next, onOpen = { next = null })
     val shown = remember { ShownStream() }
     val stop = rememberStopSoon { watch?.onIntent(WatchIntent.Close) }
@@ -132,6 +137,8 @@ private fun Screens(
                 model,
                 onIntent = { if (it == WatchIntent.Close) stop.soon() else watch.onIntent(it) },
                 videoPlace,
+                hasChat,
+                onChat = { hasChat = !hasChat },
             )
         }
     }
@@ -208,9 +215,13 @@ private fun Watching(
     model: TvModel,
     onIntent: (WatchIntent) -> Unit,
     place: VideoPlace,
+    hasChat: Boolean,
+    onChat: () -> Unit,
 ) {
     val state = shown.state ?: return
     val clock = koinInject<Clock>()
+    val chat = koinInject<ChatSource>().chat()
+    val chatRemote = rememberChatRemote(chat)
     val flight = model.flight
     rememberScreenAwake(playing = flight.isOpen && state.view.isOnItsWay)
     key(shown.id) {
@@ -223,6 +234,10 @@ private fun Watching(
             videoModifier = Modifier.videoHole(place),
             isActive = flight.isOpen,
             isOnItsWay = { flight.isBetween },
+            hasChat = hasChat,
+            onChat = onChat,
+            chatRemote = chatRemote,
+            chat = { TvChat(chat, clock::now, it, chatRemote) },
         )
     }
 }

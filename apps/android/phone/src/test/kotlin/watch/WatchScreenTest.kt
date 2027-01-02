@@ -338,7 +338,7 @@ class WatchScreenTest {
     fun controlsWhosePagesComeLaterDoNothing() {
         show(size = SIDEWAYS)
 
-        listOf("Picture in picture", "Player settings", "Chat").forEach {
+        listOf("Picture in picture", "Player settings").forEach {
             compose.onNodeWithContentDescription(it).assertIsNotEnabled()
             press(it)
         }
@@ -427,7 +427,6 @@ class WatchScreenTest {
                 "Reconnecting",
                 "Reload",
                 "3:46:12",
-                "Chat",
                 "Exit full screen",
             ),
             spoken(),

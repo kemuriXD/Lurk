@@ -8,13 +8,19 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import io.github.kemurixd.lurk.android.common.app.ShownChat
 import io.github.kemurixd.lurk.android.phone.Pictured
 import io.github.kemurixd.lurk.android.phone.capturePicture
+import io.github.kemurixd.lurk.core.model.ChatSettings
+import io.github.kemurixd.lurk.core.model.SidewaysChat
+import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import io.github.kemurixd.lurk.feature.player.WatchUiState
 import io.github.kemurixd.lurk.feature.player.WatchView
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +34,7 @@ private const val SMALL = "w360dp-h800dp-xhdpi"
 private const val SIDEWAYS = "w915dp-h412dp-land-xhdpi"
 
 /** Stands in for the video: a field under a crowd, light and dark enough to judge the shades on. */
-private val MadeUpVideo =
+internal val MadeUpVideo =
     Modifier.drawBehind {
         drawRect(Color.Black)
         val wide = min(size.width, size.height * 16 / 9)
@@ -45,6 +51,14 @@ private val MadeUpVideo =
 class WatchScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /** Hidden, which leaves only its button. */
+    private val chat =
+        ShownChat(
+            MutableStateFlow(ChatUiState()),
+            MutableStateFlow(ChatSettings(sideways = SidewaysChat.HIDDEN)),
+            onIntent = {},
+        )
 
     private fun shoot(
         name: String,
@@ -68,6 +82,11 @@ class WatchScreenshotTest {
                     videoModifier = MadeUpVideo,
                     now = { NOW },
                     insets = WindowInsets(top = 50.dp),
+                    chat =
+                        chat.takeIf {
+                            LocalConfiguration.current.screenWidthDp >
+                                LocalConfiguration.current.screenHeightDp
+                        },
                 )
             }
         }
