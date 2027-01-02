@@ -22,9 +22,31 @@ final class HoldTests: XCTestCase {
             ).firstMatch
             XCTAssert(finger.wait(for: 3) { menu.exists }, "Nothing opened in round \(round)")
             XCTAssert(finger.app.state == .runningForeground)
-            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-            XCTAssert(finger.wait(for: 3) { !menu.exists }, "It didn't close in round \(round)")
+            closes(menu, in: finger, round)
         }
+    }
+
+    /// A tap beside the menu closes it. An app that gets no time for seconds misses that tap, and the menu takes the
+    /// next one. So there is another, but only where the tap or a look at the app took long: a menu that stays open
+    /// while the app is quick is a fault.
+    private func closes(_ menu: XCUIElement, in finger: Finger, _ round: Int) {
+        var looks: [TimeInterval] = []
+        for _ in 0..<4 {
+            looks = []
+            let start = Date()
+            finger.app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+            let tap = -start.timeIntervalSinceNow
+            let isClosed = finger.wait(for: 3) {
+                let start = Date()
+                let isGone = !menu.exists
+                looks.append(-start.timeIntervalSinceNow)
+                return isGone
+            }
+            // One that closes late is gone by now.
+            if isClosed || !menu.exists { return }
+            if tap < 3, looks.allSatisfy({ $0 < 1.5 }) { break }
+        }
+        XCTFail("It didn't close in round \(round). The longest look took \(looks.max() ?? 0) s")
     }
 
     func testWhoWroteALineIsLookedUpAndHidden() {
