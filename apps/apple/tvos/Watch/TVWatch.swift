@@ -3,6 +3,7 @@ import SwiftUI
 /// One stream over the whole screen. `WatchRemote` says what is to have the focus and what a press does.
 struct TVWatch: View {
     let watch: WatchModel
+    let chat: TVChatModel
     let snapshot: WatchSnapshot
     @State private var remote: WatchRemote
     @FocusState private var focused: WatchSpot?
@@ -12,10 +13,11 @@ struct TVWatch: View {
     static let size = CGSize(width: CGFloat(960).onTV, height: CGFloat(540).onTV)
 
     /// `remote` is for a page that starts with the focus somewhere else.
-    init(watch: WatchModel, snapshot: WatchSnapshot, remote: WatchRemote? = nil) {
+    init(watch: WatchModel, chat: TVChatModel, snapshot: WatchSnapshot, remote: WatchRemote? = nil) {
         self.watch = watch
+        self.chat = chat
         self.snapshot = snapshot
-        _remote = State(initialValue: remote ?? WatchRemote(watch: watch, snapshot: snapshot))
+        _remote = State(initialValue: remote ?? WatchRemote(watch: watch, chat: chat, snapshot: snapshot))
     }
 
     var body: some View {
@@ -27,14 +29,21 @@ struct TVWatch: View {
                 .accessibilityValue(remote.snapshot.stage == .starting ? "Loading" : "")
             Group {
                 if remote.snapshot.stage.hasControls {
-                    OverPicture(focus: focus)
+                    OverPicture(focus: focus, hasChat: showsChat)
                 } else {
                     TVWatchMessage(focus: focus)
                 }
             }
             .opacity(flight?.page ?? 1)
+            // Over the shades, which would take its light away.
+            if showsChat {
+                TVChatBox(chat: chat.chat)
+                    .opacity(remote.snapshot.isSwitching ? 0 : flight?.page ?? 1)
+                    .transition(.opacity)
+            }
         }
         .frame(width: Self.size.width, height: Self.size.height)
+        .animation(ControlsFade.animation(showing: showsChat), value: showsChat)
         .onMoveCommand { _ in remote.moved() }
         .onPlayPauseCommand { remote.playPause() }
         .onExitCommand { remote.back() }
@@ -45,8 +54,15 @@ struct TVWatch: View {
         .task(id: watch.isFollowed) {
             if watch.isFollowed { await watch.follow() }
         }
+        .task(id: followsChat) {
+            if followsChat { await chat.chat.follow() }
+        }
         .environment(\.colors, Tokens.dark)
     }
+
+    /// A message of its own has the whole screen.
+    private var showsChat: Bool { chat.isOn && !remote.snapshot.stage.isOver }
+    private var followsChat: Bool { watch.isFollowed && chat.isOn }
 
     /// What is wished for may only be drawn, or let in, with the change that led to the wish. Until then the system
     /// refuses it without a word, so it is asked again.
@@ -111,6 +127,7 @@ private struct WatchBackdrop: View {
 /// The controls or the other channels, which come and go together with who is on and the time.
 private struct OverPicture: View {
     let focus: WatchFocus
+    let hasChat: Bool
 
     private var snapshot: WatchSnapshot { focus.remote.snapshot }
 
@@ -131,9 +148,12 @@ private struct OverPicture: View {
             TVWatchChannel(channel: snapshot.channel)
                 .padding(.leading, TVWatch.margin)
                 .padding(.top, CGFloat(30).onTV)
-            TVWatchTime(snapshot: snapshot)
-                .frame(width: TVWatch.size.width - TVWatch.margin, alignment: .trailing)
-                .padding(.top, CGFloat(30).onTV)
+            // Chat is in its place.
+            if !hasChat || snapshot.isSwitching {
+                TVWatchTime(snapshot: snapshot)
+                    .frame(width: TVWatch.size.width - TVWatch.margin, alignment: .trailing)
+                    .padding(.top, CGFloat(30).onTV)
+            }
             if snapshot.isSwitching {
                 SwitchTiles(focus: focus)
             } else {

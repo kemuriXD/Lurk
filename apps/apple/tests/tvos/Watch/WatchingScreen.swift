@@ -6,10 +6,12 @@ import UIKit
 @testable import LurkApple
 
 extension TVScreen {
-    /// A stream with `state` over `video`, and the focus on `spot` where it isn't where it starts.
+    /// A stream with `state` over `video`. There is chat only with something `said`. The focus is on `spot` where it
+    /// isn't where it starts.
     init(
         watching stream: Lurk.core.model.Stream, _ state: Watch.WatchUiState, on spot: WatchSpot? = nil,
-        over video: CALayer, look: GlassLook? = nil, pictures: Pictures
+        over video: CALayer, look: GlassLook? = nil, pictures: Pictures,
+        chat said: Lurk.feature.chat.ChatUiState? = nil
     ) async throws {
         let feed = FakeWatchFeed()
         let player = LurkPlayer(engine: FakeEngine())
@@ -25,18 +27,23 @@ extension TVScreen {
         await settle(until: { watch.snapshot?.stage == WatchStage(state.view) })
         await settle(for: 0.1)
 
+        let chatFeed = FakeChatFeed(said)
+        let chat = TVChatModel(chat: ChatModel(feed: chatFeed, clock: SampleFiles.clock()))
+        chat.isOn = said != nil
+
         let snapshot = try #require(watch.snapshot)
-        let remote = WatchRemote(watch: watch, snapshot: snapshot)
+        let remote = WatchRemote(watch: watch, chat: chat, snapshot: snapshot)
         if let spot {
             remote.reached(remote.spot)
             remote.reached(spot)
         }
         try self.init(
-            TVWatch(watch: watch, snapshot: snapshot, remote: remote).disabled(true)
+            TVWatch(watch: watch, chat: chat, snapshot: snapshot, remote: remote).disabled(true)
                 .environment(\.holdsStill, true)
                 .environment(\.glassLook, look)
                 .environment(\.pictures, pictures)
         )
+        if let said { await settle(until: { [window] in window.hasDrawn(said) }) }
         await settle(for: 0.8)
     }
 }

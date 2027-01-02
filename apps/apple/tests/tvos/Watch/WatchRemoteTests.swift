@@ -9,6 +9,7 @@ import Testing
 struct WatchRemoteTests {
     private let feed = FakeWatchFeed()
     private let watch: WatchModel
+    private let chat = TVChatModel(chat: ChatModel(feed: FakeChatFeed()))
     private let remote: WatchRemote
     private let stream = sampleStream()
     private let others = ["LowTide", "OldMill", "TinLantern", "SaltLamp"].map { sampleStream($0) }
@@ -16,7 +17,7 @@ struct WatchRemoteTests {
     init() throws {
         watch = WatchModel(feed: feed, player: LurkPlayer(engine: FakeEngine()))
         watch.open(stream)
-        remote = WatchRemote(watch: watch, snapshot: try #require(watch.snapshot))
+        remote = WatchRemote(watch: watch, chat: chat, snapshot: try #require(watch.snapshot))
     }
 
     /// The core says something else, and the focus follows.

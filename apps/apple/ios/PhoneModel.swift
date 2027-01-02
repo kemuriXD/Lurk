@@ -19,22 +19,24 @@ final class PhoneModel {
     private(set) var isAway = false
     let live: LiveModel
     let watch: WatchModel
+    let chat: ChatModel
     let turning = Turning()
     let flight: PreviewFlight
     let places = PlacesOnScreen()
     /// The whole screen is sideways, which only a stream makes it.
-    @ObservationIgnored var isSideways = false
+    var isSideways = false
     /// Told the ways the screen may stand, each time they change.
     @ObservationIgnored var onTurn: (UIInterfaceOrientationMask) -> Void = { _ in }
     @ObservationIgnored private let now: () -> ContinuousClock.Instant
     @ObservationIgnored private var absence = Absence()
 
     init(
-        live: LiveModel, watch: WatchModel, flight: PreviewFlight? = nil,
+        live: LiveModel, watch: WatchModel, chat: ChatModel, flight: PreviewFlight? = nil,
         now: @escaping () -> ContinuousClock.Instant = { .now }
     ) {
         self.live = live
         self.watch = watch
+        self.chat = chat
         let flight = flight ?? PreviewFlight(length: 0.24)
         self.flight = flight
         self.now = now
@@ -42,6 +44,7 @@ final class PhoneModel {
         live.onWatch = { [turning, places] stream in
             guard !watch.isOpen else { return }
             turning.reset()
+            chat.opens()
             watch.open(stream)
             guard let channel = watch.snapshot?.channel else { return }
             flight.open(from: places.frame(of: channel.id), picture: channel.preview, channel: channel.id)
@@ -73,6 +76,9 @@ final class PhoneModel {
     /// The list is loaded and refreshed only while it can be seen.
     var followsList: Bool { tab == .browse && !isAway && !watch.isOpen }
 
+    /// The core is connected to the chat only while it can be seen.
+    var followsChat: Bool { watch.isFollowed && !isSideways }
+
     /// The ways the screen may stand.
     var orientations: UIInterfaceOrientationMask { watch.isOpen ? turning.orientations : .portrait }
 
@@ -84,12 +90,14 @@ final class PhoneModel {
         isAway = true
         absence.began(at: now())
         watch.wentAway()
+        chat.wentAway()
     }
 
     func cameBack() {
         isAway = false
         startFreshAfterLong()
         watch.cameBack()
+        chat.cameBack()
     }
 
     /// Before the stream is told that the app is back, so that one from hours ago isn't loaded only to be closed.

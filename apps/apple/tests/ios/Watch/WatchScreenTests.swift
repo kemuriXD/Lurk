@@ -11,6 +11,8 @@ import UIKit
 struct WatchScreenTests {
     private let stream = sampleStream()
     private let said = "PixelHarbor, Twitch, 8,400 viewers, Building a lighthouse, block by block"
+    /// What comes after the channel: a chat without messages.
+    private let chat = ["Sign in to chat", "Chat settings"]
     private let saidWhenOver = "PixelHarbor, Twitch, Building a lighthouse, block by block"
 
     @Test func aTapShowsAndHidesTheControls() async throws {
@@ -21,7 +23,7 @@ struct WatchScreenTests {
         try page.screen.press("Video")
         #expect(page.feed.asked == ["open PixelHarbor", "tap"])
         await page.show(watchState(stream, controls: false))
-        #expect(page.labels() == ["Video", said, "Follow"])
+        #expect(page.labels() == ["Video", said, "Follow"] + chat)
         try page.screen.press("Video")
         #expect(page.feed.asked == ["open PixelHarbor", "tap", "tap"])
         await page.show(watchState(stream))
@@ -100,14 +102,14 @@ struct WatchScreenTests {
             page.labels() == [
                 "Video", "Close stream", "Picture in picture", "Player settings", "Pause", "3:46:12", "Full screen",
                 said, "Follow",
-            ])
+            ] + chat)
         #expect(page.screen.controls().first { $0.label == "3:46:12" }?.value == "Live")
         await page.show(watchState(started, live: false, backToLive: true))
         #expect(
             page.labels() == [
                 "Video", "Close stream", "Picture in picture", "Player settings", "Pause", "3:46:12", "Back to live",
                 "Full screen", said, "Follow",
-            ])
+            ] + chat)
         #expect(page.screen.controls().first { $0.label == "3:46:12" }?.value == "Behind live")
     }
 
@@ -127,14 +129,14 @@ struct WatchScreenTests {
         defer { page.close() }
         let top = ["Video", "Close stream", "Picture in picture", "Player settings"]
         await page.show(watchState(stream, .STARTING))
-        #expect(page.labels() == top + ["Loading", said, "Follow"])
+        #expect(page.labels() == top + ["Loading", said, "Follow"] + chat)
         await page.show(watchState(stream, .RECONNECTING))
-        #expect(page.labels() == top + ["Reconnecting", "Reload", said, "Follow"])
+        #expect(page.labels() == top + ["Reconnecting", "Reload", said, "Follow"] + chat)
         await page.show(watchState(stream, .WONT_PLAY))
         let wontPlay = ["This stream won't play", "Twitch is not sending a picture right now", "Try again"]
-        #expect(page.labels() == top + wontPlay + [saidWhenOver, "Follow"])
+        #expect(page.labels() == top + wontPlay + [saidWhenOver, "Follow"] + chat)
         await page.show(watchState(stream, .ENDED))
-        #expect(page.labels() == top + ["The stream has ended", "Go to channel", saidWhenOver, "Follow"])
+        #expect(page.labels() == top + ["The stream has ended", "Go to channel", saidWhenOver, "Follow"] + chat)
     }
 
     /// Everything that can be pressed, or will be once its page is there.

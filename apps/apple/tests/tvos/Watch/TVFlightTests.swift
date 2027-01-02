@@ -15,6 +15,7 @@ struct TVFlightTests {
     private let ids: [String]
     private let player: LurkPlayer
     private let watch: WatchModel
+    private let chat: TVChatModel
     private let clock = HandClock()
 
     init() {
@@ -25,6 +26,7 @@ struct TVFlightTests {
         }
         player = LurkPlayer(engine: FakeEngine())
         watch = WatchModel(feed: feed, player: player)
+        chat = TVChatModel(chat: ChatModel(feed: FakeChatFeed()))
         list = FakeFeed(liveState(streams))
         ids = streams.map { StreamRowModel($0).id }
     }
@@ -32,11 +34,11 @@ struct TVFlightTests {
     /// The app with the focus on the card at `index`.
     private func page(on index: Int) async throws -> (TVModel, TVScreen) {
         let model = TVModel(list, flight: PreviewFlight(clock: clock, lessMotion: { false }))
-        model.watches(with: watch)
+        model.watches(with: watch, chat: chat)
         model.openingEnded()
         let pictures = Pictures { _ in await plainPicture(width: 320, height: 180, colour: .red) }
         let screen = try TVScreen(
-            TVRoot(model: model) { TVStream(watch: watch) }.environment(\.pictures, pictures)
+            TVRoot(model: model) { TVStream(watch: watch, chat: chat) }.environment(\.pictures, pictures)
         )
         await settle(until: { model.wish.number > 0 })
         await settle(for: 0.5)
@@ -189,6 +191,8 @@ struct TVFlightTests {
 
     /// Where it is seen, not only where it is said to be.
     @Test func whatIsSeenLeavesTheCardAndComesBackToIt() async throws {
+        // Its box reaches below the preview on the way and takes on the colour of that.
+        chat.isOn = false
         let (model, screen) = try await page(on: Self.red)
         defer { screen.close() }
         let card = try #require(await rest { seen(screen) })
