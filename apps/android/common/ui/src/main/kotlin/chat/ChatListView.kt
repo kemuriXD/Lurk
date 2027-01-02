@@ -173,9 +173,11 @@ internal class ChatListView(
         val shown = rows.shown
         val (lines, changes) =
             withContext(setting) {
-                val lines = before ?: Lines(RowSetter(context, asked.style, asked.width))
-                asked.rows.takeLast(LAID_OUT_AHEAD).forEach(lines::of)
-                lines to changesBetween(shown, asked.rows)
+                layingOut {
+                    val lines = before ?: Lines(RowSetter(context, asked.style, asked.width))
+                    asked.rows.takeLast(LAID_OUT_AHEAD).forEach(lines::of)
+                    lines to changesBetween(shown, asked.rows)
+                }
             }
         Trace.beginSection("Chat lines")
         change(asked.rows, lines, changes, isOtherLook = before == null)
