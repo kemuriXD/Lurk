@@ -140,7 +140,7 @@ internal class RowView(
             frames[index] = frame
             next = minOf(next, sheet.nextAfter(now))
         }
-        if (isOther) invalidate()
+        if (isOther) (parent as? ChatListView)?.redraw(this) ?: invalidate()
         return next
     }
 
@@ -149,7 +149,11 @@ internal class RowView(
         heightMeasureSpec: Int,
     ) = setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), (row?.height ?: 0) + gap)
 
+    /** Whether the system has kept what this draws now. */
+    internal var isRecorded = false
+
     override fun onDraw(canvas: Canvas) {
+        isRecorded = canvas !== (parent as? ChatListView)?.standIn
         val row = row ?: return
         canvas.translate(0f, gap.toFloat())
         row.drawBelow(canvas, shapes)
