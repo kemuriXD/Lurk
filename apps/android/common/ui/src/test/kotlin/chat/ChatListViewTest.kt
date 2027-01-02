@@ -37,7 +37,10 @@ class ChatListViewTest {
     private val asked = ArrayList<String>()
     private var place = true to 0
 
-    private val list =
+    /** How many lines were on screen each time the font for emoji was loaded. */
+    private val emojiLoads = ArrayList<Int>()
+
+    private val list: ChatListView =
         ChatListView(
             activity.get(),
             pictures =
@@ -49,12 +52,15 @@ class ChatListViewTest {
                 ),
             setting = Dispatchers.Unconfined,
             main = Dispatchers.Unconfined,
+            loadEmoji = { emojiLoads += linesOnScreen() },
         ).apply { onPlace = { atEnd, unseen -> place = atEnd to unseen } }
 
     init {
         activity.get().setContentView(FrameLayout(activity.get()).apply { addView(list, 262, 400) })
         settle()
     }
+
+    private fun linesOnScreen(): Int = list.childCount
 
     private fun settle() = shadowOf(Looper.getMainLooper()).idle()
 
@@ -72,6 +78,15 @@ class ChatListViewTest {
     private fun scrollUp() {
         list.scrollBy(0, -1_000)
         settle()
+    }
+
+    @Test
+    fun `the font for emoji is loaded before the first line shows, and not again for later ones`() {
+        show(listOf(message(1)))
+        show(listOf(message(1), message(2)))
+
+        assertEquals(2, lines.size)
+        assertEquals(listOf(0), emojiLoads)
     }
 
     private fun rows(range: IntRange) = range.map { message(it) }

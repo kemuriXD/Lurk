@@ -2,6 +2,8 @@ package io.github.kemurixd.lurk.android.common.ui.chat
 
 import android.content.Context
 import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -30,6 +32,7 @@ import io.github.kemurixd.lurk.feature.chat.ChatRow
 import io.github.kemurixd.lurk.feature.chat.ChatRowKind
 import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.ceil
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -58,6 +61,7 @@ private const val NOTE_ICON = 16f
 private const val CHIP_PADDING = 5f
 private const val CHIP_RADIUS = 6f
 private const val CHIP_STRENGTH = 0.22f
+private const val EMOJI = "\uD83D\uDE42"
 private const val CHIP_TEXT = 0xFF8BE6EE.toInt()
 private const val CHIP_TEXT_LIGHT = 0xFF0B6A74.toInt()
 
@@ -90,6 +94,17 @@ internal class RowSetter(
     private val lines = evenLines(body, LINE)
     private val small = paint(HEAD_TEXT, regular, quiet)
     private val reply = paint(REPLY_TEXT, regular, quiet)
+
+    /**
+     * Draws an emoji nobody sees. The first one drawn loads the font for them, tens of milliseconds on a slow TV: here
+     * that holds up no frame.
+     */
+    fun loadEmoji(): Bitmap {
+        val size = ceil(body.textSize * 2).toInt()
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also {
+            Canvas(it).drawText(EMOJI, 0f, body.textSize, body)
+        }
+    }
 
     private fun px(dp: Float): Int = (dp * style.scale).roundToInt()
 

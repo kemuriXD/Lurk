@@ -52,6 +52,7 @@ internal class ChatListView(
     private val clock: PictureClock =
         PictureClock(ChoreographerTicks(), if (isSlowDevice(context)) LEAST_MILLIS_SLOW else LEAST_MILLIS),
     private val setting: CoroutineDispatcher = Dispatchers.Default,
+    private val loadEmoji: (RowSetter) -> Unit = { it.loadEmoji() },
     private val main: CoroutineDispatcher = Dispatchers.Main.immediate,
     private val canBeTapped: Boolean = false,
 ) : RecyclerView(context),
@@ -174,7 +175,7 @@ internal class ChatListView(
         val (lines, changes) =
             withContext(setting) {
                 layingOut {
-                    val lines = before ?: Lines(RowSetter(context, asked.style, asked.width))
+                    val lines = before ?: Lines(RowSetter(context, asked.style, asked.width).also(loadEmoji))
                     asked.rows.takeLast(LAID_OUT_AHEAD).forEach(lines::of)
                     lines to changesBetween(shown, asked.rows)
                 }
