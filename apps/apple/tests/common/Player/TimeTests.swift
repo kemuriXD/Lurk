@@ -151,17 +151,56 @@ extension LurkPlayerTests {
             engine.channels[1]?.mood = .onAir
             try await until("it plays on") { self.engine.states(of: 1).last == .PLAYING }
             try await until("the distance") { item.configuredTimeOffsetFromLive.seconds == 7 }
+            // AVPlayer says that it plays before its clock runs, on a busy machine more than a second before.
+            var earliest = place
+            try await until("the picture moves on") {
+                let time = item.currentTime().seconds
+                earliest = min(earliest, time)
+                return time > place
+            }
+            #expect(earliest == place)
+            let moving = item.currentTime().seconds
             try await aMoment()
-            #expect(item.currentTime().seconds > place)
+            try await until("it goes on moving") { item.currentTime().seconds > moving + 1 }
             #expect(engine.states(of: 1).last == .PLAYING)
+            player.unload()
+        }
+
+        /// Told to stay further behind than it is, AVPlayer goes back for it, and some seconds are shown twice. That
+        /// comes up when a channel gets going again bit by bit, and there is little to play after the stall.
+        @Test func afterAStallNothingIsShownTwice() async throws {
+            engine.answersStall = { [weak self] in self?.player.setBehindLive(seconds: 7) }
+            try await loadAndPlay(1)
+            let item = try #require(player.current?.item)
+            engine.channels[1]?.mood = .stuck
+            try await until("a stall") { !self.engine.stalls.isEmpty }
+            let place = item.currentTime().seconds
+
+            engine.channels[1]?.addPieces(2)
+            var earliest = place
+            try await until("a second of it") {
+                let time = item.currentTime().seconds
+                earliest = min(earliest, time)
+                return time > place + 1
+            }
+            #expect(earliest == place)
+            #expect(item.configuredTimeOffsetFromLive.seconds != 7)
+
+            // The next jump takes it along.
+            engine.channels[1]?.mood = .onAir
+            player.seekToLive()
+            #expect(item.configuredTimeOffsetFromLive.seconds == 7)
+            try await until("it has jumped") { item.currentTime().seconds > place + 2 }
+            try await untilItStays("it plays") { self.engine.states(of: 1).last == .PLAYING }
             player.unload()
         }
 
         @Test func onlyTheLastDistanceOfSeveralStallsCounts() async throws {
             let item = try await stalledItem()
             let own = item.configuredTimeOffsetFromLive
-            for seconds in [7.0, 9, 11] { player.setBehindLive(seconds: seconds) }
-            try await aMoment()
+            for seconds in [7.0, 8, 9] { player.setBehindLive(seconds: seconds) }
+            // Long enough for it to be that far behind live by itself.
+            try await Task.sleep(for: .seconds(5))
             #expect(item.configuredTimeOffsetFromLive == own)
 
             var seen: [Double] = []
@@ -172,7 +211,7 @@ extension LurkPlayerTests {
                 return !seen.isEmpty
             }
             try await aMoment()
-            #expect(seen == [11] && item.configuredTimeOffsetFromLive.seconds == 11)
+            #expect(seen == [9] && item.configuredTimeOffsetFromLive.seconds == 9)
             player.unload()
         }
 
