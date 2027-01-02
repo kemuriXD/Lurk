@@ -3,6 +3,8 @@ import SwiftUI
 /// What there is to say while there is no picture, in the middle of a dimmed screen, and other channels below it.
 struct TVWatchMessage: View {
     let focus: WatchFocus
+    /// That of the picture, which may have chat beside it.
+    let width: CGFloat
     @Environment(\.colors) private var colors
 
     private static let waiting = TextToken(size: 24, weight: .semibold, line: nil, tracking: 0)
@@ -12,10 +14,11 @@ struct TVWatchMessage: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             colors.background.opacity(snapshot.stage.isOver ? 0.88 : 0.7)
+                .frame(width: width)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             VStack(spacing: CGFloat(24).onTV) { message }
-                .frame(width: TVWatch.size.width)
+                .frame(width: width)
                 .focusGroup()
                 .frame(height: TVWatch.size.height)
             if snapshot.stage.isOver, !snapshot.others.isEmpty { SwitchTiles(focus: focus) }

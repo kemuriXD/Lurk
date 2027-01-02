@@ -5,10 +5,12 @@ import XCTest
 struct Finger {
     let app = XCUIApplication()
 
-    init(file: StaticString = #filePath, line: UInt = #line) {
+    /// `chat` is how many messages come in a second.
+    init(chat: Int? = nil, file: StaticString = #filePath, line: UInt = #line) {
         XCUIDevice.shared.orientation = .portrait
         app.launchEnvironment["LURK_SAMPLE"] = "channels"
         app.launchEnvironment["LURK_STREAM"] = "keepsControls"
+        if let chat { app.launchEnvironment["LURK_CHAT"] = String(chat) }
         app.launch()
         let isThere = wait { row(0).isHittable }
         XCTAssert(isThere, "There is no list", file: file, line: line)

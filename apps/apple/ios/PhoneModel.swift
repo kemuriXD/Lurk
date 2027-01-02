@@ -77,7 +77,7 @@ final class PhoneModel {
     var followsList: Bool { tab == .browse && !isAway && !watch.isOpen }
 
     /// The core is connected to the chat only while it can be seen.
-    var followsChat: Bool { watch.isFollowed && !isSideways }
+    var followsChat: Bool { watch.isFollowed && !(isSideways && chat.choices.sideways == .hidden) }
 
     /// The ways the screen may stand.
     var orientations: UIInterfaceOrientationMask { watch.isOpen ? turning.orientations : .portrait }

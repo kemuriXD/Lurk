@@ -11,6 +11,8 @@ final class FakeWatchFeed: WatchFeed {
     private(set) var current: Watch.WatchUiState
     private(set) var asked: [String] = []
     private var follower: AsyncStream<Watch.WatchUiState>.Continuation?
+    /// One that is cancelled can end after the next has begun.
+    private var followers = 0
     /// What the core does with an order, where a test needs it done.
     var onSend: (String) -> Void = { _ in }
 
@@ -28,7 +30,9 @@ final class FakeWatchFeed: WatchFeed {
     func follow(_ receive: (Watch.WatchUiState) -> Void) async {
         let (states, continuation) = AsyncStream.makeStream(of: Watch.WatchUiState.self)
         follower = continuation
-        defer { follower = nil }
+        followers += 1
+        let own = followers
+        defer { if own == followers { follower = nil } }
         receive(current)
         for await state in states { receive(state) }
     }

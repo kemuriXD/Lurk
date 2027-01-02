@@ -48,6 +48,15 @@ struct ChatRowTests {
         }
     #endif
 
+    @Test func subsThatAreGivenAwayHaveAGift() {
+        func icon(_ heading: String, _ style: Sample.Style) -> [IconName] {
+            drawing(Sample.row("1", nil, heading: heading, style: style)).icons.map(\.name)
+        }
+        #expect(icon("oddly_june gifted 5 subs", .TWITCH_SUB) == [.gift])
+        #expect(icon("oddly_june gifted a sub to pinto", .KICK_SUB) == [.gift])
+        #expect(icon("gifted_june subscribed for 12 months", .TWITCH_SUB) == [.star])
+    }
+
     @Test func whatIsInARowStandsSideBySide() throws {
         let row = drawing(
             Sample.row("1", Sample.pinto, [Sample.text("look "), Sample.emote("ball", width: 60), Sample.text(" wow")]))

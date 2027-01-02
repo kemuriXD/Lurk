@@ -39,7 +39,7 @@ final class ChatCell: UICollectionViewCell {
         CATransaction.setDisableActions(true)
         card.isHidden = row.card == nil
         if let style = row.model.style, let frame = row.card {
-            card.backgroundColor = row.tools.colours.card(style)
+            card.backgroundColor = row.tools.colours.card(style, isOverVideo: row.tools.look.isOverVideo)
             card.cornerRadius = 12 * ChatLook.unit
             card.cornerCurve = .continuous
             card.frame = frame.offsetBy(dx: margin, dy: 0)
@@ -132,8 +132,10 @@ extension ChatHit {
     fileprivate func action(_ look: ChatLook) -> String? {
         switch self {
         case let .link(url): "Open \(url.host() ?? "link")"
-        case let .emote(emote): emote.isBlurred(look) || emote.isStill(look) ? "Show hidden emote" : nil
-        case .person, .mention: nil
+        case let .emote(emote):
+            emote.isBlurred(look) || emote.isStill(look) ? "Show hidden emote" : "About the emote \(emote.name)"
+        case let .person(author): "About \(author.name)"
+        case .mention: nil
         }
     }
 }

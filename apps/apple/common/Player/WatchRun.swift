@@ -38,7 +38,7 @@
         }
 
         var body: some View {
-            picture.task {
+            picture.task { await chat.followChoices() }.task {
                 if let platform { await run(on: platform) } else { await runChat() }
             }
         }
@@ -50,20 +50,35 @@
             #if os(tvOS)
                 ZStack(alignment: .topLeading) {
                     PlayerSurface(player: core.player)
-                    if Self.hasChat { TVChatBox(chat: chat).task { await followChat() } }
+                        .at(chat.choices.pictureBeside ?? CGRect(origin: .zero, size: TVChatPlan.page))
+                    if Self.hasChat { TVChatBox(tv: TVChatModel(chat: chat)).task { await followChat() } }
                 }
                 .ignoresSafeArea()
                 .environment(\.colors, Tokens.dark)
             #else
                 VStack(spacing: 0) {
                     PlayerSurface(player: core.player).aspectRatio(16 / 9, contentMode: .fit)
-                    if Self.hasChat { ChatPage(chat: chat, bottom: 34).task { await followChat() } }
+                    if Self.hasChat { ChatPage(chat: chat, room: .under(bottom: 34)).task { await followChat() } }
                 }
                 .ignoresSafeArea(edges: .bottom)
             #endif
         }
 
+        #if os(tvOS)
+            /// `LURK_BOX`: what is different about chat, such as "docked,clear".
+            private func place() {
+                let words = Self.settings["LURK_BOX"]?.split(separator: ",").map(String.init) ?? []
+                chat.choose(.frosted(!words.contains("clear")))
+                if words.contains("docked") { chat.choose(.docked) }
+                if words.contains("over") { [.docked, .dockedOver(true)].forEach(chat.choose) }
+                if words.contains("wide") { [.width(.wide), .dockedWidth(.wide)].forEach(chat.choose) }
+            }
+        #endif
+
         private func followChat() async {
+            #if os(tvOS)
+                place()
+            #endif
             let following = Task { await chat.follow() }
             await withTaskCancellationHandler {
                 if let still = Self.settings["LURK_STILL"].flatMap(Int.init) {

@@ -31,7 +31,7 @@ final class ChatRowDrawing: @unchecked Sendable {
     let hits: [PlacedHit]
     let paint: PlacedPaint?
     private let lines: [ChatLines.Line]
-    private let icons: [ChatLines.PlacedIcon]
+    let icons: [ChatLines.PlacedIcon]
     private let boxes: [CGRect]
 
     init(_ model: ChatRowModel, _ tools: ChatTools) {

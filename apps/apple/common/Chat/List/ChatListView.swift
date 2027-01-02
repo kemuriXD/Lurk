@@ -17,11 +17,16 @@ final class ChatListView: UIView {
     var onLink: (URL) -> Void = { _ in }
     /// A hidden emote was asked for, by its `id`.
     var onReveal: (String) -> Void = { _ in }
+    var onPerson: (ChatAuthorModel) -> Void = { _ in }
+    /// An emote was asked about that can be seen.
+    var onEmote: (ChatEmoteModel) -> Void = { _ in }
+    /// What can be done with a row that is held.
+    var menu: (ChatRowModel) -> UIMenu? = { _ in nil }
 
     let list: UICollectionView
     private let places = ChatPlaces()
     private let clock: EmoteClock
-    private let margin: CGFloat
+    let margin: CGFloat
     private let desk = DispatchQueue(label: "chat.rows", qos: .userInitiated)
     private let drawn = NSCache<ChatRowDrawing, ChatRowDrawing.Pictures>()
 
@@ -35,12 +40,15 @@ final class ChatListView: UIView {
     private var needsMaking = false
     /// Ready, and kept back while the viewer's finger has the list.
     private var waiting: [ChatRowDrawing]?
+    private var isLooking = false
+    private let finger = Finger()
     private var following = ChatFollowing() {
         didSet { if following != oldValue { onFollowing(following) } }
     }
     /// The newest row when the viewer scrolled up.
     private var lastSeen: String?
-    /// A menu is open over a row, so nothing may move under it.
+    var hasMenu = false
+    /// A menu is open over a row or about to, so nothing may move under it.
     var isHeld = false {
         didSet { if !isHeld { letGo() } }
     }
@@ -66,6 +74,7 @@ final class ChatListView: UIView {
             list.scrollsToTop = false
             list.alwaysBounceVertical = true
             list.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+            list.addGestureRecognizer(finger)
         #else
             list.isUserInteractionEnabled = false
         #endif
@@ -83,6 +92,9 @@ final class ChatListView: UIView {
         }
     }
 
+    /// Where something begins that lies over the list, in the window. Only whole rows show above it.
+    var cover: CGFloat? { didSet { if cover != oldValue { setNeedsLayout() } } }
+
     // MARK: New rows
 
     func show(_ models: [ChatRowModel], _ look: ChatLook) {
@@ -97,6 +109,7 @@ final class ChatListView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        places.cover = cover.map { convert(CGPoint(x: 0, y: $0), from: nil).y }
         guard list.frame != bounds else { return }
         let isWider = list.bounds.width != bounds.width
         keepingPlace {
@@ -152,15 +165,32 @@ final class ChatListView: UIView {
         isMaking = false
         // Made for a width or look that is gone by now.
         guard tools === self.tools else { return make() }
-        if isBusy { waiting = made } else { put(made) }
+        if isBusy {
+            waiting = made
+            lookAgain()
+        } else {
+            put(made)
+        }
         if needsMaking { make() }
     }
 
-    private var isBusy: Bool { list.isTracking || list.isDecelerating || isHeld }
+    private var isBusy: Bool { finger.isDown || list.isTracking || list.isDecelerating || isHeld }
 
     private func letGo() {
         guard !isBusy, let waiting else { return }
         put(waiting)
+    }
+
+    /// A finger that only rests on the list doesn't say when it leaves.
+    private func lookAgain() {
+        guard !isLooking else { return }
+        isLooking = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self else { return }
+            isLooking = false
+            letGo()
+            if waiting != nil { lookAgain() }
+        }
     }
 
     private func put(_ new: [ChatRowDrawing]) {
@@ -343,33 +373,27 @@ extension ChatListView: UICollectionViewDataSource, UICollectionViewDelegate {
     }
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
+        // Held that long it isn't a tap, also where no menu opens.
+        guard finger.time < 0.5 else { return }
         if let hit = hit(at: tap.location(in: list)) { choose(hit) }
     }
 
     /// What is at a point of the list, or so close to it that a finger means it.
     func hit(at point: CGPoint) -> ChatHit? {
         let index = places.first(below: point.y)
-        let close = [index - 1, index].filter(rows.indices.contains).flatMap { index in
-            let place = places.frame(index)
-            let inside = CGPoint(x: point.x - margin, y: point.y - place.minY)
-            return rows[index].hits.map { ($0.hit, $0.frame.distance(to: inside)) }
+        let close = [index - 1, index].filter(rows.indices.contains).compactMap { index in
+            rows[index].nearest(CGPoint(x: point.x - margin, y: point.y - places.frame(index).minY))
         }
-        return close.filter { $0.1 <= 8 }.min { $0.1 < $1.1 }?.0
+        return close.min { $0.away < $1.away }?.hit
     }
 
     func choose(_ hit: ChatHit) {
         switch hit {
         case let .link(url): onLink(url)
         case let .emote(emote):
-            if emote.isBlurred(look) || emote.isStill(look) { onReveal(emote.id) }
-        case .person, .mention: break
+            if emote.isBlurred(look) || emote.isStill(look) { onReveal(emote.id) } else { onEmote(emote) }
+        case let .person(author): onPerson(author)
+        case .mention: break
         }
-    }
-}
-
-extension CGRect {
-    /// 0 inside.
-    fileprivate func distance(to point: CGPoint) -> CGFloat {
-        hypot(max(minX - point.x, 0, point.x - maxX), max(minY - point.y, 0, point.y - maxY))
     }
 }

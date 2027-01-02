@@ -17,9 +17,11 @@ struct ChatModelTests {
     /// Runs `body` while the chat is followed.
     private func followed(_ body: () async throws -> Void) async rethrows {
         let following = Task { await chat.follow() }
+        let choosing = Task { await chat.followChoices() }
         await settle(until: { feed.isFollowed })
         try await body()
         following.cancel()
+        choosing.cancel()
         await settle(until: { !feed.isFollowed })
     }
 
@@ -48,7 +50,7 @@ struct ChatModelTests {
             feed.push(Sample.state([], .JOINING, login: "other"))
             await settle(until: { chat.snapshot.connection == .joining })
             #expect(!chat.hasRows && chat.rows.isEmpty)
-            #expect(chat.look.revealed.isEmpty && chat.following == ChatFollowing() && chat.dismissed == nil)
+            #expect(chat.look.revealed.isEmpty && chat.following == ChatFollowing() && chat.note == nil)
         }
     }
 
@@ -101,6 +103,21 @@ struct ChatModelTests {
         }
     }
 
+    @Test func hiddenChatComesBackToWhereItWas() async throws {
+        await followed {
+            chat.choose(.sideways(.over))
+            await settle(until: { chat.choices.sideways == .over })
+            chat.toggleSideways()
+            await settle(until: { chat.choices.sideways == .hidden })
+            chat.toggleSideways()
+            await settle(until: { chat.choices.sideways == .over })
+            #expect(chat.choices.sideways == .over)
+            chat.choose(.sidewaysWidth(300))
+            await settle(until: { chat.choices.sidewaysWidth != nil })
+            #expect(chat.choices.sidewaysWidth == 300)
+        }
+    }
+
     // MARK: Notices
 
     @Test func aNoticeIsSentAwayAndHadBack() async throws {
@@ -108,9 +125,9 @@ struct ChatModelTests {
             feed.push(Sample.state([], notices: [Sample.pin(message("1"))]))
             await settle(until: { !chat.snapshot.notices.isEmpty })
             chat.dismiss(chat.snapshot.notices[0])
-            #expect(chat.dismissed?.name == "Pinned message")
-            chat.undoDismiss()
-            #expect(chat.dismissed == nil)
+            #expect(chat.note?.text == "Pinned message dismissed")
+            chat.undo()
+            #expect(chat.note == nil)
             #expect(feed.asked == ["dismiss pin:1", "undo pin:1"])
         }
     }

@@ -136,9 +136,9 @@ struct ChatRowPictures {
             if let emote = layer as? EmoteLayer, emote.key != nil, emote.contents == nil { return false }
             return layer.sublayers?.allSatisfy(isComplete) ?? true
         }
-        await settle(until: { view.rows.count == rows.count })
+        await need("the rows are there") { view.rows.count == rows.count }
         window.layoutIfNeeded()
-        await settle(until: { isComplete(view.layer) })
+        await need("the emotes are there") { isComplete(view.layer) }
         let system = UIDevice.current.userInterfaceIdiom == .tv ? "tv" : "phone"
         comparePicture(window.pictureAtRest(scale: 2), "\(system)-\(name)", testName: testName, file: #filePath)
     }

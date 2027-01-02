@@ -48,10 +48,22 @@ struct Remote {
         expectMenu(on: place, after: button == .select ? nil : (button, before), file: file, line: line)
     }
 
-    private var menusOpened: Int { (try? String(contentsOfFile: menus, encoding: .utf8))?.count ?? 0 }
+    /// Presses once and waits no longer than until the focus is in the menu, on `place`. The app's own count says so
+    /// first: a look at the page can take longer than the menu stays open. On tvOS 18 the rows of the menu are no
+    /// cells, so the app can't tell them from its page, and only a look does.
+    func pressIntoMenu(
+        _ button: XCUIRemote.Button, on place: String, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        let before = menusOpened
+        press(button)
+        let isIn = wait(for: 60) {
+            if #available(tvOS 27, *) { return menusOpened > before }
+            return focusedNames.contains { !$0.isSpot && $0.name == place }
+        }
+        XCTAssert(isIn, "The press is lost, the focus is on “\(focused)”", file: file, line: line)
+    }
 
-    /// Its rows have a name and nothing else to be found by.
-    func isInMenu(on place: String) -> Bool { focusedNames.contains { !$0.isSpot && $0.name == place } }
+    private var menusOpened: Int { (try? String(contentsOfFile: menus, encoding: .utf8))?.count ?? 0 }
 
     /// The choices of the filter take no press while they still grow.
     ///

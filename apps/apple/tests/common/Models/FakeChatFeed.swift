@@ -12,9 +12,20 @@ final class FakeChatFeed: ChatFeed {
     private var followers = 0
     private var settings: AsyncStream<Lurk.core.model.ChatSettings>.Continuation?
 
+    private var people: AsyncStream<Lurk.feature.chat.ChatPerson?>.Continuation?
+    private var person: Lurk.feature.chat.ChatPerson?
+
+    /// What the core keeps of the viewer's choices. Each of them is in `asked` too.
+    var choices: SampleChoices {
+        didSet { settings?.yield(choices.settings) }
+    }
+
     var isFollowed: Bool { follower != nil }
 
-    init(_ state: Lurk.feature.chat.ChatUiState? = nil) { current = state }
+    init(_ state: Lurk.feature.chat.ChatUiState? = nil, choices: SampleChoices = SampleChoices()) {
+        current = state
+        self.choices = choices
+    }
 
     func push(_ state: Lurk.feature.chat.ChatUiState) {
         current = state
@@ -36,10 +47,31 @@ final class FakeChatFeed: ChatFeed {
     func followSettings(_ receive: (Lurk.core.model.ChatSettings) -> Void) async {
         let (all, continuation) = AsyncStream.makeStream(of: Lurk.core.model.ChatSettings.self)
         settings = continuation
+        receive(choices.settings)
+        for await next in all { receive(next) }
+    }
+
+    func push(_ new: Lurk.feature.chat.ChatPerson?) {
+        person = new
+        people?.yield(new)
+    }
+
+    func followPerson(_ receive: (Lurk.feature.chat.ChatPerson?) -> Void) async {
+        let (all, continuation) = AsyncStream.makeStream(of: Lurk.feature.chat.ChatPerson?.self)
+        people = continuation
+        receive(person)
         for await next in all { receive(next) }
     }
 
     func send(_ intent: any Lurk.feature.chat.ChatIntent) {
+        if choices.take(intent) {
+            asked.append("choose \(type(of: intent))")
+            return
+        }
+        if let intent = intent as? any Lurk.feature.chat.ChatPersonIntent {
+            asked.append(Self.name(intent))
+            return
+        }
         switch intent {
         case let dismiss as Lurk.feature.chat.ChatIntent.Dismiss: asked.append("dismiss \(dismiss.id)")
         case let undo as Lurk.feature.chat.ChatIntent.UndoDismiss: asked.append("undo \(undo.id)")
@@ -47,6 +79,17 @@ final class FakeChatFeed: ChatFeed {
         case is Lurk.feature.chat.ChatIntent.AppLeft: asked.append("app left")
         case is Lurk.feature.chat.ChatIntent.AppReturned: asked.append("app returned")
         default: asked.append("something else")
+        }
+    }
+
+    private static func name(_ intent: any Lurk.feature.chat.ChatPersonIntent) -> String {
+        typealias Intent = Lurk.feature.chat.ChatPersonIntent
+        return switch intent {
+        case let open as Intent.Open: "open \(open.author.name)"
+        case let hide as Intent.Hide: "hide \(hide.author.name)"
+        case let show as Intent.Show: "show \(show.id)"
+        case let search as Intent.SearchHistory: "search \(search.text)"
+        default: "person \(type(of: intent))"
         }
     }
 }

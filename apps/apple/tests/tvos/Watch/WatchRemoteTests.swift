@@ -9,19 +9,21 @@ import Testing
 struct WatchRemoteTests {
     private let feed = FakeWatchFeed()
     private let watch: WatchModel
-    private let chat = TVChatModel(chat: ChatModel(feed: FakeChatFeed()))
-    private let remote: WatchRemote
+    let chatFeed = FakeChatFeed()
+    let chat: TVChatModel
+    let remote: WatchRemote
     private let stream = sampleStream()
     private let others = ["LowTide", "OldMill", "TinLantern", "SaltLamp"].map { sampleStream($0) }
 
     init() throws {
         watch = WatchModel(feed: feed, player: LurkPlayer(engine: FakeEngine()))
         watch.open(stream)
+        chat = TVChatModel(chat: ChatModel(feed: chatFeed))
         remote = WatchRemote(watch: watch, chat: chat, snapshot: try #require(watch.snapshot))
     }
 
     /// The core says something else, and the focus follows.
-    private func show(
+    func show(
         _ view: Watch.WatchView = .PLAYING, controls: Bool = true, behind: Bool = false, switching: Bool = false,
         others: [Lurk.core.model.Stream]? = nil, focusFollows: Bool = true
     ) {
@@ -36,23 +38,23 @@ struct WatchRemoteTests {
     }
 
     /// The system puts the focus where it is wanted.
-    private func settle() {
+    func settle() {
         if let wish = remote.wish { remote.reached(wish) }
     }
 
     /// The viewer moves the focus. It stays where it is if the system isn't let there.
-    private func move(to spot: WatchSpot) {
+    func move(to spot: WatchSpot) {
         if remote.canFocus(spot) { remote.reached(spot) }
         remote.moved()
     }
 
     /// What was asked since the last time, without the word that somebody is there.
-    private func asked() -> [String] {
+    func asked() -> [String] {
         defer { seen = feed.asked.count }
         return feed.asked.dropFirst(seen).filter { $0 != "press" }
     }
 
-    private func wait(until done: () -> Bool) async {
+    func wait(until done: () -> Bool) async {
         for _ in 0..<200 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
@@ -64,7 +66,7 @@ struct WatchRemoteTests {
         nonmutating set { count.value = newValue }
     }
 
-    private func tile(_ index: Int) -> WatchSpot {
+    func tile(_ index: Int) -> WatchSpot {
         .tile(Lurk.feature.common.getKey(others[index]))
     }
 

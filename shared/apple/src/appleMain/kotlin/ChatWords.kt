@@ -1,7 +1,7 @@
 package io.github.kemurixd.lurk.apple
 
-import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.core.model.Paint
+import io.github.kemurixd.lurk.feature.chat.ChatHistory
 import io.github.kemurixd.lurk.feature.chat.ChatNotice
 import io.github.kemurixd.lurk.feature.chat.ChatPiece
 import io.github.kemurixd.lurk.feature.chat.ChatRow
@@ -35,8 +35,8 @@ fun connectionOf(chat: ChatUiState): String = chat.connection.name
 /** The name of its state, such as "LOCKED". */
 fun stateOf(prediction: ChatNotice.Prediction): String = prediction.state.name
 
-/** The name of its text size, such as "NORMAL". */
-fun textSizeOf(settings: ChatSettings): String = settings.textSize.name
+/** The name of what turns off rows like this one, such as "RAIDS". Null when nothing does. */
+fun switchOf(row: ChatRow): String? = row.switch?.name
 
-/** The name of its emote size, such as "NORMAL". */
-fun emoteSizeOf(settings: ChatSettings): String = settings.emoteSize.name
+/** The name of its state, such as "LOADING". */
+fun stateOf(history: ChatHistory): String = history.state.name

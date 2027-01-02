@@ -22,6 +22,8 @@ enum Way {
 @Observable
 final class Turning {
     private(set) var asked: Way?
+    /// Sideways, the end of the phone with the camera is at the right.
+    var cameraIsRight = false
 
     var orientations: UIInterfaceOrientationMask {
         switch asked {

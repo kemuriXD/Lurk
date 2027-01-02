@@ -35,15 +35,8 @@ struct ChatColours: Sendable {
     /// The words and the icon of a card.
     func head(_ style: ChatStyle) -> CGColor { Self.colour(style.argb, by: isLight ? 0.52 : 1) }
 
-    /// A TV has the picture behind its chat.
-    #if os(tvOS)
-        private static let cardStrength: CGFloat = 0.22
-    #else
-        private static let cardStrength: CGFloat = 0.15
-    #endif
-
-    func card(_ style: ChatStyle) -> CGColor {
-        Self.colour(style.argb).copy(alpha: Self.cardStrength) ?? Self.colour(style.argb)
+    func card(_ style: ChatStyle, isOverVideo: Bool) -> CGColor {
+        Self.colour(style.argb).copy(alpha: isOverVideo ? 0.22 : 0.15) ?? Self.colour(style.argb)
     }
 }
 
@@ -61,7 +54,12 @@ extension ChatStyle {
         }
     }
 
-    var icon: IconName {
+    /// The core has one style for everything about subs. A name has no spaces in it.
+    func icon(_ heading: String) -> IconName {
+        [.twitchSub, .kickSub].contains(self) && heading.contains(" gifted ") ? .gift : icon
+    }
+
+    private var icon: IconName {
         switch self {
         case .mention: .at
         case .twitchAnnouncement: .announcement

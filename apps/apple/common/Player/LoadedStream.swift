@@ -171,6 +171,9 @@ final class LoadedStream {
     /// Not while AVPlayer has nothing to play: it would jump back to that distance, into what it has shown already,
     /// and the systems before 27 lose track of it there. They say that it plays with nothing left to show, and stay
     /// that way when the network is back. A stall adds to the distance by itself.
+    ///
+    /// Nor while it is closer to live than that, as when a channel gets going again bit by bit: it would go back for it
+    /// just the same, and some seconds would be shown twice. If it never gets that far behind, the next jump takes it.
     func setBehindLive(_ seconds: Double?) {
         waitingDistance = .some(seconds)
         catchUpWithDistance()
@@ -178,7 +181,16 @@ final class LoadedStream {
 
     /// To be called as time goes on.
     func catchUpWithDistance() {
-        if let distance = waitingDistance, !isStuck { setDistance(distance) }
+        if let distance = waitingDistance, !isStuck, isBehindLive(distance) { setDistance(distance) }
+    }
+
+    /// Whether it plays at least that far behind live. Where nothing moves, there is no place to lose.
+    private func isBehindLive(_ distance: Double?) -> Bool {
+        guard item.status == .readyToPlay, player.timeControlStatus != .paused else { return true }
+        guard let wanted = distance ?? ownOffset?.seconds else { return true }
+        // The end is where AVPlayer itself would play, which is its distance behind live.
+        guard let end = item.seekableTimeRanges.last?.timeRangeValue.end else { return false }
+        return (end + item.configuredTimeOffsetFromLive - item.currentTime()).seconds >= wanted
     }
 
     private func setDistance(_ distance: Double?) {

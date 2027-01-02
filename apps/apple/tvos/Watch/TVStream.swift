@@ -20,6 +20,10 @@ extension TVModel {
         }
         onLeaveStream = { watch.close() }
         isPlaying = { watch.isPlaying }
+        videoFrame = {
+            let beside = chat.isOn ? chat.choices.pictureBeside : nil
+            return (beside ?? CGRect(origin: .zero, size: TVChatPlan.page)).onTV
+        }
         onAway = {
             if $0 {
                 watch.wentAway()
