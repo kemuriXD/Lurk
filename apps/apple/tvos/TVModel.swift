@@ -45,6 +45,8 @@ final class TVModel {
     @ObservationIgnored var onWatch: ((Lurk.core.model.Stream) -> Void)?
     /// Closes the open stream because the viewer has been away for long. It is followed by `streamClosed`.
     @ObservationIgnored var onLeaveStream: () -> Void = {}
+    /// Where the picture of a stream is once it has come out of its card.
+    @ObservationIgnored var videoFrame: () -> CGRect = { CGRect(origin: .zero, size: TVWatch.size) }
     /// Whether a stream plays or is on its way.
     @ObservationIgnored var isPlaying: () -> Bool = { false }
     /// The app is off the screen, or back on it.

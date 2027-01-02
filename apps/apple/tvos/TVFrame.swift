@@ -16,7 +16,7 @@ struct TVRoot<Stream: View>: View {
                 .fades(behind: model.flight)
                 .accessibilityHidden(model.isWatching || model.isOpening)
             FlightLayer(
-                flight: model.flight, video: CGRect(origin: .zero, size: TVWatch.size),
+                flight: model.flight, video: model.videoFrame(),
                 corner: Tokens.Space.TV.pictureCorner.onTV
             ) {
                 if model.isWatching { stream }

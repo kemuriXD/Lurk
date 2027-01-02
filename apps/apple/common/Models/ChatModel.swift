@@ -12,8 +12,10 @@ final class ChatModel {
         var isFrosted = true
         /// From 0 to 1.
         var strength = 0.7
+        /// What is laid on a picture that is blurred already, which needs a little less for the same.
+        var overBlur: Double { strength < 0.7 ? strength / 0.7 * 0.62 : 1 - (1 - strength) / 0.3 * 0.38 }
 
-        fileprivate init() {}
+        init() {}
         fileprivate init(_ choices: ChatChoices) {
             isFrosted = choices.isFrosted
             strength = Double(choices.background) / 100

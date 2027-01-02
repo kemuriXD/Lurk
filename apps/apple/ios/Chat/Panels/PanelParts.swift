@@ -7,13 +7,6 @@ enum PanelText {
     static let head = TextToken(size: 15, weight: .medium, line: 1.3, tracking: 0)
 }
 
-extension View {
-    /// What scrolls keeps its edge: nothing lies over it that it would have to be blurred for.
-    @ViewBuilder func plainEdges() -> some View {
-        if #available(iOS 26, *) { scrollEdgeEffectHidden(true, for: .all) } else { self }
-    }
-}
-
 /// A round button at the top of a page.
 struct PanelButton: View {
     let icon: IconName

@@ -6,12 +6,20 @@ import UIKit
 @testable import LurkApple
 
 extension TVScreen {
-    /// A stream with `state` over `video`. There is chat only with something `said`. The focus is on `spot` where it
+    /// What chat is like while a stream is watched.
+    struct Chat {
+        var said: Lurk.feature.chat.ChatUiState
+        var choices = SampleChoices()
+        /// What the viewer does with the remote before the picture is taken.
+        var doing: (WatchRemote) -> Void = { _ in }
+    }
+
+    /// A stream with `state` over `video`. There is no chat unless it is given. The focus is on `spot` where it
     /// isn't where it starts.
     init(
         watching stream: Lurk.core.model.Stream, _ state: Watch.WatchUiState, on spot: WatchSpot? = nil,
         over video: CALayer, look: GlassLook? = nil, pictures: Pictures,
-        chat said: Lurk.feature.chat.ChatUiState? = nil
+        chat given: Chat? = nil
     ) async throws {
         let feed = FakeWatchFeed()
         let player = LurkPlayer(engine: FakeEngine())
@@ -27,9 +35,9 @@ extension TVScreen {
         await settle(until: { watch.snapshot?.stage == WatchStage(state.view) })
         await settle(for: 0.1)
 
-        let chatFeed = FakeChatFeed(said)
+        let chatFeed = FakeChatFeed(given?.said, choices: given?.choices ?? SampleChoices())
         let chat = TVChatModel(chat: ChatModel(feed: chatFeed, clock: SampleFiles.clock()))
-        chat.isOn = said != nil
+        chat.isOn = given != nil
 
         let snapshot = try #require(watch.snapshot)
         let remote = WatchRemote(watch: watch, chat: chat, snapshot: snapshot)
@@ -43,7 +51,10 @@ extension TVScreen {
                 .environment(\.glassLook, look)
                 .environment(\.pictures, pictures)
         )
-        if let said { await settle(until: { [window] in window.hasDrawn(said) }) }
+        if let given {
+            await settle(until: { [window] in window.hasDrawn(given.said) })
+            given.doing(remote)
+        }
         await settle(for: 0.8)
     }
 }

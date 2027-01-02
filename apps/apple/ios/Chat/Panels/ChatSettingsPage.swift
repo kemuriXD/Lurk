@@ -133,7 +133,3 @@ struct HighlightsPage: View {
         }
     }
 }
-
-extension ChatLook.Size {
-    var label: String { rawValue.prefix(1) + rawValue.dropFirst().lowercased() }
-}

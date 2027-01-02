@@ -23,28 +23,32 @@ struct TVWatch: View {
     var body: some View {
         let focus = WatchFocus(remote: remote, state: $focused)
         ZStack(alignment: .topLeading) {
-            WatchBackdrop(watch: watch, snapshot: remote.snapshot).opacity(flight == nil ? 1 : 0)
+            WatchBackdrop(watch: watch, snapshot: remote.snapshot, beside: beside).opacity(flight == nil ? 1 : 0)
             WatchButton(spot: .picture, focus: focus) { Color.clear }
                 .accessibilityLabel("Video")
                 .accessibilityValue(remote.snapshot.stage == .starting ? "Loading" : "")
             Group {
                 if remote.snapshot.stage.hasControls {
-                    OverPicture(focus: focus, hasChat: showsChat)
+                    OverPicture(focus: focus, hasChat: showsChat, room: room, beside: beside)
                 } else {
-                    TVWatchMessage(focus: focus)
+                    TVWatchMessage(focus: focus, width: beside?.width.onTV ?? Self.size.width)
                 }
             }
             .opacity(flight?.page ?? 1)
             // Over the shades, which would take its light away.
             if showsChat {
-                TVChatBox(chat: chat.chat)
-                    .opacity(remote.snapshot.isSwitching ? 0 : flight?.page ?? 1)
+                TVChatBox(tv: chat, focus: focus)
+                    .offset(y: -(hasControls ? room.up : 0).onTV)
+                    .animation(ControlsFade.animation(showing: hasControls), value: hasControls)
+                    .opacity(hidesChat ? 0 : flight?.page ?? 1)
                     .transition(.opacity)
             }
+            TVChatMenu(focus: focus)
+            TVChatPlacing(focus: focus)
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .animation(ControlsFade.animation(showing: showsChat), value: showsChat)
-        .onMoveCommand { _ in remote.moved() }
+        .onMoveCommand { remote.moved($0) }
         .onPlayPauseCommand { remote.playPause() }
         .onExitCommand { remote.back() }
         .countsControlsTimeAnew(for: watch)
@@ -65,6 +69,15 @@ struct TVWatch: View {
 
     /// A message of its own has the whole screen.
     private var showsChat: Bool { chat.isOn && !remote.snapshot.stage.isOver }
+    private var hasControls: Bool { remote.snapshot.hasControlsUp && chat.page == nil }
+    /// The other channels need the whole page.
+    private var beside: CGRect? {
+        showsChat && !remote.snapshot.isSwitching ? chat.choices.pictureBeside : nil
+    }
+    private var room: TVChatRoom {
+        showsChat ? TVChatRoom(chat.choices, buttons: TVControls.width(remote.snapshot, chat.choices)) : TVChatRoom()
+    }
+    private var hidesChat: Bool { remote.snapshot.isSwitching || (hasControls && room.hidesChat) }
     private var followsChat: Bool { watch.isFollowed && chat.isOn }
 
     /// What is wished for may only be drawn, or let in, with the change that led to the wish. Until then the system
@@ -101,6 +114,7 @@ struct WatchButton<Label: View>: View {
         .focusEffectDisabled()
         .focused(focus.state, equals: spot)
         .disabled(!focus.remote.canFocus(spot))
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in focus.remote.hold(spot) })
         .contentShape(.accessibility, Rectangle())
         .accessibilityIdentifier(spot.identifier)
     }
@@ -111,10 +125,20 @@ struct WatchButton<Label: View>: View {
 private struct WatchBackdrop: View {
     let watch: WatchModel
     let snapshot: WatchSnapshot
+    /// Where the picture is while chat is next to it.
+    let beside: CGRect?
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
             Color.black
+            picture.at(beside ?? CGRect(origin: .zero, size: TVChatPlan.page))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var picture: some View {
+        ZStack {
             PlayerSurface(player: watch.player)
             if !watch.hasPlayed { Color.black }
             if !watch.hasPlayed || snapshot.stage.isOver, let preview = snapshot.channel.preview {
@@ -122,8 +146,6 @@ private struct WatchBackdrop: View {
                     .aspectRatio(16 / 9, contentMode: .fit)
             }
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
@@ -131,14 +153,16 @@ private struct WatchBackdrop: View {
 private struct OverPicture: View {
     let focus: WatchFocus
     let hasChat: Bool
+    let room: TVChatRoom
+    let beside: CGRect?
 
     private var snapshot: WatchSnapshot { focus.remote.snapshot }
 
     var body: some View {
-        let isShown = snapshot.hasControlsUp || snapshot.isSwitching
+        let isShown = (snapshot.hasControlsUp && focus.remote.chat.page == nil) || snapshot.isSwitching
         ZStack(alignment: .topLeading) {
             if snapshot.isBuffering {
-                VideoSpinner().frame(width: TVWatch.size.width, height: TVWatch.size.height)
+                VideoSpinner().frame(width: beside?.width.onTV ?? TVWatch.size.width, height: TVWatch.size.height)
             }
             if isShown { everything.transition(.opacity) }
         }
@@ -147,12 +171,13 @@ private struct OverPicture: View {
 
     private var everything: some View {
         ZStack(alignment: .topLeading) {
-            EdgeShades()
+            // Above and below a smaller picture there is black.
+            if beside == nil { EdgeShades() }
             TVWatchChannel(channel: snapshot.channel)
-                .padding(.leading, TVWatch.margin)
-                .padding(.top, CGFloat(30).onTV)
-            // Chat is in its place.
-            if !hasChat || snapshot.isSwitching {
+                .padding(.leading, (snapshot.isSwitching ? TVChatRoom.start : room.channel).onTV)
+                .padding(.top, CGFloat(beside == nil ? 30 : 22).onTV)
+            // Chat may be in its place.
+            if !(hasChat && coversTime) || snapshot.isSwitching {
                 TVWatchTime(snapshot: snapshot)
                     .frame(width: TVWatch.size.width - TVWatch.margin, alignment: .trailing)
                     .padding(.top, CGFloat(30).onTV)
@@ -161,8 +186,14 @@ private struct OverPicture: View {
                 SwitchTiles(focus: focus)
             } else {
                 TVControls(focus: focus)
+                    .padding(.leading, room.controls.onTV)
+                    .padding(.top, CGFloat(beside == nil ? 460 : 470).onTV)
             }
         }
+    }
+
+    private var coversTime: Bool {
+        focus.remote.chat.choices.frame.intersects(CGRect(x: 760, y: 30, width: 200, height: 34))
     }
 }
 

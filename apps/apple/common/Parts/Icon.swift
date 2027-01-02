@@ -55,6 +55,23 @@ enum IconName: String {
     case train = "icon-train"
     case unfold = "icon-unfold"
 
+    // The settings of chat on the TV
+    case alongBottom = "icon-along-bottom"
+    case atBottomLeft = "icon-bottom-left"
+    case atBottomRight = "icon-bottom-right"
+    case atLeft = "icon-at-left"
+    case atRight = "icon-at-right"
+    case atTopLeft = "icon-top-left"
+    case atTopRight = "icon-top-right"
+    case background = "icon-background"
+    case byHand = "icon-by-hand"
+    case docked = "icon-docked"
+    case frosted = "icon-frosted"
+    case lines = "icon-lines"
+    case textSize = "icon-text"
+    case up = "icon-up"
+    case width = "icon-width"
+
     // Over a stream on the TV, which are drawn stronger. Only the TV app has them.
     case tvChat = "icon-tv-chat"
     case tvHeart = "icon-tv-heart"

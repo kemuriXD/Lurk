@@ -1,4 +1,5 @@
 import Observation
+import SwiftUI
 
 /// What can have the focus while a stream is open.
 enum WatchSpot: Hashable {
@@ -12,6 +13,12 @@ enum WatchSpot: Hashable {
     case answer
     /// A channel to switch to.
     case tile(String)
+    /// A notice above the chat, which can be dismissed.
+    case notice(String)
+    /// A row of the settings of chat.
+    case setting(TVChatRow)
+    /// The arrows change chat itself.
+    case placing
 
     var identifier: String {
         switch self {
@@ -22,6 +29,9 @@ enum WatchSpot: Hashable {
         case .switchStream: "switch"
         case .answer: "answer"
         case let .tile(id): "tile \(id)"
+        case let .notice(id): "notice \(id)"
+        case let .setting(row): row.identifier
+        case .placing: "placing chat"
         }
     }
 }
@@ -38,6 +48,8 @@ final class WatchRemote {
     private var lastButton = WatchSpot.playPause
     /// The tile the viewer has been on since the tiles came up. nil: the first.
     private var lastTile: String?
+    /// The notice the viewer has gone up to from the buttons.
+    private var lastNotice: String?
     /// The focus is below the message of a stream that won't play.
     private var isBelow = false
     /// What has the system's focus.
@@ -68,11 +80,20 @@ final class WatchRemote {
         case .playing, .paused:
             if snapshot.isSwitching {
                 tile ?? .picture
+            } else if let page = chat.page {
+                page.isList ? chat.row.map(WatchSpot.setting) ?? .picture : .placing
             } else {
-                snapshot.hasControlsUp ? button : .picture
+                snapshot.hasControlsUp ? notice ?? button : .picture
             }
         }
     }
+
+    private var notice: WatchSpot? {
+        chat.isOn && chat.notices.contains { $0.id == lastNotice } ? lastNotice.map(WatchSpot.notice) : nil
+    }
+
+    /// The viewer is at a notice, which shows its button then.
+    var isOnNotice: Bool { hasControls && notice != nil }
 
     /// The button with the focus, also while the controls fade away and nothing on them has it any more.
     var button: WatchSpot { buttons.contains(lastButton) ? lastButton : .playPause }
@@ -88,8 +109,13 @@ final class WatchRemote {
         switch wanted {
         case .picture: return false
         case .playPause, .backToLive, .chat, .switchStream:
-            return hasControls && !isWaking && buttons.contains(wanted)
+            return hasControls && !isWaking && notice == nil && chat.page == nil && buttons.contains(wanted)
         case .answer: return snapshot.stage == .wontPlay
+        // They are far from the buttons, so the focus is led there.
+        case .notice, .placing: return false
+        case let .setting(row):
+            guard case .setting = spot else { return false }
+            return chat.rows.joined().contains(row)
         case .tile:
             // From the message above them they are entered where they were left.
             guard case .tile = spot else { return snapshot.stage == .wontPlay && wanted == tile }
@@ -115,7 +141,8 @@ final class WatchRemote {
             isBelow = true
         case .answer: isBelow = false
         case .playPause, .backToLive, .chat, .switchStream: lastButton = spot
-        case .picture: break
+        case let .setting(row): chat.reached(row)
+        case .picture, .notice, .placing: break
         }
     }
 
@@ -128,6 +155,8 @@ final class WatchRemote {
         areControlsNew = areControlsNew && next.stage == .playing || before.stage == .starting && next.stage == .playing
         // One that has gone is forgotten, or the focus would jump to it when it is back.
         lastButton = button
+        if !next.hasControlsUp { lastNotice = nil }
+        if next.isSwitching || !next.stage.hasControls { chat.closeSettings() }
         if before.stage.isOver != next.stage.isOver || before.isSwitching != next.isSwitching {
             lastTile = nil
             isBelow = false
@@ -159,7 +188,22 @@ final class WatchRemote {
         case .switchStream: watch.showSwitch(true)
         case .answer: answer()
         case let .tile(id): watch.switchTo(id)
+        case let .notice(id): chat.dismiss(id)
+        case let .setting(row):
+            chat.press(row)
+            stay()
+        case .placing:
+            chat.turnPage()
+            stay()
         }
+    }
+
+    /// Held down, the button of chat opens what there is to set about it.
+    func hold(_ held: WatchSpot) {
+        guard held == .chat, chat.page == nil, hasControls else { return }
+        lastButton = .chat
+        chat.openSettings(on: snapshot.channel.service)
+        stay()
     }
 
     private func answer() {
@@ -167,9 +211,24 @@ final class WatchRemote {
     }
 
     /// The viewer asked for a move, whether or not there was anywhere to go.
-    func moved() {
-        if areHidden || isWaking { wake() }
+    func moved(_ way: MoveCommandDirection? = nil) {
+        if chat.page != nil {
+            if let way { chat.move(way) }
+        } else if areHidden || isWaking {
+            wake()
+        } else if let way {
+            toNotice(way)
+        }
         stay()
+    }
+
+    /// The notices are above the buttons, the last one closest to them.
+    private func toNotice(_ way: MoveCommandDirection) {
+        guard hasControls, chat.isOn, way == .up || way == .down else { return }
+        let all = chat.notices.map(\.id)
+        let now = notice == nil ? all.count : all.firstIndex { $0 == lastNotice } ?? all.count
+        let next = way == .up ? max(0, now - 1) : now + 1
+        lastNotice = all.indices.contains(next) ? all[next] : nil
     }
 
     /// The remote's own button. It needs no controls on the screen.
@@ -182,6 +241,8 @@ final class WatchRemote {
     func back() {
         if snapshot.isSwitching {
             watch.showSwitch(false)
+        } else if chat.back() {
+            stay()
         } else if snapshot.stage == .playing, snapshot.hasControlsUp, !areControlsNew {
             watch.tap()
         } else {

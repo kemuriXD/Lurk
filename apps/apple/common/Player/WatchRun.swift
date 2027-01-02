@@ -50,7 +50,8 @@
             #if os(tvOS)
                 ZStack(alignment: .topLeading) {
                     PlayerSurface(player: core.player)
-                    if Self.hasChat { TVChatBox(chat: chat).task { await followChat() } }
+                        .at(chat.choices.pictureBeside ?? CGRect(origin: .zero, size: TVChatPlan.page))
+                    if Self.hasChat { TVChatBox(tv: TVChatModel(chat: chat)).task { await followChat() } }
                 }
                 .ignoresSafeArea()
                 .environment(\.colors, Tokens.dark)
@@ -63,7 +64,20 @@
             #endif
         }
 
+        #if os(tvOS)
+            /// `LURK_BOX`: what is different about chat, such as "docked,clear".
+            private func place() {
+                let words = Self.settings["LURK_BOX"]?.split(separator: ",").map(String.init) ?? []
+                chat.choose(.frosted(!words.contains("clear")))
+                if words.contains("docked") { chat.choose(.docked) }
+                if words.contains("wide") { [.width(.wide), .dockedWidth(.wide)].forEach(chat.choose) }
+            }
+        #endif
+
         private func followChat() async {
+            #if os(tvOS)
+                place()
+            #endif
             let following = Task { await chat.follow() }
             await withTaskCancellationHandler {
                 if let still = Self.settings["LURK_STILL"].flatMap(Int.init) {
