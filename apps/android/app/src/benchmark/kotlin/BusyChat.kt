@@ -3,10 +3,8 @@ package io.github.kemurixd.lurk.android.app
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import io.github.kemurixd.lurk.android.common.app.ChatSource
 import io.github.kemurixd.lurk.android.common.app.ShownChat
-import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.feature.chat.ChatConnection
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import kotlinx.coroutines.CoroutineScope
@@ -87,7 +85,8 @@ internal class BusyChatSource(
     @Composable
     override fun chat(): ShownChat {
         val isBusy by BusyChat.isOn.collectAsState()
-        val made = remember { ShownChat(BusyChat.state, MutableStateFlow(ChatSettings()), onIntent = {}) }
-        return if (isBusy) made else real.chat()
+        // With the settings of the real one, so that chat can be measured in every place.
+        val chat = real.chat()
+        return if (isBusy) ShownChat(BusyChat.state, chat.settings, chat.onIntent) else chat
     }
 }
