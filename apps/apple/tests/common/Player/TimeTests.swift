@@ -59,20 +59,30 @@ extension LurkPlayerTests {
         }
 
         /// Each jump to live lands somewhere else. Chat and the next pause count on this one.
+        ///
+        /// Looked at before it plays, because how long that takes to start is up to the machine. And in the time of the
+        /// stream: the dates of the made-up one skip 0.2 s from one piece to the next.
         @Test func aJumpBehindLiveIsExact() async throws {
             try await loadAndPlay(1)
             let stream = try #require(player.current)
-            func distance() throws -> Double { Date().timeIntervalSince(try #require(stream.item.currentDate())) }
             // Not where AVPlayer starts by itself.
-            let place = try distance() + 1.3
+            let place = Date().timeIntervalSince(try #require(stream.item.currentDate())) + 1.3
             for _ in 1...3 {
                 player.pause()
                 try await Task.sleep(for: .seconds(2.5))
+                let asked = Date()
+                let behind = asked.timeIntervalSince(try #require(stream.item.currentDate()))
+                // A little further on, for the time until the picture moves.
+                let goal = stream.item.currentTime().seconds + behind - place + 0.2
+                clock = { asked }
                 player.seekBehindLive(seconds: place)
+                clock = Date.init
+                try await until("there") { stream.dateOnScreen != nil }
+                let there = stream.item.currentTime().seconds
+                #expect(abs(there - goal) < 0.05, "\(there - goal) s off")
+
                 player.play()
-                try await until("plays") { stream.player.timeControlStatus == .playing }
-                try await aMoment()
-                #expect(abs(try distance() - place) < 0.4)
+                try await until("moves") { stream.item.currentTime().seconds > there + 0.1 }
             }
             #expect(engine.refusals.isEmpty)
             player.unload()
