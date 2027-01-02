@@ -55,24 +55,24 @@ fun ChatNoticeCard(
     look: NoticeLook,
     modifier: Modifier = Modifier,
     isOpen: Boolean = true,
-    actions: @Composable RowScope.() -> Unit = {},
     below: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     when (notice) {
         is ChatNotice.Pin -> {
-            PinCard(notice, look, isOpen, modifier, actions, below)
+            PinCard(notice, look, isOpen, modifier, below, actions)
         }
 
         is ChatNotice.Poll -> {
-            PollCard(notice, now, look, isOpen, modifier, actions, below)
+            PollCard(notice, now, look, isOpen, modifier, below, actions)
         }
 
         is ChatNotice.Prediction -> {
-            PredictionCard(notice, now, look, isOpen, modifier, actions, below)
+            PredictionCard(notice, now, look, isOpen, modifier, below, actions)
         }
 
         is ChatNotice.HypeTrain -> {
-            TrainCard(notice, now, look, isOpen, modifier, actions, below)
+            TrainCard(notice, now, look, isOpen, modifier, below, actions)
         }
     }
 }
@@ -84,8 +84,8 @@ private fun TrainCard(
     look: NoticeLook,
     isOpen: Boolean,
     modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit = {},
     below: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     if (look.trainFill != null) {
         Card(look.trainFill, modifier, PaddingValues(12.dp), corner = 12, below = below) {
@@ -106,8 +106,8 @@ private fun PinCard(
     look: NoticeLook,
     isOpen: Boolean,
     modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit = {},
     below: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
 ) = Card(look.fill, modifier, below = below) {
     val by = pin.by
     val paid = pin.row.heading.takeIf { pin.paid }
@@ -131,8 +131,8 @@ private fun PollCard(
     look: NoticeLook,
     isOpen: Boolean,
     modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit = {},
     below: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
 ) = Card(look.fill, modifier, below = below) {
     Head(look, R.drawable.ic_chat_poll, pollTitle(poll, now), actions = actions)
     Text(poll.title, color = Tokens.color.text, style = NoticeText)
@@ -152,8 +152,8 @@ private fun PredictionCard(
     look: NoticeLook,
     isOpen: Boolean,
     modifier: Modifier = Modifier,
-    actions: @Composable RowScope.() -> Unit = {},
     below: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
 ) = Card(look.fill, modifier, below = below) {
     Head(look, R.drawable.ic_chat_poll, predictionTitle(prediction, now), actions = actions)
     Text(prediction.title, color = Tokens.color.text, style = NoticeText)
