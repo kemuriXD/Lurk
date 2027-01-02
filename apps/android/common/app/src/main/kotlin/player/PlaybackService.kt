@@ -47,6 +47,7 @@ import org.koin.core.component.inject
  * - The notification (and so the platform session System UI and Bluetooth read) offers play or pause and Stop only:
  *   a live stream has no previous or next item and nothing to skip through. The session plays through a [LivePlayer],
  *   since the notification reads its buttons from the session player's commands.
+ * - Media3 asks for a new notification with every playlist; only one that looks different is made ([QuietNotification]).
  * - Unplugged headphones and another app that takes the sound pause it, and only the viewer starts it again.
  * - Paused, the service leaves the foreground after a minute but keeps its notification, and a refused foreground
  *   start pauses again. The notification goes with the service, and one left by a killed process is cleared at the
@@ -61,6 +62,9 @@ class PlaybackService :
 
     private val http = DefaultHttpDataSource.Factory()
     private val watcher by lazy { PlaybackWatcher(publisher, { tuner.target }, { tuner.keepBehind(it) }) }
+    private val notification by lazy {
+        QuietNotification(DefaultMediaNotificationProvider.Builder(applicationContext).build())
+    }
     private var session: MediaSession? = null
     private var tuner = LiveTuner()
     private var loadControl = loadControlOf(BufferProfile.BALANCED)
@@ -77,6 +81,7 @@ class PlaybackService :
         object : Listener {
             override fun onForegroundServiceStartNotAllowedException() {
                 session?.player?.pause()
+                notification.forget()
                 triggerNotificationUpdate()
             }
         }
@@ -84,6 +89,7 @@ class PlaybackService :
     override fun onCreate() {
         super.onCreate()
         silenceMedia3()
+        setMediaNotificationProvider(notification)
         // A paused stream lets the service leave the foreground after a minute (Media3's default holds it 10), so
         // the system can reclaim the app. The notification stays, so Play still resumes; a quick resume needs no new
         // foreground start.
@@ -100,6 +106,25 @@ class PlaybackService :
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
+        // The system wants a notification in answer to a media key that starts the service.
+        if (intent?.action == Intent.ACTION_MEDIA_BUTTON) notification.forget()
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    // Not onUpdateNotification: once Media3 has seen its own version of that run, it builds one after every call.
+    override fun onUpdateNotificationAsync(
+        session: MediaSession,
+        startInForegroundRequired: Boolean,
+    ): ListenableFuture<Void?> =
+        notification.update(session.player, startInForegroundRequired) {
+            super.onUpdateNotificationAsync(session, startInForegroundRequired)
+        }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         current.requestStop()
