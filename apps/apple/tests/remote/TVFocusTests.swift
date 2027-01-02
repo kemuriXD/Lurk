@@ -106,8 +106,9 @@ final class TVFocusTests: XCTestCase {
     /// While the menu still fades in.
     func testAPressRightAfterTheMenuHasOpenedCounts() {
         let remote = Remote("channels", on: card(0))
+        let before = remote.menusOpened
         remote.press(.left)
-        XCTAssert(remote.wait { remote.isInMenu(on: "Browse") })
+        XCTAssert(remote.wait(for: 60) { remote.menusOpened > before }, "The press is lost")
         remote.press(.up, toMenu: "Following")
     }
 

@@ -48,10 +48,8 @@ struct Remote {
         expectMenu(on: place, after: button == .select ? nil : (button, before), file: file, line: line)
     }
 
-    private var menusOpened: Int { (try? String(contentsOfFile: menus, encoding: .utf8))?.count ?? 0 }
-
-    /// Its rows have a name and nothing else to be found by.
-    func isInMenu(on place: String) -> Bool { focusedNames.contains { !$0.isSpot && $0.name == place } }
+    /// A count by the app itself: a look at the page can take longer than the menu stays open.
+    var menusOpened: Int { (try? String(contentsOfFile: menus, encoding: .utf8))?.count ?? 0 }
 
     /// The choices of the filter take no press while they still grow.
     ///
