@@ -53,7 +53,7 @@ struct ChatLines {
         let hasMessage = row.deleted || !row.pieces.isEmpty
         if let heading = row.heading {
             if let style = row.style {
-                lay(heading, tools.head, tools.colours.head(style), icon: style.icon, side: tools.headIcon)
+                lay(heading, tools.head, tools.colours.head(style), icon: style.icon(heading), side: tools.headIcon)
             } else {
                 lay(heading, tools.line, tools.colours.quiet, icon: nil, side: 0)
             }

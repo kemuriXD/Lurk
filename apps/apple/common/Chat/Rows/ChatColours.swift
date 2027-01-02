@@ -61,7 +61,12 @@ extension ChatStyle {
         }
     }
 
-    var icon: IconName {
+    /// The core has one style for everything about subs. A name has no spaces in it.
+    func icon(_ heading: String) -> IconName {
+        [.twitchSub, .kickSub].contains(self) && heading.contains(" gifted ") ? .gift : icon
+    }
+
+    private var icon: IconName {
         switch self {
         case .mention: .at
         case .twitchAnnouncement: .announcement
