@@ -13,15 +13,18 @@ struct TVStreamTests {
     private let clock = Clock()
     private let feed = FakeWatchFeed()
     private let watch: WatchModel
+    private let chatFeed = FakeChatFeed()
+    private let chat: TVChatModel
     private let model: TVModel
     private let streams = sampleStreams(20)
     private let ids: [String]
 
     init() {
         watch = WatchModel(feed: feed, player: LurkPlayer(engine: FakeEngine()))
+        chat = TVChatModel(chat: ChatModel(feed: chatFeed))
         let clock = clock
         model = TVModel(FakeFeed(liveState(streams)), now: { clock.time })
-        model.watches(with: watch)
+        model.watches(with: watch, chat: chat)
         ids = streams.map { StreamRowModel($0).id }
     }
 
@@ -82,7 +85,7 @@ struct TVStreamTests {
     @Test func turningVoiceOverOnOrOffCountsTheControlsTimeAnew() async throws {
         try await watching(1) {
             await play()
-            let screen = try TVScreen(TVStream(watch: watch))
+            let screen = try TVScreen(TVStream(watch: watch, chat: chat))
             defer { screen.close() }
             await settle(for: 0.3)
             let before = feed.asked.count

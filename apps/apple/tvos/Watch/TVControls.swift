@@ -19,7 +19,9 @@ struct TVControls: View {
                 }
             }
             notReady(.tvHeart, "Follow", .follow)
-            notReady(.tvChat, "Chat", .chat)
+            button(.chat, focus.remote.chat.isOn ? "Hide chat" : "Chat") {
+                Icon(name: .tvChat, side: CGFloat(24).onTV)
+            }
             notReady(.tvSliders, "Player settings", .playerMenu)
             button(.switchStream, "Switch stream") { Icon(name: .tvSwitch, side: CGFloat(24).onTV) }
         }

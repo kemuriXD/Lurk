@@ -100,11 +100,13 @@ final class TVWatchTests: XCTestCase {
         remote.expect("play or pause")
         pause(1)
         remote.expect("play or pause")
+        remote.press(.right, to: "chat")
         remote.press(.right, to: "switch")
     }
 
     func testTheFocusComesBackToTheButtonLastUsed() {
         let remote = watching()
+        remote.press(.right, to: "chat")
         remote.press(.right, to: "switch")
         remote.press(.menu, to: "picture")
         remote.press(.select, to: "switch")
@@ -136,20 +138,24 @@ final class TVWatchTests: XCTestCase {
 
     func testWhatIsNotReadyIsSkippedAlsoWhilePaused() {
         let remote = watching()
+        remote.press(.right, to: "chat")
         remote.press(.right, to: "switch")
         remote.press(.right)
         remote.expect("switch")
+        remote.press(.left, to: "chat")
         remote.press(.left, to: "play or pause")
         remote.press(.left)
         remote.expect("play or pause")
         remote.press(.select)
         expectLabel("Play", of: "play or pause", remote)
         XCTAssertFalse(remote.spot("back to live").exists)
+        remote.press(.right, to: "chat")
         remote.press(.right, to: "switch")
     }
 
     func testAnotherChannelCanBeSwitchedToAndBackStillLandsOnTheCard() {
         let remote = watching()
+        remote.press(.right, to: "chat")
         remote.press(.right, to: "switch")
         remote.press(.select, to: tile(1))
         remote.press(.left)
@@ -169,6 +175,7 @@ final class TVWatchTests: XCTestCase {
     /// White shows further out than the tile is large.
     func testTheChosenTileIsLifted() {
         let remote = watching()
+        remote.press(.right, to: "chat")
         remote.press(.right, to: "switch")
         remote.press(.select, to: tile(1))
         for index in 1...2 {
@@ -180,6 +187,7 @@ final class TVWatchTests: XCTestCase {
 
     func testTilesThatAreStillComingTakeTheFocusWhenTheyAreThere() {
         let remote = watching("slowOthers")
+        remote.press(.right, to: "chat")
         remote.press(.right, to: "switch")
         remote.press(.select, to: "picture")
         remote.press(.right)
@@ -273,10 +281,22 @@ final class TVWatchTests: XCTestCase {
 
 /// Back to live, which comes and goes by itself.
 extension TVWatchTests {
+    func testChatGoesAndComesBackWithItsButton() {
+        let remote = watching()
+        remote.press(.right, to: "chat")
+        expectLabel("Hide chat", of: "chat", remote)
+        remote.press(.select, to: "chat")
+        expectLabel("Chat", of: "chat", remote)
+        remote.press(.select, to: "chat")
+        expectLabel("Hide chat", of: "chat", remote)
+    }
+
     func testBackToLiveIsNextToPauseAndHandsTheFocusToItWhenItGoes() {
         let remote = watching("behind")
         remote.press(.right, to: "back to live")
+        remote.press(.right, to: "chat")
         remote.press(.right, to: "switch")
+        remote.press(.left, to: "chat")
         remote.press(.left, to: "back to live")
         remote.press(.select, to: "play or pause")
         expectLabel("Pause", of: "play or pause", remote)

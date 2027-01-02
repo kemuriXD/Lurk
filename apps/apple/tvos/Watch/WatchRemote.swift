@@ -6,6 +6,7 @@ enum WatchSpot: Hashable {
     case picture
     case playPause
     case backToLive
+    case chat
     case switchStream
     /// The button of a message.
     case answer
@@ -17,6 +18,7 @@ enum WatchSpot: Hashable {
         case .picture: "picture"
         case .playPause: "play or pause"
         case .backToLive: "back to live"
+        case .chat: "chat"
         case .switchStream: "switch"
         case .answer: "answer"
         case let .tile(id): "tile \(id)"
@@ -46,9 +48,11 @@ final class WatchRemote {
     private var isWaking = false
     @ObservationIgnored private var wakingEnds: Task<Void, Never>?
     @ObservationIgnored private let watch: WatchModel
+    @ObservationIgnored let chat: TVChatModel
 
-    init(watch: WatchModel, snapshot: WatchSnapshot) {
+    init(watch: WatchModel, chat: TVChatModel, snapshot: WatchSnapshot) {
         self.watch = watch
+        self.chat = chat
         self.snapshot = snapshot
     }
 
@@ -83,7 +87,7 @@ final class WatchRemote {
         if wanted == spot || wanted == .picture && focused == .picture { return true }
         switch wanted {
         case .picture: return false
-        case .playPause, .backToLive, .switchStream:
+        case .playPause, .backToLive, .chat, .switchStream:
             return hasControls && !isWaking && buttons.contains(wanted)
         case .answer: return snapshot.stage == .wontPlay
         case .tile:
@@ -110,7 +114,7 @@ final class WatchRemote {
             lastTile = id
             isBelow = true
         case .answer: isBelow = false
-        case .playPause, .backToLive, .switchStream: lastButton = spot
+        case .playPause, .backToLive, .chat, .switchStream: lastButton = spot
         case .picture: break
         }
     }
@@ -135,7 +139,7 @@ final class WatchRemote {
     private var areHidden: Bool { snapshot.stage == .playing && !snapshot.hasControlsUp && !snapshot.isSwitching }
 
     private var buttons: [WatchSpot] {
-        snapshot.offersLive ? [.playPause, .backToLive, .switchStream] : [.playPause, .switchStream]
+        snapshot.offersLive ? [.playPause, .backToLive, .chat, .switchStream] : [.playPause, .chat, .switchStream]
     }
 
     private var tiles: [WatchSpot] { snapshot.others.map { .tile($0.id) } }
@@ -149,6 +153,9 @@ final class WatchRemote {
         case .picture: stay()
         case .playPause: watch.playPause()
         case .backToLive: watch.backToLive()
+        case .chat:
+            chat.isOn.toggle()
+            stay()
         case .switchStream: watch.showSwitch(true)
         case .answer: answer()
         case let .tile(id): watch.switchTo(id)

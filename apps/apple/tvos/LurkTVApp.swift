@@ -6,6 +6,7 @@ struct LurkTVApp: App {
     private let core: Core
     private let model: TVModel
     private let watch: WatchModel
+    private let chat: TVChatModel
 
     init() {
         let core = Core(tv: true)
@@ -15,7 +16,8 @@ struct LurkTVApp: App {
             spotlight: CoreSpotlightFeed(spotlight: core.shared.spotlight())
         )
         watch = WatchModel(feed: CoreWatchFeed(watch: core.shared.watch()), player: core.player)
-        model.watches(with: watch)
+        chat = TVChatModel(chat: ChatModel(feed: CoreChatFeed(chat: core.shared.chat())))
+        model.watches(with: watch, chat: chat)
     }
 
     var body: some Scene {
@@ -42,6 +44,6 @@ struct LurkTVApp: App {
     }
 
     private var root: some View {
-        TVRoot(model: model) { TVStream(watch: watch) }
+        TVRoot(model: model) { TVStream(watch: watch, chat: chat) }
     }
 }
