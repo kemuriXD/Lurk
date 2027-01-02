@@ -27,6 +27,11 @@ internal sealed interface WatchSpot {
     /** The button of a message. */
     data object Answer : WatchSpot
 
+    /** What dismisses a notice in chat. */
+    data class Notice(
+        val id: String,
+    ) : WatchSpot
+
     /** A channel to switch to. */
     data class Tile(
         val id: String,
@@ -42,6 +47,7 @@ internal val WatchSpot.tag: String
             WatchSpot.Chat -> "chat"
             WatchSpot.Switch -> "switch"
             WatchSpot.Answer -> "answer"
+            is WatchSpot.Notice -> "notice $id"
             is WatchSpot.Tile -> "tile $id"
         }
 
@@ -62,7 +68,7 @@ internal fun Modifier.watchSpot(
     remote: WatchRemote,
 ): Modifier =
     givingWay(spot, remote).testTag(spot.tag).semantics(mergeDescendants = true) {
-        focused = remote.focused == spot
+        focused = remote.hasFocus(spot)
         role = Role.Button
         requestFocus {
             remote.focus(spot)

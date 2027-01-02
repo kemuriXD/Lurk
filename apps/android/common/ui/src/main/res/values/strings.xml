@@ -63,6 +63,7 @@
     <string name="chat_percent">%1$d%%</string>
     <string name="chat_tap_to_see">Tap to see it</string>
     <string name="chat_settings">Chat settings</string>
+    <string name="chat_notice_dismiss">Dismiss</string>
     <string name="chat_text_size">Text size</string>
     <string name="chat_emote_size">Emote size</string>
     <string name="chat_background">Background</string>

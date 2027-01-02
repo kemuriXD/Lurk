@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,10 +17,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,19 +38,17 @@ import io.github.kemurixd.lurk.android.common.ui.chat.QuietChat
 import io.github.kemurixd.lurk.android.common.ui.chat.ReconnectingPill
 import io.github.kemurixd.lurk.android.common.ui.chat.SevenTvCard
 import io.github.kemurixd.lurk.android.common.ui.chat.chatStyle
+import io.github.kemurixd.lurk.android.common.ui.theme.TextTokens
 import io.github.kemurixd.lurk.android.common.ui.theme.Tokens
 import io.github.kemurixd.lurk.android.tv.R
 import io.github.kemurixd.lurk.core.model.ChatSettings
 import io.github.kemurixd.lurk.feature.chat.ChatConnection
+import io.github.kemurixd.lurk.feature.chat.ChatNotice
 import io.github.kemurixd.lurk.feature.chat.ChatUiState
 import kotlin.math.max
 import kotlin.time.Instant
 import io.github.kemurixd.lurk.android.common.ui.R as CommonR
 
-private val LEFT = 638.dp
-private val TOP = 32.dp
-private val WIDTH = 298.dp
-private val HEIGHT = 476.dp
 private const val LINE_GAP = 14
 private const val CARD_STRENGTH = 0.22f
 private const val WHOLE = 100f
@@ -61,31 +62,43 @@ private val Notice = NoticeLook.onBox(OnBox)
 internal fun TvChat(
     chat: ShownChat,
     now: () -> Instant,
+    remote: WatchRemote,
+    chatRemote: ChatRemote,
     modifier: Modifier = Modifier,
 ) {
     val state by chat.state.collectAsStateWithLifecycle()
     val settings by chat.settings.collectAsStateWithLifecycle()
-    TvChatBox(state, settings, now, modifier)
+    val notices = state.notices.fitting(settings).map { it.id }
+    SideEffect { chatRemote.notices = notices }
+    TvChatBox(state, settings, now, modifier, remote)
 }
 
-/** The box in the place it starts in. It is only looked at: the remote never goes into it. */
+/**
+ * The box, or the side of the page where chat is docked. The lines are only looked at. Of what stands above them the
+ * [remote] can dismiss the notices.
+ */
 @Composable
 internal fun TvChatBox(
     state: ChatUiState,
     settings: ChatSettings,
     now: () -> Instant,
     modifier: Modifier = Modifier,
+    remote: WatchRemote? = null,
 ) {
-    val strength = max(settings.background, ChatSettings.LEAST_TV_BACKGROUND) / WHOLE
-    Box(modifier.offset(LEFT, TOP).size(WIDTH, HEIGHT).testTag(TvWatchTags.CHAT)) {
+    val isSolid = settings.docked && !settings.dockedOver
+    val strength = if (isSolid) 1f else settings.shownBackground / WHOLE
+    Box(modifier.at(settings.frame()).testTag(TvWatchTags.CHAT)) {
         // By itself, so that it isn't drawn again with every line.
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Tokens.dark.background.copy(alpha = strength), RoundedCornerShape(20.dp)),
+                .background(
+                    Tokens.dark.background.copy(alpha = strength),
+                    if (settings.docked) RectangleShape else BoxShape,
+                ),
         )
-        Column(Modifier.fillMaxSize().padding(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 10.dp)) {
-            Notices(state, now)
+        Column(Modifier.fillMaxSize().padding(if (settings.docked) AtSide else InBox)) {
+            Notices(state, settings, now, remote)
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 ChatList(
                     state.rows,
@@ -96,24 +109,75 @@ internal fun TvChatBox(
                 if (state.rows.isEmpty()) Empty(state.connection, Modifier.matchParentSize())
             }
             if (state.connection == ChatConnection.RECONNECTING) ReconnectingPill(Modifier.padding(top = 12.dp))
-            FromYourPhone(Modifier.padding(top = 12.dp))
+            // A low box has no room for it below a notice with its button.
+            if (settings.hasRoom || remote?.isOnNotice != true) FromYourPhone(Modifier.padding(top = 12.dp))
         }
     }
 }
 
+internal val BoxShape = RoundedCornerShape(20.dp)
+private val InBox = PaddingValues(start = 18.dp, top = 14.dp, end = 18.dp, bottom = 10.dp)
+private val AtSide = PaddingValues(start = 24.dp, top = 14.dp, end = 24.dp, bottom = 22.dp)
+
 @Composable
 private fun Notices(
     state: ChatUiState,
+    settings: ChatSettings,
     now: () -> Instant,
+    remote: WatchRemote?,
 ) {
-    val trouble = state.emotes.sevenTvTrouble
-    if (state.notices.isEmpty() && trouble == null) return
+    val notices = state.notices.fitting(settings)
+    val trouble = state.emotes.sevenTvTrouble.takeIf { notices.isEmpty() || settings.hasRoom }
+    if (notices.isEmpty() && trouble == null) return
     Column(
         Modifier.padding(top = 4.dp, bottom = LINE_GAP.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         trouble?.let { SevenTvCard(it.message, stringResource(CommonR.string.not_responding, "7TV"), Notice) }
-        state.notices.forEach { ChatNoticeCard(it, now, Notice) }
+        notices.forEach {
+            ChatNoticeCard(
+                it,
+                now,
+                Notice,
+                isOpen = settings.hasRoom,
+                below = { Dismiss(WatchSpot.Notice(it.id), remote) },
+            )
+        }
+    }
+}
+
+private const val ROOMY = 7
+
+/** Whether a poll can stand above the lines with all its answers. */
+private val ChatSettings.hasRoom: Boolean get() = docked || messagesShown >= ROOMY
+
+/** In a low box there is one at most, or nothing would be left of the chat. */
+internal fun List<ChatNotice>.fitting(settings: ChatSettings): List<ChatNotice> =
+    if (settings.hasRoom) this else take(1)
+
+/** It is there once the viewer has gone up to its notice. */
+@Composable
+private fun Dismiss(
+    notice: WatchSpot.Notice,
+    remote: WatchRemote?,
+) {
+    if (remote?.hasFocus(notice) != true) return
+    Row(
+        Modifier
+            .watchSpot(notice, remote)
+            .height(36.dp)
+            .background(Tokens.color.text, CircleShape)
+            .padding(start = 14.dp, end = 18.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(CommonR.drawable.ic_chat_close), null, Modifier.size(18.dp), tint = Tokens.color.onText)
+        Text(
+            stringResource(CommonR.string.chat_notice_dismiss),
+            color = Tokens.color.onText,
+            style = TextTokens.Tv.button,
+            maxLines = 1,
+        )
     }
 }
 

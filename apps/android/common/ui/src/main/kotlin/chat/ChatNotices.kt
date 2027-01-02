@@ -46,7 +46,7 @@ private const val WHOLE = 100f
 
 /**
  * Something that stands above the chat. [now] tells how much time is left. [actions] go at the end of its
- * first line.
+ * first line, and [below] under everything.
  */
 @Composable
 fun ChatNoticeCard(
@@ -56,22 +56,23 @@ fun ChatNoticeCard(
     modifier: Modifier = Modifier,
     isOpen: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
+    below: @Composable () -> Unit = {},
 ) {
     when (notice) {
         is ChatNotice.Pin -> {
-            PinCard(notice, look, isOpen, modifier, actions)
+            PinCard(notice, look, isOpen, modifier, actions, below)
         }
 
         is ChatNotice.Poll -> {
-            PollCard(notice, now, look, isOpen, modifier, actions)
+            PollCard(notice, now, look, isOpen, modifier, actions, below)
         }
 
         is ChatNotice.Prediction -> {
-            PredictionCard(notice, now, look, isOpen, modifier, actions)
+            PredictionCard(notice, now, look, isOpen, modifier, actions, below)
         }
 
         is ChatNotice.HypeTrain -> {
-            TrainCard(notice, now, look, isOpen, modifier, actions)
+            TrainCard(notice, now, look, isOpen, modifier, actions, below)
         }
     }
 }
@@ -84,14 +85,15 @@ private fun TrainCard(
     isOpen: Boolean,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
+    below: @Composable () -> Unit = {},
 ) {
     if (look.trainFill != null) {
-        Card(look.trainFill, modifier, PaddingValues(12.dp), corner = 12) {
+        Card(look.trainFill, modifier, PaddingValues(12.dp), corner = 12, below = below) {
             val title = stringResource(R.string.chat_hype_train, train.level)
             Head(look, R.drawable.ic_chat_train, title, TrainColor, isStrong = true, actions)
         }
     } else {
-        Card(look.fill, modifier) {
+        Card(look.fill, modifier, below = below) {
             Head(look, R.drawable.ic_chat_train, trainTitle(train, now), actions = actions)
             if (isOpen) Answer(stringResource(R.string.chat_level, train.level), train.percent, TrainColor)
         }
@@ -105,7 +107,8 @@ private fun PinCard(
     isOpen: Boolean,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
-) = Card(look.fill, modifier) {
+    below: @Composable () -> Unit = {},
+) = Card(look.fill, modifier, below = below) {
     val by = pin.by
     val paid = pin.row.heading.takeIf { pin.paid }
     val title =
@@ -129,7 +132,8 @@ private fun PollCard(
     isOpen: Boolean,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
-) = Card(look.fill, modifier) {
+    below: @Composable () -> Unit = {},
+) = Card(look.fill, modifier, below = below) {
     Head(look, R.drawable.ic_chat_poll, pollTitle(poll, now), actions = actions)
     Text(poll.title, color = Tokens.color.text, style = NoticeText)
     val most = poll.choices.maxOfOrNull { it.percent ?: 0 } ?: 0
@@ -149,7 +153,8 @@ private fun PredictionCard(
     isOpen: Boolean,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
-) = Card(look.fill, modifier) {
+    below: @Composable () -> Unit = {},
+) = Card(look.fill, modifier, below = below) {
     Head(look, R.drawable.ic_chat_poll, predictionTitle(prediction, now), actions = actions)
     Text(prediction.title, color = Tokens.color.text, style = NoticeText)
     if (isOpen) {
@@ -180,6 +185,7 @@ private fun Card(
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 14.dp),
     corner: Int = 16,
+    below: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) = Column(
     modifier
@@ -188,7 +194,10 @@ private fun Card(
         .semantics(mergeDescendants = true) {}
         .padding(padding),
     verticalArrangement = Arrangement.spacedBy(8.dp),
-) { content() }
+) {
+    content()
+    below()
+}
 
 @Composable
 private fun Head(

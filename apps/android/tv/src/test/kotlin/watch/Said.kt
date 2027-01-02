@@ -6,6 +6,7 @@ import io.github.kemurixd.lurk.android.tv.NOW
 import io.github.kemurixd.lurk.core.model.HighlightType
 import io.github.kemurixd.lurk.feature.chat.ChatAuthor
 import io.github.kemurixd.lurk.feature.chat.ChatColor
+import io.github.kemurixd.lurk.feature.chat.ChatNotice
 import io.github.kemurixd.lurk.feature.chat.ChatPiece
 import io.github.kemurixd.lurk.feature.chat.ChatReply
 import io.github.kemurixd.lurk.feature.chat.ChatRow
@@ -124,3 +125,13 @@ internal fun ComposeTestRule.waitForChat() {
     }
     waitForIdle()
 }
+
+/** A message that a moderator has pinned. */
+internal fun pinned(id: String) =
+    ChatNotice.Pin(
+        id,
+        line(99, Maple, "Giveaway closes at half time. Type !giveaway in chat to join, one entry each."),
+        by = "softserve",
+        paid = false,
+        endsAt = null,
+    )

@@ -14,4 +14,34 @@
     <string name="tv_switch_stream">Switch stream</string>
     <string name="tv_switch_to">Switch to</string>
     <string name="tv_chat_from_phone">Chat from your phone</string>
+    <string name="tv_chat_position">Position</string>
+    <string name="tv_chat_messages">Messages shown</string>
+    <string name="tv_chat_width">Width</string>
+    <string name="tv_chat_over_video">Over the video</string>
+    <string name="tv_chat_docked">Docked</string>
+    <string name="tv_chat_right">Right side</string>
+    <string name="tv_chat_left">Left side</string>
+    <string name="tv_chat_top_right">Top right, small</string>
+    <string name="tv_chat_bottom_right">Bottom right, small</string>
+    <string name="tv_chat_top_left">Top left, small</string>
+    <string name="tv_chat_bottom_left">Bottom left, small</string>
+    <string name="tv_chat_bottom">Wide, along the bottom</string>
+    <string name="tv_chat_by_hand">Place it yourself</string>
+    <string name="tv_chat_placed">Your own</string>
+    <string name="tv_chat_narrow">Narrow</string>
+    <string name="tv_chat_medium">Medium</string>
+    <string name="tv_chat_wide">Wide</string>
+    <string name="tv_chat_percent">%1$d%%</string>
+    <string name="tv_chat_move">Move chat with the arrows</string>
+    <string name="tv_chat_move_ok">Press OK to change its size</string>
+    <string name="tv_chat_done">Press Back when it looks right</string>
+    <string name="tv_chat_taller">Up and down for more or fewer</string>
+    <string name="tv_chat_wider">Left and right for wider or narrower</string>
+    <string name="tv_chat_width_narrow">Narrow, the least</string>
+    <string name="tv_chat_width_medium">Medium width</string>
+    <string name="tv_chat_width_wide">Wide, the most</string>
+    <plurals name="tv_chat_count">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
 </resources>

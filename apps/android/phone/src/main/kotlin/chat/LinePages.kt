@@ -113,7 +113,7 @@ internal fun NoticePage(
     }
     Option(
         CommonR.drawable.ic_chat_close,
-        stringResource(R.string.chat_notice_dismiss),
+        stringResource(CommonR.string.chat_notice_dismiss),
         size.option,
         { panels.dismiss(page.id, page.card) },
     )

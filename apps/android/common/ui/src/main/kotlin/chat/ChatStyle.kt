@@ -62,7 +62,7 @@ fun chatStyle(
 }
 
 /** Large is the one that is drawn. The others are the same way off. */
-private val ChatSize.factor: Float
+val ChatSize.factor: Float
     get() =
         when (this) {
             ChatSize.SMALLEST -> 0.75f

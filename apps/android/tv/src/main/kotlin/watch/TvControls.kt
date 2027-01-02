@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,14 +42,16 @@ internal const val BUTTON_ON_PICTURE = 0.16f
 internal fun TvControls(
     remote: WatchRemote,
     hasChat: Boolean,
+    onChatSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val settings = stringResource(CommonR.string.chat_settings)
     val paused = remote.state.view == WatchView.PAUSED
-    Row(modifier.offset(48.dp, 462.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         TvButton(
             icon = { PlayPause(playing = !paused, it) },
             title = stringResource(if (paused) CommonR.string.play else CommonR.string.pause),
-            focused = remote.button == WatchSpot.PlayPause,
+            focused = remote.isLit(WatchSpot.PlayPause),
             Modifier.watchSpot(WatchSpot.PlayPause, remote),
         )
         if (remote.state.backToLive) {
@@ -56,7 +59,7 @@ internal fun TvControls(
             TvButton(
                 CommonR.drawable.ic_go_live,
                 stringResource(CommonR.string.back_to_live),
-                focused = remote.button == WatchSpot.BackToLive,
+                focused = remote.isLit(WatchSpot.BackToLive),
                 Modifier.watchSpot(WatchSpot.BackToLive, remote),
                 named = true,
                 iconSize = 18.dp,
@@ -66,14 +69,21 @@ internal fun TvControls(
         TvButton(
             R.drawable.tv_chat,
             stringResource(if (hasChat) CommonR.string.chat_hide else CommonR.string.chat_show),
-            focused = remote.button == WatchSpot.Chat,
-            Modifier.watchSpot(WatchSpot.Chat, remote),
+            focused = remote.isLit(WatchSpot.Chat),
+            Modifier.watchSpot(WatchSpot.Chat, remote).semantics {
+                if (hasChat) {
+                    onLongClick(settings) {
+                        onChatSettings()
+                        true
+                    }
+                }
+            },
         )
         NotReady(R.drawable.tv_sliders, stringResource(CommonR.string.player_settings), Feature.PLAYER_MENU)
         TvButton(
             R.drawable.tv_switch,
             stringResource(R.string.tv_switch_stream),
-            focused = remote.button == WatchSpot.Switch,
+            focused = remote.isLit(WatchSpot.Switch),
             Modifier.watchSpot(WatchSpot.Switch, remote),
         )
     }

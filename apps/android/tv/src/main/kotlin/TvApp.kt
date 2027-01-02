@@ -51,6 +51,7 @@ import io.github.kemurixd.lurk.android.common.ui.video.videoHole
 import io.github.kemurixd.lurk.android.tv.spotlight.SpotlightPage
 import io.github.kemurixd.lurk.android.tv.watch.TvChat
 import io.github.kemurixd.lurk.android.tv.watch.TvWatch
+import io.github.kemurixd.lurk.android.tv.watch.rememberChatRemote
 import io.github.kemurixd.lurk.core.model.Stream
 import io.github.kemurixd.lurk.feature.browse.SpotlightViewModel
 import io.github.kemurixd.lurk.feature.browse.TopLiveViewModel
@@ -220,6 +221,7 @@ private fun Watching(
     val state = shown.state ?: return
     val clock = koinInject<Clock>()
     val chat = koinInject<ChatSource>().chat()
+    val chatRemote = rememberChatRemote(chat)
     val flight = model.flight
     rememberScreenAwake(playing = flight.isOpen && state.view.isOnItsWay)
     key(shown.id) {
@@ -234,7 +236,8 @@ private fun Watching(
             isOnItsWay = { flight.isBetween },
             hasChat = hasChat,
             onChat = onChat,
-            chat = { TvChat(chat, clock::now) },
+            chatRemote = chatRemote,
+            chat = { TvChat(chat, clock::now, it, chatRemote) },
         )
     }
 }

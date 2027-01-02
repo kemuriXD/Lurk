@@ -31,6 +31,7 @@ internal val WatchView.isOver: Boolean get() = this == WatchView.WONT_PLAY || th
 @Suppress("TooManyFunctions")
 internal class WatchRemote(
     state: WatchUiState,
+    private val chat: ChatRemote,
     private val onChat: () -> Unit = {},
     private val onIntent: (WatchIntent) -> Unit,
 ) {
@@ -39,6 +40,9 @@ internal class WatchRemote(
 
     /** The button that was used last. */
     private var lastButton by mutableStateOf<WatchSpot>(WatchSpot.PlayPause)
+
+    /** The notice in chat the viewer went up to from the buttons. */
+    private var lastNotice by mutableStateOf<String?>(null)
 
     /** The tile the viewer has been on since the tiles came up, or null for the first. */
     private var lastTile by mutableStateOf<String?>(null)
@@ -70,6 +74,12 @@ internal class WatchRemote(
     /** The button with the focus, also while the controls fade away and nothing on them has it any more. */
     val button: WatchSpot get() = lastButton.takeIf { it in buttons } ?: WatchSpot.PlayPause
 
+    /** Whether [spot] is the white one of the buttons, also while they fade away. */
+    fun isLit(spot: WatchSpot): Boolean = notice == null && button == spot
+
+    /** Whether [spot] is where the viewer is. While the settings of chat are open they have the keys. */
+    fun hasFocus(spot: WatchSpot): Boolean = chat.page == null && focused == spot
+
     private val tiles: List<WatchSpot.Tile> get() = state.switchTo.map { WatchSpot.Tile(it.key) }
 
     private val tile: WatchSpot? get() = tiles.firstOrNull { it.id == lastTile } ?: tiles.firstOrNull()
@@ -93,9 +103,14 @@ internal class WatchRemote(
         get() =
             when {
                 state.switching -> tile ?: WatchSpot.Picture
-                state.controls -> button
+                state.controls -> notice ?: button
                 else -> WatchSpot.Picture
             }
+
+    private val notice: WatchSpot.Notice?
+        get() = lastNotice?.takeIf { chat.isShown && it in chat.notices }?.let(WatchSpot::Notice)
+
+    val isOnNotice: Boolean get() = hasControls && notice != null
 
     /** Takes in what the stream has become. */
     fun show(next: WatchUiState) {
@@ -103,6 +118,7 @@ internal class WatchRemote(
         state = next
         // One that has gone is forgotten, or the focus would jump to it when it is back.
         lastButton = button
+        if (!before.controls) lastNotice = null
         if (before.view.isOver != next.view.isOver || before.switching != next.switching) {
             lastTile = null
             isBelow = false
@@ -122,8 +138,14 @@ internal class WatchRemote(
                 isBelow = false
             }
 
+            is WatchSpot.Notice -> {
+                if (hasControls) lastNotice = spot.id
+            }
+
             else -> {
-                if (hasControls && spot in buttons) lastButton = spot
+                if (!hasControls || spot !in buttons) return
+                lastButton = spot
+                lastNotice = null
             }
         }
     }
@@ -134,9 +156,17 @@ internal class WatchRemote(
         when (way) {
             TvMove.LEFT -> row.getOrNull(at - 1)?.takeIf { at > 0 }?.let(::focus)
             TvMove.RIGHT -> row.getOrNull(at + 1)?.takeIf { at >= 0 }?.let(::focus)
-            TvMove.UP -> if (state.view == WatchView.WONT_PLAY) focus(WatchSpot.Answer)
-            TvMove.DOWN -> if (state.view == WatchView.WONT_PLAY) tile?.let(::focus)
+            TvMove.UP -> if (state.view == WatchView.WONT_PLAY) focus(WatchSpot.Answer) else toNotice(-1)
+            TvMove.DOWN -> if (state.view == WatchView.WONT_PLAY) tile?.let(::focus) else toNotice(1)
         }
+    }
+
+    /** The notices stand above the buttons, the last one closest to them. */
+    private fun toNotice(by: Int) {
+        if (!hasControls || !chat.isShown) return
+        val all = chat.notices
+        val at = notice?.let { all.indexOf(it.id) } ?: all.size
+        if (at + by >= 0) focus(all.getOrNull(at + by)?.let(WatchSpot::Notice) ?: button)
     }
 
     fun press(spot: WatchSpot = focused) {
@@ -150,6 +180,7 @@ internal class WatchRemote(
             WatchSpot.Chat -> onChat()
             WatchSpot.Switch -> onIntent(WatchIntent.ShowSwitch(true))
             WatchSpot.Answer -> onIntent(answer())
+            is WatchSpot.Notice -> chat.dismiss(spot.id)
             is WatchSpot.Tile -> state.switchTo.find { it.key == spot.id }?.let { onIntent(WatchIntent.SwitchTo(it)) }
         }
     }
@@ -199,8 +230,16 @@ internal class WatchRemote(
             key == waking -> if (isFirst) stay()
             isDown && way != null -> move(way).also { stay() }
             isFirst -> pressed = focused.also { stay() }
+            isDown -> hold()
             !isDown && way == null -> release()
         }
+    }
+
+    /** Held down, the chat button opens what there is to set about it. */
+    private fun hold() {
+        if (pressed != WatchSpot.Chat || !chat.isShown) return
+        pressed = null
+        chat.open()
     }
 
     private fun release() {
