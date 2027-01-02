@@ -16,6 +16,8 @@
             let onDark: UInt32
             let onLight: UInt32
             var badges: [String] = []
+            /// What the first badge stands for.
+            var role: String?
             var paint: Lurk.core.model.Paint?
         }
 
@@ -123,6 +125,28 @@
             Chat.ChatNotice.HypeTrain(id: "train", level: level, percent: percent, endsAt: endsAt.map(time))
         }
 
+        // MARK: Somebody in it
+
+        static func person(
+            _ person: Person, _ rows: [Row] = [], picture: String? = nil, isHidden: Bool = false,
+            history: Chat.ChatHistory? = nil
+        ) -> Chat.ChatPerson {
+            Chat.ChatPerson(
+                author: author(person), channel: Lurk.core.model.ChannelRef(platform: .TWITCH, login: person.name),
+                pictureUrl: picture, rows: rows, hidden: isHidden, history: history)
+        }
+
+        /// `days` are the starts of days and what was written on them.
+        static func history(
+            _ state: Chat.ChatHistoryState = .READY, _ days: [(Double, [Row])] = [], search: String = "",
+            hasMore: Bool = false, isLoadingMore: Bool = false, moreFailed: Bool = false
+        ) -> Chat.ChatHistory {
+            Chat.ChatHistory(
+                state: state, website: "https://archive.example/somechannel",
+                days: days.map { Chat.ChatDay(start: time($0.0), rows: $0.1) }, search: search, hasMore: hasMore,
+                loadingMore: isLoadingMore, moreFailed: moreFailed)
+        }
+
         // MARK: Rows
 
         static func row(
@@ -137,10 +161,13 @@
                 deleted: deleted, action: action)
         }
 
-        private static func author(_ person: Person) -> Chat.ChatAuthor {
+        static func author(_ person: Person) -> Chat.ChatAuthor {
             Chat.ChatAuthor(
                 id: person.name, login: person.name, name: person.name, color: colour(person.onDark, person.onLight),
-                badges: person.badges.map { Chat.ChatBadge(id: $0, title: $0, picture: picture($0, 18, 18)) },
+                badges: person.badges.enumerated().map { index, name in
+                    Chat.ChatBadge(
+                        id: index == 0 ? person.role ?? name : name, title: name, picture: picture(name, 18, 18))
+                },
                 paint: person.paint, channelLogin: person.name)
         }
 

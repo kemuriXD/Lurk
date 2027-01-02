@@ -95,10 +95,8 @@ struct ChatPageTests {
         defer { page.close() }
         await page.show(Sample.state([]))
         let controls = page.screen.controls()
-        for name in ["Sign in to chat", "Chat settings"] {
-            let control = try #require(controls.first { $0.label == name })
-            #expect(control.value == "Not available yet")
-        }
+        let control = try #require(controls.first { $0.label == "Sign in to chat" })
+        #expect(control.value == "Not available yet")
     }
 
     @Test func anotherStreamHasAListOfItsOwn() async throws {

@@ -21,6 +21,8 @@ struct ChatChoices: Equatable {
     var sideways = Sideways.beside
     /// In points, or nil while nobody has dragged it.
     var sidewaysWidth: Int?
+    /// What stands out.
+    var highlights: Set<ChatSwitch> = []
 
     init() {}
 
@@ -34,17 +36,29 @@ struct ChatChoices: Equatable {
         isFrosted = settings.frosted
         sideways = Sideways(rawValue: apple.sidewaysOf(settings: settings)) ?? .beside
         sidewaysWidth = settings.sidewaysWidth.map(Int.init)
+        highlights = Set(apple.highlightsOf(settings: settings).compactMap(ChatSwitch.init))
     }
 }
 
 /// One choice that the viewer makes anew. The core keeps it, and tells of it in the next `ChatChoices`.
 enum ChatChoice: Equatable {
+    case text(ChatLook.Size)
+    case emotes(ChatLook.Size)
+    case times(Bool)
+    /// In percent.
+    case background(Int)
+    case highlight(ChatSwitch, Bool)
     case sideways(ChatChoices.Sideways)
     case sidewaysWidth(Int)
 
     var intent: any Lurk.feature.chat.ChatSettingsIntent {
         typealias Intent = Lurk.feature.chat.ChatSettingsIntent
         return switch self {
+        case let .text(size): apple.chooseTextSize(name: size.rawValue)
+        case let .emotes(size): apple.chooseEmoteSize(name: size.rawValue)
+        case let .times(isOn): Intent.ShowTimes(on: isOn)
+        case let .background(percent): Intent.SetBackground(percent: Int32(percent))
+        case let .highlight(highlight, isOn): apple.turnHighlight(name: highlight.rawValue, on: isOn)
         case .sideways(.beside): Intent.SetSideways(chat: .BESIDE)
         case .sideways(.over): Intent.SetSideways(chat: .OVER)
         case .sideways(.hidden): Intent.SetSideways(chat: .HIDDEN)

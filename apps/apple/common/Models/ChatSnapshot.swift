@@ -107,14 +107,24 @@ struct ChatNoticeModel: Identifiable, Equatable {
     private static let predictionTitles = [
         "LOCKED": "Prediction closed", "RESOLVED": "Prediction ended", "CANCELLED": "Prediction cancelled",
     ]
+}
 
-    /// For when it was dismissed.
+extension ChatNoticeModel.Kind {
     var name: String {
-        switch kind {
+        switch self {
         case .pin: "Pinned message"
         case .poll: "Poll"
         case .prediction: "Prediction"
         case .train: "Hype Train"
+        }
+    }
+
+    /// What keeps notices like this one away.
+    var highlight: ChatSwitch {
+        switch self {
+        case .pin: .pinnedMessages
+        case .poll, .prediction: .pollsAndPredictions
+        case .train: .hypeTrains
         }
     }
 }

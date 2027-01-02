@@ -27,27 +27,34 @@ struct ChatPill: View {
     }
 }
 
-/// A notice was sent away, and can be had back for a moment.
-struct DismissedBar: View {
-    let name: String
+/// Something was sent away, and can be had back for a moment.
+struct NoteBar: View {
+    let note: ChatNote
     let undo: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            Text("\(name) dismissed").textStyle(ChatText.answer)
+            Icon(name: note.icon, side: 20)
+            Text(note.text).textStyle(Tokens.Text.Phone.filter)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: undo) {
                 Text("Undo").textStyle(Tokens.Text.Phone.button)
-                    .frame(minWidth: Tokens.Space.Phone.touch, minHeight: Tokens.Space.Phone.touch)
-                    .contentShape(Rectangle())
+                    .foregroundStyle(Tokens.dark.text)
+                    .fixedSize()
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 36)
+                    .background(Tokens.dark.background, in: Capsule())
+                    .fingerSized(drawn: CGSize(width: 66, height: 36))
             }
             .buttonStyle(PressStyle(kind: .button))
+            .drawn(CGSize(width: 66, height: 36))
         }
         .foregroundStyle(Tokens.dark.background)
         .padding(.leading, 18)
-        .padding(.trailing, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
         .frame(minHeight: 52)
-        .background(Tokens.dark.accent, in: RoundedRectangle(cornerRadius: 16))
+        .background(Tokens.dark.accent, in: RoundedRectangle(cornerRadius: 26))
         .transition(.opacity)
     }
 }

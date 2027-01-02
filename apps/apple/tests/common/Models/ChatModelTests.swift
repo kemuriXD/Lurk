@@ -50,7 +50,7 @@ struct ChatModelTests {
             feed.push(Sample.state([], .JOINING, login: "other"))
             await settle(until: { chat.snapshot.connection == .joining })
             #expect(!chat.hasRows && chat.rows.isEmpty)
-            #expect(chat.look.revealed.isEmpty && chat.following == ChatFollowing() && chat.dismissed == nil)
+            #expect(chat.look.revealed.isEmpty && chat.following == ChatFollowing() && chat.note == nil)
         }
     }
 
@@ -125,9 +125,9 @@ struct ChatModelTests {
             feed.push(Sample.state([], notices: [Sample.pin(message("1"))]))
             await settle(until: { !chat.snapshot.notices.isEmpty })
             chat.dismiss(chat.snapshot.notices[0])
-            #expect(chat.dismissed?.name == "Pinned message")
-            chat.undoDismiss()
-            #expect(chat.dismissed == nil)
+            #expect(chat.note?.text == "Pinned message dismissed")
+            chat.undo()
+            #expect(chat.note == nil)
             #expect(feed.asked == ["dismiss pin:1", "undo pin:1"])
         }
     }

@@ -1,13 +1,17 @@
 import SwiftUI
 
-extension ChatNoticeModel {
+extension ChatNoticeModel.Kind {
     var icon: IconName {
-        switch kind {
+        switch self {
         case .pin: .pin
         case .poll, .prediction: .poll
         case .train: .train
         }
     }
+}
+
+extension ChatNoticeModel {
+    var icon: IconName { kind.icon }
 
     /// Of a poll the leading bar stands out, as the two of a prediction do.
     fileprivate func colour(_ index: Int) -> UInt32 {

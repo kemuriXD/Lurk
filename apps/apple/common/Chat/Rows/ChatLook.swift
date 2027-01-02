@@ -24,6 +24,8 @@ struct ChatLook: Equatable {
     var text = Size.normal
     var emotes = Size.normal
     var showsTimes = false
+    /// Not where everything is from one person.
+    var showsNames = true
     var blursSensitive = true
     var blursUnlisted = false
     var isLight = false
@@ -31,6 +33,8 @@ struct ChatLook: Equatable {
     var isOverVideo = ChatLook.isOnTV
     /// How much larger the viewer has the text of every app.
     var system: CGFloat = 1
+    /// For an emote that is shown by itself.
+    var zoom: CGFloat = 1
     /// Pixels to a point.
     var scale: CGFloat = 3
     var locale = Locale.current
@@ -100,7 +104,7 @@ final class ChatTools {
         line = font((usual - 2) * grown, "Regular")
         quote = font((usual - 3) * grown, "Regular")
         time = font((usual - 3) * grown, "Regular")
-        emote = look.emotes.factor * min(look.system, 2) * ChatLook.unit
+        emote = look.emotes.factor * min(look.system, 2) * ChatLook.unit * look.zoom
         badge = (17 * grown).rounded()
         headIcon = (18 * grown).rounded()
         lineIcon = (16 * grown).rounded()

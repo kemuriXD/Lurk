@@ -13,13 +13,15 @@
         var isFrosted = true
         var sideways = Model.SidewaysChat.BESIDE
         var sidewaysWidth: Int32?
+        /// By their names.
+        var highlights: [String: Bool] = [:]
 
         var settings: Model.ChatSettings {
             Model.ChatSettings(
                 textSize: text, emoteSize: emotes, showTimes: showsTimes, blurSensitive: true, blurUnlisted: false,
                 background: background, frosted: isFrosted, place: .RIGHT, spot: Model.ChatSpot(x: 1, y: 0),
                 docked: false, messages: 10, width: .MEDIUM, dockedWidth: .MEDIUM, sideways: sideways,
-                sidewaysWidth: sidewaysWidth, highlights: [:])
+                sidewaysWidth: sidewaysWidth, highlights: highlights)
         }
 
         /// Whether it was about one of these.
@@ -32,6 +34,7 @@
             case let change as Intent.SetFrosted: isFrosted = change.on
             case let change as Intent.SetSideways: sideways = change.chat
             case let change as Intent.SetSidewaysWidth: sidewaysWidth = change.width
+            case let change as Intent.SetHighlight: highlights[String(describing: change.highlight)] = change.on
             default: return false
             }
             return true

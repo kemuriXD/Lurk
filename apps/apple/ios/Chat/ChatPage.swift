@@ -4,6 +4,8 @@ import SwiftUI
 struct ChatPage: View {
     let chat: ChatModel
     let room: ChatRoom
+    /// Where a sheet over the page begins, from the top of the screen. Nothing of chat is cut off by it.
+    var cover: CGFloat?
     /// How often the viewer has asked for the newest message.
     @State private var toEnd = 0
     /// How high everything above the messages is.
@@ -14,24 +16,28 @@ struct ChatPage: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
-                ChatList(chat: chat, margin: room.leading, edges: edges, toEnd: toEnd, isOverVideo: room.isOverVideo)
-                    .padding(.trailing, room.trailing - room.leading)
-                    .reads(.chat)
+                ChatList(
+                    chat: chat, margin: room.leading, edges: edges, toEnd: toEnd, isOverVideo: room.isOverVideo,
+                    cover: cover, menu: { ChatHold.menu($0, chat) }
+                )
+                .padding(.trailing, room.trailing - room.leading)
+                .reads(.chat)
                 if let quiet { quiet.padding(.leading, room.leading).padding(.trailing, room.trailing) }
             }
             .clipped()
-            .overlay(alignment: .bottom) { below }
+            .overlay(alignment: .bottom) { below.opacity(cover == nil ? 1 : 0) }
             .overlay(alignment: .top) { above }
             if let composer = room.composer {
-                ChatComposer(shape: composer)
+                ChatComposer(shape: composer) { chat.panels.open(.settings) }
                     .padding(.leading, room.leading)
                     .padding(.trailing, room.trailing)
+                    .opacity(cover == nil ? 1 : 0)
             }
         }
         .frame(maxHeight: .infinity)
         .animation(holdsStill ? nil : .easeOut(duration: 0.2), value: chat.snapshot)
         .animation(holdsStill ? nil : .easeOut(duration: 0.2), value: chat.following.missed > 0)
-        .animation(holdsStill ? nil : .easeOut(duration: 0.2), value: chat.dismissed)
+        .animation(holdsStill ? nil : .easeOut(duration: 0.2), value: chat.note)
     }
 
     private var edges: UIEdgeInsets {
@@ -40,14 +46,14 @@ struct ChatPage: View {
             bottom: room.bottom + (chat.snapshot.rules == nil ? 0 : 32), right: 0)
     }
 
-    private var hasAbove: Bool { chat.dismissed != nil || chat.showsTrouble || !chat.snapshot.notices.isEmpty }
+    private var hasAbove: Bool { chat.note != nil || chat.showsTrouble || !chat.snapshot.notices.isEmpty }
 
     /// VoiceOver stops at a stack with nothing in it, so there is none then.
     @ViewBuilder private var above: some View {
         if hasAbove {
             VStack(spacing: 8) {
-                if let dismissed = chat.dismissed {
-                    DismissedBar(name: dismissed.name) { chat.undoDismiss() }.padding(.top, 4)
+                if let note = chat.note {
+                    NoteBar(note: note, undo: chat.undo).padding(.top, 4)
                 }
                 ChatNotices(chat: chat)
             }
@@ -110,9 +116,10 @@ private struct ChatBeginning: View {
     }
 }
 
-/// The line to write in. Both controls wait for their pages.
+/// The line to write in. Signing in comes later.
 struct ChatComposer: View {
     let shape: ChatRoom.Composer
+    let openSettings: () -> Void
     @Environment(\.colors) private var colors
 
     var body: some View {
@@ -130,8 +137,7 @@ struct ChatComposer: View {
             .buttonStyle(PressStyle(kind: .button))
             .later(.signIn)
             .lurkGlass(in: Capsule(), over: .page)
-            Button {
-            } label: {
+            Button(action: openSettings) {
                 Icon(name: .more, side: 22)
                     .foregroundStyle(colors.text)
                     .frame(width: shape.side, height: shape.side)
@@ -139,7 +145,6 @@ struct ChatComposer: View {
             }
             .buttonStyle(PressStyle(kind: .button))
             .accessibilityLabel("Chat settings")
-            .later(.settings)
             .lurkGlass(in: Circle(), over: .page)
         }
         .padding(.top, shape.top)

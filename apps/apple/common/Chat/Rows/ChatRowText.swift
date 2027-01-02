@@ -3,7 +3,7 @@ import UIKit
 
 /// What a tap in a row can mean.
 enum ChatHit {
-    case person
+    case person(ChatAuthorModel)
     case mention(String)
     case link(URL)
     case emote(ChatEmoteModel)
@@ -54,7 +54,7 @@ struct ChatRowText {
             out.append(Self.plain(tools.clock(sentAt), tools.time, tools.colours.quiet))
             space()
         }
-        if let author = row.author {
+        if let author = row.author, tools.look.showsNames {
             for badge in author.badges { add(badge) }
             add(author)
         }
@@ -88,7 +88,7 @@ struct ChatRowText {
 
     private func add(_ author: ChatAuthorModel) {
         var look: [NSAttributedString.Key: Any] = [
-            .font: tools.name, .colour: tools.colours.colour(author.color), .chatHit: Carried(ChatHit.person),
+            .font: tools.name, .colour: tools.colours.colour(author.color), .chatHit: Carried(ChatHit.person(author)),
         ]
         if author.paint?.kind != nil { look[.chatPaint] = true }
         out.append(NSAttributedString(string: author.name, attributes: look))

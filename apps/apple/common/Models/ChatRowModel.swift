@@ -33,6 +33,9 @@ struct ChatRowModel: Identifiable {
         action = row.action
         self.row = row
     }
+
+    /// What turns off rows like this one. nil when nothing does.
+    var highlight: ChatSwitch? { apple.switchOf(row: row).flatMap(ChatSwitch.init) }
 }
 
 /// Why a row stands out. The names are those of the core's `HighlightType`.
@@ -77,14 +80,20 @@ struct ChatColorModel: Equatable {
 
 struct ChatAuthorModel {
     let id: String
+    /// Where their own channel is found.
+    let channel: String
     let name: String
     let color: ChatColorModel
     let badges: [ChatBadgeModel]
     /// The pattern 7TV draws the name with, in place of `color`.
     let paint: ChatPaintModel?
+    /// What the core is asked with. Views don't read it.
+    let author: Lurk.feature.chat.ChatAuthor
 
     init(_ author: Lurk.feature.chat.ChatAuthor) {
+        self.author = author
         id = author.id
+        channel = author.channelLogin
         name = author.name
         color = ChatColorModel(author.color)
         badges = author.badges.map {
@@ -199,8 +208,8 @@ struct ChatEmoteModel {
     let id: String
     let name: String
     /// The core's names, such as "SEVENTV" and "CHANNEL".
-    let provider: String
-    let scope: String
+    var provider: String
+    var scope: String
     let picture: ChatPictureModel
     let animated: Bool
     /// Drawn on top of it, in order, each centred.

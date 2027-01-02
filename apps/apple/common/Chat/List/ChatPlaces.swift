@@ -14,6 +14,11 @@ final class ChatPlaces: UICollectionViewLayout {
     /// Where the list is going to be after the step it is in, so that the system fills that part in one go.
     var target: CGFloat?
 
+    /// Where something lies over the list, in its own frame. Rows that don't fit whole above that aren't shown.
+    var cover: CGFloat? {
+        didSet { if cover != oldValue { invalidateLayout() } }
+    }
+
     func set(_ heights: [CGFloat], gap: CGFloat, room: CGFloat) {
         self.heights = heights
         self.gap = gap
@@ -39,8 +44,11 @@ final class ChatPlaces: UICollectionViewLayout {
     /// How far down the list is when its last row is in sight.
     var end: CGFloat { max(0, length - room) }
 
+    /// With the gap below it, so that a finger always has a row under it.
     func frame(_ index: Int) -> CGRect {
-        CGRect(x: 0, y: tops[index], width: collectionView?.bounds.width ?? 0, height: heights[index])
+        CGRect(
+            x: 0, y: tops[index], width: collectionView?.bounds.width ?? 0,
+            height: heights[index] + (index < heights.count - 1 ? gap : 0))
     }
 
     /// The first row that reaches below `line`. The number of rows when there is none.
@@ -67,6 +75,8 @@ final class ChatPlaces: UICollectionViewLayout {
     #if os(tvOS)
         /// Which row is left out depends on where the list stands.
         override func shouldInvalidateLayout(forBoundsChange _: CGRect) -> Bool { true }
+    #else
+        override func shouldInvalidateLayout(forBoundsChange _: CGRect) -> Bool { cover != nil }
     #endif
 
     override func targetContentOffset(forProposedContentOffset offset: CGPoint) -> CGPoint {
@@ -81,7 +91,9 @@ final class ChatPlaces: UICollectionViewLayout {
         guard path.item < heights.count else { return nil }
         let place = UICollectionViewLayoutAttributes(forCellWith: path)
         place.frame = frame(path.item)
-        place.isHidden = path.item < firstShown(from: collectionView?.contentOffset.y ?? 0)
+        let line = collectionView?.contentOffset.y ?? 0
+        let isUnder = cover.map { tops[path.item] + heights[path.item] > line + $0 } ?? false
+        place.isHidden = path.item < firstShown(from: line) || isUnder
         return place
     }
 

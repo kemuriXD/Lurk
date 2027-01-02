@@ -13,6 +13,8 @@ struct ChatListTests {
         var following = ChatFollowing()
         var links: [URL] = []
         var revealed: [String] = []
+        var people: [String] = []
+        var emotes: [String] = []
     }
 
     private let window: UIWindow
@@ -33,6 +35,8 @@ struct ChatListTests {
         view.onFollowing = { [told] in told.following = $0 }
         view.onLink = { [told] in told.links.append($0) }
         view.onReveal = { [told] in told.revealed.append($0) }
+        view.onPerson = { [told] in told.people.append($0.name) }
+        view.onEmote = { [told] in told.emotes.append($0.name) }
     }
 
     private func models(_ range: Range<Int>, text: (Int) -> String = { "message \($0)" }) -> [ChatRowModel] {
@@ -206,12 +210,17 @@ struct ChatListTests {
         #expect(cell.isAccessibilityElement)
         #expect(cell.accessibilityLabel == "tofu: see lurk.example/a hidden emote")
         let actions = try #require(cell.accessibilityCustomActions)
-        #expect(actions.map(\.name) == ["Open lurk.example", "Show hidden emote"])
+        #expect(actions.map(\.name) == ["About tofu", "Open lurk.example", "Show hidden emote"])
         for action in actions { _ = action.actionHandler?(action) }
         #expect(told.links.map(\.absoluteString) == ["https://lurk.example/a"])
         #expect(told.revealed == ["gem"])
     }
 
+}
+
+// MARK: - Fingers
+
+extension ChatListTests {
     @Test func aTapFindsTheLinkUnderIt() async throws {
         await show(
             models(0..<30) + [
@@ -227,6 +236,50 @@ struct ChatListTests {
         #expect(told.links.count == 2, "A finger isn't that exact")
         view.hit(at: CGPoint(x: middle.x + 200, y: middle.y)).map(view.choose)
         #expect(told.links.count == 2)
+    }
+
+    @Test func aTapOnANameOrAnEmoteAsksAboutIt() async throws {
+        await show([ChatRowModel(Sample.row("m0", Sample.tofu, [Sample.text("see "), Sample.emote("gem")]))])
+        for hit in try #require(view.rows.last).hits { view.choose(hit.hit) }
+        #expect(told.people == ["tofu"] && told.emotes == ["gem"] && told.revealed.isEmpty)
+    }
+
+    /// A sheet lies over the lower part of the list.
+    @Test func onlyWholeRowsShowAboveACover() async throws {
+        await show(models(0..<30))
+        #expect(onScreen.last?.row?.model.id == "m29")
+        view.cover = 200
+        window.layoutIfNeeded()
+        view.list.layoutIfNeeded()
+        let last = try #require(onScreen.last)
+        let end = last.frame.minY + (last.row?.height ?? 0) - view.list.contentOffset.y
+        #expect(end <= 200 && end > 140)
+        view.cover = nil
+        window.layoutIfNeeded()
+        view.list.layoutIfNeeded()
+        #expect(onScreen.last?.row?.model.id == "m29")
+    }
+
+    @Test func thereIsARowUnderEveryPlaceOfTheList() async throws {
+        await show(models(0..<30))
+        let bottom = try #require(onScreen.last).frame.maxY
+        for line in stride(from: view.list.bounds.minY + 20, to: bottom, by: 2) {
+            #expect(view.list.indexPathForItem(at: CGPoint(x: 60, y: line)) != nil, "Nothing at \(line)")
+        }
+    }
+
+    /// A line can't slide out from under the finger that holds it.
+    @Test func nothingMovesWhileARowIsHeld() async throws {
+        await show(models(0..<30))
+        let before = try place("m29")
+        view.isHeld = true
+        view.show(models(0..<40), ChatLook())
+        await settle(for: 0.4)
+        #expect(try place("m29") == before)
+        #expect(view.rows.count == 30)
+        view.isHeld = false
+        await settle(until: { view.rows.count == 40 })
+        #expect(view.rows.count == 40 && atEnd)
     }
 
     @Test func emotesAreShownOnlyWhileTheirRowIs() async {

@@ -1,17 +1,12 @@
 import LurkShared
 import Observation
+import UIKit
 
 /// The chat of the open stream and what the viewer does with it. The rows are apart from the rest, because they change
 /// every second and only the list reads them.
 @MainActor
 @Observable
 final class ChatModel {
-    /// A notice that was sent away a moment ago and can be had back.
-    struct Dismissed: Equatable {
-        let id: String
-        let name: String
-    }
-
     /// What lies between chat and a video under it.
     struct Ground: Equatable {
         var isFrosted = true
@@ -32,12 +27,15 @@ final class ChatModel {
     /// What the viewer has chosen for how rows look. The rest of a look comes from the page.
     private(set) var look = ChatLook()
     private(set) var ground = Ground()
-    private(set) var dismissed: Dismissed?
+    /// What was just sent away, and can be had back for a moment.
+    private(set) var note: ChatNote?
     /// The note about 7TV was sent away. It comes back with the next trouble.
     private(set) var hidesTrouble = false
     /// The notices that the viewer has opened or closed.
     private(set) var opened: [String: Bool] = [:]
     var following = ChatFollowing()
+    /// What is open over it.
+    let panels: ChatPanels
     /// Moves the emotes of all chats.
     @ObservationIgnored let clock: EmoteClock
     @ObservationIgnored private let feed: any ChatFeed
@@ -47,12 +45,15 @@ final class ChatModel {
     @ObservationIgnored private(set) var isCopying = false
     /// Goes up when a stream opens. What was copied for an earlier one is late then.
     @ObservationIgnored private var opening = 0
+    /// What the core is asked with.
+    @ObservationIgnored private var channel: Lurk.core.model.ChannelRef?
     /// Where chat was before it was hidden.
     @ObservationIgnored private var lastSideways = ChatChoices.Sideways.beside
     @ObservationIgnored private var forgetting: Task<Void, Never>?
 
     init(feed: any ChatFeed, clock: EmoteClock? = nil) {
         self.feed = feed
+        panels = ChatPanels(feed: feed)
         self.clock = clock ?? EmoteClock()
     }
 
@@ -60,7 +61,12 @@ final class ChatModel {
     func follow() async { await feed.follow { take($0) } }
 
     /// Takes in what the viewer chooses, also while chat is hidden: that is how it comes back.
-    func followChoices() async { await feed.followSettings { take($0) } }
+    /// Who the viewer asks about comes with it.
+    func followChoices() async {
+        async let people: Void = panels.follow()
+        await feed.followSettings { take($0) }
+        await people
+    }
 
     private func take(_ settings: Lurk.core.model.ChatSettings) {
         let next = ChatChoices(settings)
@@ -88,6 +94,7 @@ final class ChatModel {
     /// Copies a state away from the main thread: now and then a thousand rows change at once. What comes meanwhile
     /// waits, and only the last of it counts.
     private func take(_ state: Lurk.feature.chat.ChatUiState) {
+        channel = state.channel
         waiting = state
         guard !isCopying else { return }
         isCopying = true
@@ -140,8 +147,9 @@ final class ChatModel {
         look.revealed = []
         opened = [:]
         following = ChatFollowing()
-        dismissed = nil
+        note = nil
         hidesTrouble = false
+        panels.close()
     }
 
     // MARK: What the viewer does
@@ -161,20 +169,42 @@ final class ChatModel {
 
     func toggle(_ notice: ChatNoticeModel) { opened[notice.id] = !isOpen(notice) }
 
-    func dismiss(_ notice: ChatNoticeModel) {
-        feed.send(Lurk.feature.chat.ChatIntent.Dismiss(id: notice.id))
-        dismissed = Dismissed(id: notice.id, name: notice.name)
+    func dismiss(_ notice: ChatNoticeModel) { dismiss(notice.id, notice.kind) }
+
+    /// `kind` is nil for a line of the chat.
+    func dismiss(_ id: String, _ kind: ChatNoticeModel.Kind? = nil) {
+        feed.send(Lurk.feature.chat.ChatIntent.Dismiss(id: id))
+        show(ChatNote(id: id, subject: .notice(kind)))
+    }
+
+    /// Leaves out all that somebody writes, here and in every other chat of the service.
+    func hide(_ author: ChatAuthorModel) {
+        feed.send(Lurk.feature.chat.ChatPersonIntent.Hide(author: author.author))
+        panels.close()
+        show(ChatNote(id: author.id, subject: .person(author.name)))
+    }
+
+    func showAgain(_ person: String) {
+        if let channel { feed.send(apple.showAgain(channel: channel, id: person)) }
+    }
+
+    private func show(_ note: ChatNote) {
+        self.note = note
         forgetting?.cancel()
         forgetting = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(5))
-            if !Task.isCancelled { self?.dismissed = nil }
+            // A control that goes away by itself has to wait for VoiceOver.
+            try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 15 : 5))
+            if !Task.isCancelled { self?.note = nil }
         }
     }
 
-    func undoDismiss() {
-        guard let dismissed else { return }
-        feed.send(Lurk.feature.chat.ChatIntent.UndoDismiss(id: dismissed.id))
-        self.dismissed = nil
+    func undo() {
+        guard let note else { return }
+        switch note.subject {
+        case .notice: feed.send(Lurk.feature.chat.ChatIntent.UndoDismiss(id: note.id))
+        case .person: showAgain(note.id)
+        }
+        self.note = nil
     }
 
     var showsTrouble: Bool { snapshot.sevenTvFails && !hidesTrouble }

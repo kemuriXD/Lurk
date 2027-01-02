@@ -132,8 +132,10 @@ extension ChatHit {
     fileprivate func action(_ look: ChatLook) -> String? {
         switch self {
         case let .link(url): "Open \(url.host() ?? "link")"
-        case let .emote(emote): emote.isBlurred(look) || emote.isStill(look) ? "Show hidden emote" : nil
-        case .person, .mention: nil
+        case let .emote(emote):
+            emote.isBlurred(look) || emote.isStill(look) ? "Show hidden emote" : "About the emote \(emote.name)"
+        case let .person(author): "About \(author.name)"
+        case .mention: nil
         }
     }
 }

@@ -20,7 +20,25 @@ struct ChatNotices: View {
             ForEach(chat.snapshot.notices) { notice in
                 NoticeCard(
                     notice: notice, isOpen: chat.isOpen(notice), toggle: { chat.toggle(notice) },
-                    close: { chat.dismiss(notice) })
+                    close: { chat.dismiss(notice) }
+                )
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 22))
+                .contextMenu { NoticeActions(chat: chat, id: notice.id, kind: notice.kind) }
+            }
+        }
+    }
+}
+
+/// What can be done with a notice that is held, as with one among the messages.
+private struct NoticeActions: View {
+    let chat: ChatModel
+    let id: String
+    let kind: ChatNoticeModel.Kind
+
+    var body: some View {
+        ForEach(ChatHold.ofNotice(id, kind, kind.highlight, chat)) { action in
+            Button(action: action.act) {
+                Label(action.title, image: action.icon.rawValue)
             }
         }
     }

@@ -5,6 +5,8 @@ struct VideoRoom: Equatable {
     let isSideways: Bool
     let insets: EdgeInsets
     let column: ChatColumn?
+    /// What lies over the right of the picture beside chat.
+    var covered: CGFloat = 0
 
     /// What the picture leaves free at the left.
     var margin: CGFloat { VideoPlace.margin(insets, beside: column) }
@@ -15,7 +17,7 @@ struct VideoRoom: Equatable {
 
     var trailing: CGFloat {
         guard isSideways else { return 14 }
-        return column == nil ? max(insets.leading, insets.trailing, 22) - 8 : 16
+        return column == nil ? max(insets.leading, insets.trailing, 22) - 8 : 16 + covered
     }
 
     /// What is in the middle stands in the middle of what can be seen.

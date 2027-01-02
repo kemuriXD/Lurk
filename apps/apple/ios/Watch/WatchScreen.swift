@@ -23,42 +23,75 @@ struct WatchScreen: View {
             (isSideways ? Color.black : colors.background).opacity(flight == nil ? 1 : 0)
             VideoArea(
                 watch: watch, chat: chat, snapshot: snapshot, turning: turning,
-                room: VideoRoom(isSideways: isSideways, insets: insets, column: column)
+                room: VideoRoom(isSideways: isSideways, insets: insets, column: column, covered: covered(column))
             )
             .frame(width: video.width, height: video.height)
             .padding(.top, video.minY)
-            if !isSideways || column != nil {
-                VStack(spacing: 0) {
-                    if !isSideways {
-                        ChannelBar(channel: snapshot.channel, isOver: snapshot.stage.isOver)
-                    }
-                    ChatPage(chat: chat, room: room(column)).id(snapshot.channel.id)
-                }
-                .background { if let column { ground(column) } }
-                .frame(width: column?.width)
-                .padding(.top, isSideways ? 0 : video.maxY)
-                .padding(.leading, column.map { screen.width - $0.width } ?? 0)
-                .overVideo(column?.isOver == true)
-                .opacity(flight?.page ?? 1)
-            }
+            if !isSideways || column != nil { page(column, under: video) }
             if let column {
-                ChatEdge(column: column, screen: screen) {
-                    dragged = $0
-                } chosen: {
-                    dragged = $0
-                    chat.choose(.sidewaysWidth(Int($0.rounded())))
-                }
-                .offset(x: screen.width - column.width - 16)
-                .opacity(flight?.page ?? 1)
+                if chat.panels.pages.isEmpty { edge(column) } else { panel(column) }
             }
         }
         .frame(width: screen.width, height: screen.height)
+        .chatSheet(chat, snapshot.channel, isUpright: !isSideways)
         .onChange(of: chat.choices.sidewaysWidth) { dragged = nil }
+        // Nothing is open over a chat that isn't there.
+        .onChange(of: isSideways && column == nil) { _, isGone in if isGone { chat.panels.close() } }
         .accessibilityElement(children: .contain)
-        .accessibilityAction(.escape) { watch.close() }
+        .accessibilityAction(.escape) { if chat.panels.pages.isEmpty { watch.close() } else { chat.panels.back() } }
         .countsControlsTimeAnew(for: watch)
         .onAppear { UIDevice.current.beginGeneratingDeviceOrientationNotifications() }
         .onDisappear { UIDevice.current.endGeneratingDeviceOrientationNotifications() }
+    }
+
+    private func page(_ column: ChatColumn?, under video: CGRect) -> some View {
+        VStack(spacing: 0) {
+            if !isSideways {
+                ChannelBar(channel: snapshot.channel, isOver: snapshot.stage.isOver)
+            }
+            ChatPage(
+                chat: chat, room: room(column),
+                cover: isSideways ? nil : ChatSheetHeight.top(chat.panels, snapshot.channel, on: screen.height)
+            )
+            .id(snapshot.channel.id)
+        }
+        .background { if let column { ground(column) } }
+        .frame(width: column?.width)
+        .padding(.top, isSideways ? 0 : video.maxY)
+        .padding(.leading, column.map { screen.width - $0.width } ?? 0)
+        .overVideo(column?.isOver == true)
+        .opacity(flight?.page ?? 1)
+        // A page over it hides it from VoiceOver too, unless it is beside it.
+        .accessibilityHidden(
+            true, isEnabled: isSideways && !chat.panels.pages.isEmpty && !ChatPanelColumn.isLeft(chat.panels, column))
+    }
+
+    private func edge(_ column: ChatColumn) -> some View {
+        ChatEdge(column: column, screen: screen) {
+            dragged = $0
+        } chosen: {
+            dragged = $0
+            chat.choose(.sidewaysWidth(Int($0.rounded())))
+        }
+        .offset(x: screen.width - column.width - 16)
+        .opacity(flight?.page ?? 1)
+    }
+
+    private func panel(_ column: ChatColumn) -> some View {
+        ZStack(alignment: .topLeading) {
+            Color.black.opacity(0.2).allowsHitTesting(false)
+            ChatPanelColumn(
+                chat: chat, channel: snapshot.channel, column: column, screen: screen, insets: insets,
+                cameraIsRight: turning.cameraIsRight)
+        }
+        .overVideo(column.isOver)
+        .opacity(flight?.page ?? 1)
+    }
+
+    /// What a page that is wider than chat takes of the picture.
+    private func covered(_ column: ChatColumn?) -> CGFloat {
+        guard let column, !chat.panels.pages.isEmpty else { return 0 }
+        return ChatPanelColumn.width(column) - column.width
     }
 
     private var isSideways: Bool { screen.width > screen.height }
@@ -114,7 +147,7 @@ private struct VideoArea: View {
             picture.opacity(flight == nil ? 1 : 0)
             touch
             Group {
-                if snapshot.showsControls {
+                if snapshot.showsControls, !ChatPanelColumn.isLeft(chat.panels, room.column) {
                     VideoControls(
                         watch: watch, chat: chat, snapshot: snapshot, turning: turning, room: room
                     )
